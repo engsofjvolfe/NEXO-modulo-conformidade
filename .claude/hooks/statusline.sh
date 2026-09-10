@@ -12,10 +12,15 @@ CWD=$(echo "$input" | jq -r '.workspace.current_dir // .cwd // empty')
 WORKTREE=$(echo "$input" | jq -r '.workspace.git_worktree // .worktree.name // empty')
 PR_NUM=$(echo "$input" | jq -r '.pr.number // empty')
 PR_STATE=$(echo "$input" | jq -r '.pr.review_state // empty')
+SESSION_ID=$(echo "$input" | jq -r '.session_id // empty')
 
 STATE_DIR="${CLAUDE_PROJECT_DIR}/.claude/hooks/state"
 OVERRIDES_LOG="${STATE_DIR}/overrides.log"
-EDIT_LOG="${STATE_DIR}/edit-order.log"
+# edit-order.log mora na pasta exclusiva desta sessão (ver
+# init_session_state em lib/common.sh) -- nunca compartilhada entre
+# sessões diferentes, mesmo rodando ao mesmo tempo em worktrees
+# diferentes.
+EDIT_LOG="${STATE_DIR}/sessions/${SESSION_ID:-sem-id}/edit-order.log"
 
 RED='\033[31m'; YELLOW='\033[33m'; GREEN='\033[32m'; CYAN='\033[36m'; RESET='\033[0m'
 

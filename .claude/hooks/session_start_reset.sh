@@ -1,36 +1,30 @@
 #!/bin/bash
 # session_start_reset.sh -- evento: SessionStart, sem matcher (toda sessão)
 #
-# Achado direto, apontado nesta sessão: os diários (edit-order.log,
-# read-log.txt, partial-read-log.txt) nunca eram limpos entre uma
-# sessão e outra -- só cresciam pra sempre. Além do tamanho, isso é um
-# bug de verdade: o CLAUDE.md fala sempre "nesta sessão" (ex.: "não
-# encontrei rastro de leitura... nesta sessão") -- um registro que
-# sobrevive de uma sessão pra outra deixa uma leitura feita há dias,
-# numa sessão diferente, contar como "confirmada nesta sessão nova",
-# o que nunca foi a intenção do texto.
+# Achado direto, apontado em sessão anterior: os diários (edit-order.log,
+# read-log.txt, partial-read-log.txt) e a ficha (síntese) moravam num
+# arquivo único, compartilhado por TODA sessão -- inclusive sessões
+# diferentes, rodando ao mesmo tempo, em worktrees diferentes. Além de
+# nunca ser limpo de verdade, isso é um bug sério: uma sessão que
+# começava (este próprio gancho) ou compactava podia apagar, por baixo
+# dos pés de outra sessão em andamento, a prova de que um arquivo tinha
+# acabado de ser lido -- o gancho de releitura bloqueando uma releitura
+# genuína, achado confirmado ao vivo.
 #
-# Este gancho arquiva (não apaga) cada diário -- guarda o histórico,
-# só tira ele do caminho das checagens -- e reinicia a síntese
-# (lib/common.sh, synthesis_reset) pro estado vazio. Roda uma vez, no
-# início de toda sessão nova (sem matcher -- diferente do lembrete de
-# pós-compactação, que só roda quando a sessão é a mesma, só o
-# contexto foi resumido).
+# Corrigido na raiz (lib/common.sh, init_session_state): cada sessão
+# agora tem sua própria pasta de estado
+# (.claude/hooks/state/sessions/<session_id>/), isolada das outras.
+# Não existe mais nada pra "resetar" aqui -- sessão nova tem
+# session_id novo, pasta vazia sozinha. Este gancho passa a cuidar só
+# da limpeza mecânica: arquivar (nunca apagar) a pasta de qualquer
+# sessão antiga, parada há mais de SESSION_STALE_SECONDS (3 dias) --
+# rede de segurança pra sessão que travou ou foi fechada à força, sem
+# disparar o evento normal de encerramento (SessionEnd, ver
+# session_end_archive.sh).
 
 source "$(dirname "$0")/lib/common.sh"
 read_input
 
-ARCHIVE_DIR="${STATE_DIR}/arquivo"
-mkdir -p "$ARCHIVE_DIR"
-CARIMBO=$(date -u +%Y%m%dT%H%M%SZ)
-
-for arquivo in edit-order.log read-log.txt partial-read-log.txt; do
-  ORIGEM="${STATE_DIR}/${arquivo}"
-  if [[ -s "$ORIGEM" ]]; then
-    mv "$ORIGEM" "${ARCHIVE_DIR}/${CARIMBO}-${arquivo}"
-  fi
-done
-
-synthesis_reset
+sweep_stale_sessions
 
 exit 0

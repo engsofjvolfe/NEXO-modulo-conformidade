@@ -1,31 +1,47 @@
 #!/bin/bash
 # worktree_create_setup.sh -- evento nativo: WorktreeCreate
 #
-# ATENÇÃO -- mesmo limite honesto já registrado em
-# worktree_remove_cleanup.sh: este evento dispara de forma confiável
-# quando a worktree foi criada pelo mecanismo próprio do Claude Code
-# (ferramenta EnterWorktree) -- o caminho que o fluxo deste CLAUDE.md
-# usa de verdade. "git worktree add" digitado à mão no Bash pode não
-# disparar este evento (mesma classe de bug já linkada no outro
-# arquivo). Por isso existe um reforço em
-# pre_mandatory_reading_guard.sh, que roda em toda ferramenta, dentro
-# de qualquer worktree -- cobre o caminho manual mesmo se este evento
-# nunca disparar ali.
+# Contrato real deste evento, confirmado por teste ao vivo (não só
+# pela documentação): o Claude Code dispara este gancho ANTES de criar
+# qualquer coisa em disco, só com o nome pedido (campo ".name") -- a
+# entrada nunca traz um "worktree_path" pronto. Havendo gancho
+# registrado pra este evento, é ELE quem fica responsável pela criação
+# completa da worktree (não o mecanismo embutido da ferramenta
+# EnterWorktree) -- sem devolver o caminho final por stdout, o Claude
+# Code recusa a operação inteira ("hook succeeded but returned no
+# worktree path").
 #
-# Sem isso, uma worktree nova nunca enxerga .claude/agents,
-# .claude/hooks nem modulos/conformidade -- as três são locais, fora do
-# controle de versão (ver .gitignore), e "git worktree add" só traz
-# conteúdo já versionado. Ver ensure_worktree_links em lib/common.sh
-# pro mecanismo (atalho de pasta / junction) e
-# modulos/conformidade/decisions/0021 pro raciocínio completo.
+# A branch nasce sempre de "develop" aqui dentro, nunca do branch
+# padrão que o mecanismo embutido adotaria sozinho -- achado antigo
+# deste projeto: esse branch padrão já saiu errado ("main") mais de
+# uma vez.
+#
+# Depois de criar, chama ensure_worktree_links (lib/common.sh) pra
+# recriar, dentro da worktree nova, os atalhos pra ferramenta interna
+# que "git worktree add" não traz sozinho -- .claude/agents,
+# .claude/hooks, modulos/conformidade etc., todas locais, fora do
+# controle de versão (ver .gitignore). Ver modulos/conformidade/
+# decisions/0021 pro raciocínio completo desse mecanismo.
 
 source "$(dirname "$0")/lib/common.sh"
 read_input
 
-WT_PATH=$(field '.worktree_path')
+WT_NAME=$(field '.name')
+[[ -z "$WT_NAME" ]] && exit 0
 
-if [[ -n "$WT_PATH" ]]; then
-  ensure_worktree_links "$WT_PATH"
+WT_PATH="${CLAUDE_PROJECT_DIR}/.claude/worktrees/${WT_NAME}"
+
+if [[ ! -e "$WT_PATH" ]]; then
+  # Busca a ponta real de develop no remoto antes de criar a branch nova, e nasce dela
+  # diretamente -- nunca da ref local "develop", que pode estar atrasada em relação ao remoto se
+  # ninguém tiver dado "git pull" na pasta principal recentemente. Achado real: uma worktree já
+  # nasceu 11 minutos atrasada em relação a uma mesclagem que já tinha acontecido no remoto,
+  # porque esta linha usava "develop" (ref local) sem buscar atualização antes.
+  git -C "$CLAUDE_PROJECT_DIR" fetch origin develop 1>&2 || exit 1
+  git -C "$CLAUDE_PROJECT_DIR" worktree add -b "$WT_NAME" "$WT_PATH" origin/develop 1>&2 || exit 1
 fi
 
+ensure_worktree_links "$WT_PATH"
+
+echo "$WT_PATH"
 exit 0
