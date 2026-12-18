@@ -30,8 +30,17 @@ if is_authorized; then
   exit 0
 fi
 
-if ! echo "$COMMAND" | grep -Eq '\-\-body\b'; then
+# --body-file aponta pro corpo num arquivo em disco, fora do texto do
+# próprio comando -- não dá pra checar o conteúdo aqui (limite
+# conhecido, findings.md), então pula. Mas comando sem --body e sem
+# --body-file não tem corpo nenhum pra seguir o modelo -- bloqueia
+# igual a um corpo fora do modelo, em vez de deixar passar batido.
+if echo "$COMMAND" | grep -Eq -- '--body-file\b'; then
   exit 0
+fi
+
+if ! echo "$COMMAND" | grep -Eq -- '--body\b'; then
+  block "corpo do PR ausente" "o comando 'gh pr create' não usa --body nem --body-file -- sem corpo nenhum, não tem como seguir o modelo do projeto (.github/pull_request_template.md), que exige as quatro seções (O que muda, Por quê, Como testar, Checklist do fluxo de documentação). Use --body com o modelo preenchido, ou scripts/abrir-pr.sh. Se isso for engano, use AUTORIZO-TRAVA: <motivo>."
 fi
 
 REQUIRED_HEADINGS=(
@@ -43,7 +52,7 @@ REQUIRED_HEADINGS=(
 
 for heading in "${REQUIRED_HEADINGS[@]}"; do
   if ! echo "$COMMAND" | grep -qF -- "$heading"; then
-    block "Bloqueado: o corpo do PR não segue o modelo do projeto (.github/pull_request_template.md) -- falta a seção '$heading'. Reescreva o corpo com as quatro seções na ordem certa (O que muda, Por quê, Como testar, Checklist do fluxo de documentação). Se isso for engano, use AUTORIZO-TRAVA: <motivo>."
+    block "corpo do PR fora do modelo" "o corpo do PR não segue o modelo do projeto (.github/pull_request_template.md) -- falta a seção '$heading'. Reescreva o corpo com as quatro seções na ordem certa (O que muda, Por quê, Como testar, Checklist do fluxo de documentação). Se isso for engano, use AUTORIZO-TRAVA: <motivo>."
   fi
 done
 

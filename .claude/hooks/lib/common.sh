@@ -5,24 +5,109 @@
 # Todo script começa com:
 #   source "$(dirname "$0")/lib/common.sh"
 #   read_input
+
+STATE_DIR="${CLAUDE_PROJECT_DIR}/.claude/hooks/state"
+ARCHIVE_DIR="${STATE_DIR}/arquivo"
+SESSIONS_DIR="${STATE_DIR}/sessions"
+
+# Só estes quatro ficam soltos na raiz de STATE_DIR, de verdade
+# compartilhados entre toda sessão passada, presente e futura --
+# histórico permanente (overrides, revisão de PR, preview, comando
+# Bash), nunca "estado da sessão atual". Todo o resto (a ficha de
+# leituras, a autorização corrente, os diários "nesta sessão") mora
+# dentro de SESSIONS_DIR, numa subpasta por sessão (ver
+# init_session_state, mais abaixo) -- cada sessão só enxerga a própria
+# pasta, nunca lê nem apaga o que outra sessão, rodando ao mesmo tempo
+# numa worktree diferente, está escrevendo. Achado ao vivo: antes
+# dessa separação, toda sessão (inclusive em worktrees diferentes,
+# rodando em paralelo) escrevia no mesmo arquivo único -- uma sessão
+# que começava ou compactava podia apagar, por baixo dos pés da outra,
+# a prova de que um arquivo tinha acabado de ser lido, fazendo o
+# gancho bloquear uma releitura genuína.
+OVERRIDES_LOG="${STATE_DIR}/overrides.log"
+PREVIEW_LOG="${STATE_DIR}/preview-sessions.log"
+PR_REVIEW_LOG="${STATE_DIR}/pr-review-log.txt"
+
+mkdir -p "$STATE_DIR" "$ARCHIVE_DIR" "$SESSIONS_DIR"
+
+# Limite de idade (segundos) de uma pasta de sessão parada antes da
+# varredura mecânica (sweep_stale_sessions) arquivar ela -- rede de
+# segurança só pra sessão que travou ou foi fechada à força, sem
+# disparar o evento SessionEnd (ver session_end_archive.sh, que cobre
+# o caso normal). Mecânico de propósito: só olha "a pasta está parada
+# há mais tempo que isto", nunca julgamento sobre se a sessão "ainda
+# importa".
+SESSION_STALE_SECONDS=$((3 * 24 * 60 * 60))
+
+# Caminho completo de cada variável "desta sessão" -- recalculado
+# sempre que read_input() roda (toda invocação de gancho chama
+# read_input logo depois de dar source neste arquivo), porque só
+# depois de ler o JSON de entrada é que SESSION_ID existe. Nenhuma
+# dessas pastas precisa ser "resetada" no início de uma sessão: sessão
+# nova tem session_id novo, então a pasta correspondente nasce vazia
+# sozinha (mkdir -p); sessão retomada (resume) mantém o mesmo
+# session_id de propósito, então continua enxergando a própria
+# memória de antes, exatamente como antes desta mudança -- só parou de
+# enxergar a de qualquer OUTRA sessão.
+init_session_state() {
+  [[ -z "$SESSION_ID" ]] && SESSION_ID="sem-id"
+  SESSION_STATE_DIR="${SESSIONS_DIR}/${SESSION_ID}"
+  AUTH_FILE="${SESSION_STATE_DIR}/current-authorization"
+  CONFIRM_DIR="${SESSION_STATE_DIR}/confirmations"
+  PENDING_QUESTION_DIR="${SESSION_STATE_DIR}/pending-question"
+  SYNTHESIS_FILE="${SESSION_STATE_DIR}/synthesis.json"
+  EDIT_LOG="${SESSION_STATE_DIR}/edit-order.log"
+  READ_LOG="${SESSION_STATE_DIR}/read-log.txt"
+  PARTIAL_READ_LOG="${SESSION_STATE_DIR}/partial-read-log.txt"
+  BASH_COMMAND_LOG="${SESSION_STATE_DIR}/bash-command-log.txt"
+  mkdir -p "$CONFIRM_DIR" "$PENDING_QUESTION_DIR"
+}
+
+# Move (nunca apaga) a pasta inteira de estado de UMA sessão pro
+# arquivo histórico -- mesma filosofia já usada nos diários antigos
+# ("o diário nunca é substituído", ver comentário mais abaixo): a
+# sessão termina, mas a prova do que ela fez continua disponível pra
+# investigar depois, só tirada do caminho das checagens "desta
+# sessão". Chamada tanto pelo encerramento normal (session_end_archive.sh,
+# evento SessionEnd) quanto pela varredura mecânica (sweep_stale_sessions).
+archive_session_dir() {
+  local id="$1" origem carimbo
+  [[ -z "$id" ]] && return 0
+  origem="${SESSIONS_DIR}/${id}"
+  [[ -d "$origem" ]] || return 0
+  carimbo=$(date -u +%Y%m%dT%H%M%SZ)
+  mkdir -p "$ARCHIVE_DIR"
+  mv "$origem" "${ARCHIVE_DIR}/${carimbo}-sessao-${id}" 2>/dev/null
+}
+
+# Varredura mecânica, chamada uma vez por início de sessão
+# (session_start_reset.sh): qualquer pasta de sessão (exceto a desta
+# sessão atual) parada há mais que SESSION_STALE_SECONDS vai pro
+# arquivo. Cobre a sessão que travou, foi fechada à força, ou por
+# qualquer outro motivo nunca disparou SessionEnd -- sem isso, essa
+# pasta ficaria em sessions/ pra sempre, nunca arquivada. Fato puro
+# (idade da pasta), nunca checa se o processo da sessão ainda existe.
+sweep_stale_sessions() {
+  local dir id mtime agora
+  [[ -d "$SESSIONS_DIR" ]] || return 0
+  agora=$(date -u +%s)
+  for dir in "${SESSIONS_DIR}"/*/; do
+    [[ -d "$dir" ]] || continue
+    id=$(basename "${dir%/}")
+    [[ "$id" == "$SESSION_ID" ]] && continue
+    mtime=$(stat -c %Y "$dir" 2>/dev/null || stat -f %m "$dir" 2>/dev/null) || continue
+    [[ -z "$mtime" ]] && continue
+    if [[ $(( agora - mtime )) -gt "$SESSION_STALE_SECONDS" ]]; then
+      archive_session_dir "$id"
+    fi
+  done
+}
+
+# --- Síntese (estado atual, não o diário) ---------------------------
 #
 # Isso existe pra três coisas não ficarem repetidas oito vezes: ler o
 # JSON de entrada, checar se há autorização ativa (AUTORIZO-TRAVA),
 # e registrar em log sempre que algo relevante acontece.
-
-STATE_DIR="${CLAUDE_PROJECT_DIR}/.claude/hooks/state"
-AUTH_FILE="${STATE_DIR}/current-authorization"
-CONFIRM_DIR="${STATE_DIR}/confirmations"
-OVERRIDES_LOG="${STATE_DIR}/overrides.log"
-EDIT_LOG="${STATE_DIR}/edit-order.log"
-PREVIEW_LOG="${STATE_DIR}/preview-sessions.log"
-PR_REVIEW_LOG="${STATE_DIR}/pr-review-log.txt"
-SYNTHESIS_FILE="${STATE_DIR}/synthesis.json"
-
-mkdir -p "$STATE_DIR" "$CONFIRM_DIR"
-
-# --- Síntese (estado atual, não o diário) ---------------------------
-#
 # Cada log deste projeto (edit-order.log, read-log.txt, etc.) é um
 # diário: cresce pra sempre, nunca apaga nada, é a fonte bruta -- ótimo
 # pra investigar depois, ruim pra checar rápido (checar "isso já foi
@@ -31,7 +116,6 @@ mkdir -p "$STATE_DIR" "$CONFIRM_DIR"
 # guarda só o estado ATUAL de cada coisa (foi tocado? há quanto tempo,
 # em número de ações, não em relógio?) -- suficiente pra responder
 # "isso já foi feito, e ainda vale?" sem reler nada.
-#
 # "Ainda vale" é a parte importante -- a síntese não é "marcar como
 # feito pra sempre": cada entrada carrega o número da ação (não da
 # hora do relógio) em que foi confirmada, e cada checagem decide, na
@@ -39,36 +123,31 @@ mkdir -p "$STATE_DIR" "$CONFIRM_DIR"
 # aceitável pra aquela regra específica -- mesmo princípio já usado
 # antes só pra citação de documento (janela das 20 leituras mais
 # recentes), generalizado agora pra qualquer fato guardado aqui.
-#
 # O diário nunca é substituído -- continua existindo, cresce do mesmo
 # jeito, serve de prova bruta pra quem quiser investigar ou fazer uma
 # segunda conferência independente, sem confiar na síntese de ninguém.
 # A síntese só existe *a mais*, como atalho rápido.
-#
-# Reinicia (arquivo novo, contador em zero) uma vez por sessão --
-# ver session_start_reset.sh -- pra nunca deixar um fato de uma sessão
-# anterior contar como "confirmado nesta sessão".
+# Nasce vazia sozinha, sem precisar de nenhum reinício explícito: o
+# arquivo mora dentro da pasta exclusiva desta sessão (SESSION_STATE_DIR,
+# ver init_session_state, início deste arquivo), então uma sessão nova
+# (session_id novo) nunca encontra fato de outra sessão -- e uma sessão
+# retomada (resume, mesmo session_id) continua vendo a própria síntese
+# de antes, de propósito.
 
 synthesis_init() {
-  # "Existe" não basta -- achado ao vivo nesta rodada: duas chamadas
-  # concorrentes de synthesis_bump/synthesis_set (lote de Read em
-  # paralelo, cada Read disparando seu próprio post_read_track.sh) só
-  # escreviam num "${SYNTHESIS_FILE}.tmp" fixo -- uma concorrência
-  # dessas truncou o arquivo real pra 0 bytes. Daí em diante, `[[ -f ]]`
-  # continuava vendo "existe" e nunca recriava; e um arquivo vazio, lido
-  # por `jq` (sem `-e`), produz zero valores de saída sem erro nenhum
-  # (jq trata entrada vazia como sucesso silencioso) -- então toda
-  # leitura seguinte regravava por cima do mesmo vazio, pra sempre, sem
-  # nenhum aviso. Checar conteúdo válido, não só existência, quebra
-  # esse ciclo -- reconstrói do zero se o arquivo estiver vazio ou não
-  # for JSON.
   if [[ ! -s "$SYNTHESIS_FILE" ]] || ! jq empty "$SYNTHESIS_FILE" >/dev/null 2>&1; then
     echo '{"acao_atual": 0, "fatos": {}}' > "$SYNTHESIS_FILE"
   fi
 }
 
 # Nome de arquivo temporário único por chamada (PID + número aleatório)
-# -- nunca o mesmo "${SYNTHESIS_FILE}.tmp" fixo de antes.
+# -- nunca o mesmo "${SYNTHESIS_FILE}.tmp" fixo de antes: achado ao
+# vivo que duas chamadas concorrentes de synthesis_bump/synthesis_set
+# (lote de Read em paralelo, cada uma disparando seu próprio
+# post_read_track.sh) escrevendo no mesmo nome fixo truncava o arquivo
+# real pra 0 bytes -- e um arquivo vazio, lido por jq (sem -e), produz
+# zero valores de saída sem erro nenhum, então toda leitura seguinte
+# regravava por cima do mesmo vazio, pra sempre, sem nenhum aviso.
 synthesis_tmp_path() {
   echo "${SYNTHESIS_FILE}.$$.${RANDOM}.tmp"
 }
@@ -76,9 +155,8 @@ synthesis_tmp_path() {
 # Trava baseada em mkdir (criar uma pasta é atômico entre processos,
 # inclusive no Windows -- dois processos tentando criar a mesma pasta
 # ao mesmo tempo, só um consegue) -- em volta de cada leitura+escrita
-# da ficha. Achado ao vivo nesta rodada: mesmo depois de corrigir a
-# corrupção (arquivo virando 0 bytes), um lote de escritas concorrentes
-# (várias leituras em paralelo, cada uma com seu próprio processo)
+# da ficha. Achado ao vivo: mesmo com o nome de arquivo temporário já
+# corrigido (ver synthesis_tmp_path), um lote de escritas concorrentes
 # ainda perdia fatos -- cada processo lê o estado atual, escreve o
 # próprio resultado por cima, e quem termina por último apaga o que os
 # outros escreveram nesse meio-tempo. A trava serializa as escritas:
@@ -163,23 +241,23 @@ synthesis_fresh() {
 }
 
 # Igual a synthesis_fresh, mas pra quando o "documento anterior" da
-# cascata não tem nome de arquivo fixo -- uma pasta inteira (ex.:
-# schemas/, que pode ter qualquer nome de arquivo dentro, ou nem
-# existir pra um módulo sem contrato de dado). Devolve sucesso se
-# existir ao menos um fato "leitura.<algo que começa com o prefixo>"
-# dentro da janela de frescor. Uso:
+# cascata não tem nome de arquivo fixo (ex.: schemas/, que pode ter
+# qualquer nome de arquivo dentro, ou nem existir pra um módulo sem
+# contrato de dado). Devolve sucesso se existir ao menos um fato
+# "leitura.<algo que começa com o prefixo>" dentro da janela de
+# frescor. Uso:
 #   synthesis_any_fresh_with_prefix "leitura.$MODDIR/schemas/" 20
+# Achado ao vivo enquanto testava esta função: `jq` neste ambiente
+# (Windows/Git Bash) devolve as linhas terminadas em "\r\n", e `read`
+# só corta o "\n" -- o "\r" sobrava no fim de $chave, fazendo a
+# comparação de chave contra `.fatos[$k]` falhar sempre (chave "igual
+# visualmente" mas literalmente diferente, por causa do caractere
+# invisível). Cortar "\r" explicitamente depois do `read` evita isso.
 synthesis_any_fresh_with_prefix() {
   local prefixo="$1" limite="$2"
   synthesis_init
   local atual chave idade
   atual=$(jq -r '.acao_atual' "$SYNTHESIS_FILE" 2>/dev/null)
-  # Achado ao vivo enquanto testava esta função: `jq` neste ambiente
-  # (Windows/Git Bash) devolve as linhas terminadas em "\r\n", e `read`
-  # só corta o "\n" -- o "\r" sobrava no fim de $chave, fazendo a
-  # comparação de chave contra `.fatos[$k]` falhar sempre (chave "igual
-  # visualmente" mas literalmente diferente, por causa do caractere
-  # invisível). Cortar "\r" explicitamente depois do `read` evita isso.
   while IFS= read -r chave; do
     chave="${chave%$'\r'}"
     [[ -z "$chave" ]] && continue
@@ -192,12 +270,6 @@ synthesis_any_fresh_with_prefix() {
   return 1
 }
 
-# Reinicia a síntese pro estado vazio -- chamado uma vez por sessão
-# nova (session_start_reset.sh), nunca no meio de uma sessão.
-synthesis_reset() {
-  echo '{"acao_atual": 0, "fatos": {}}' > "$SYNTHESIS_FILE"
-}
-
 # Todo hook deste projeto lê o JSON de entrada via jq (função field()
 # abaixo). Sem jq instalado, "field" falha e devolve string vazia --
 # em silêncio, porque field() redireciona o erro do jq pra /dev/null
@@ -208,7 +280,7 @@ synthesis_reset() {
 # confirmado por teste real.
 require_jq() {
   if ! command -v jq >/dev/null 2>&1; then
-    block "Bloqueado: jq não está instalado -- todo hook deste projeto depende dele pra ler o JSON de entrada, e sem ele as checagens não travam nada de verdade (silêncio, não segurança). Instale jq (ver MANUAL.md, seção Instalação) antes de continuar."
+    block "jq ausente" "jq não está instalado -- todo hook deste projeto depende dele pra ler o JSON de entrada, e sem ele as checagens não travam nada de verdade (silêncio, não segurança). Instale jq (ver MANUAL.md, seção Instalação) antes de continuar."
   fi
 }
 
@@ -217,6 +289,8 @@ require_jq() {
 read_input() {
   require_jq
   HOOK_INPUT=$(cat)
+  SESSION_ID=$(field '.session_id')
+  init_session_state
 }
 
 # Atalho pra extrair um campo do JSON de entrada com jq.
@@ -254,6 +328,16 @@ confirmation_confirmed() {
 no_finding_confirmed() { confirmation_confirmed "no-finding"; }
 no_adr_confirmed() { confirmation_confirmed "no-adr"; }
 
+question_already_asked() {
+  local nome="$1"
+  [[ -s "${PENDING_QUESTION_DIR}/${nome}" ]]
+}
+
+mark_question_asked() {
+  local nome="$1" motivo="$2"
+  echo "$motivo" > "${PENDING_QUESTION_DIR}/${nome}"
+}
+
 # Windows usa "\" como separador de caminho; as checagens deste projeto
 # comparam substring com "/" (padrão Unix, usado nas regras do
 # CLAUDE.md). Sem normalizar, uma checagem como '"$CWD" contém
@@ -281,109 +365,129 @@ paths_equal() {
   [[ "${a,,}" == "${b,,}" ]]
 }
 
-# Lista de leitura obrigatória (CLAUDE.md, seção "Leitura obrigatória,
-# fonte da verdade"). Só os 6 documentos de "LEITURA MANUAL
-# OBRIGATÓRIA" entram nesta checagem -- os outros 16, importados
-# automaticamente via "@caminho" no próprio CLAUDE.md, já chegam
-# garantidos pelo mecanismo do Claude Code assim que a sessão começa,
-# sem chamada de Read nenhuma. Checar os 16 contra o read-log.txt
-# bloquearia toda sessão bem-comportada (nenhuma precisa reler algo
-# que já veio automaticamente) -- só os 6 manuais existem justamente
-# porque o auto-import falha pra eles (espaço no nome do arquivo, ver
-# TASKS.md), então só eles exigem um Read explícito de verdade.
-#
-# Função compartilhada porque o Portão pro Passo 2 do fluxo completo
-# ("nenhuma linha de código escrita antes disso, e a leitura
-# obrigatória já feita de verdade") exige essa checagem ANTES da
-# primeira edição, não só no commit -- antes, só pre_commit_hygiene.sh
-# conferia isso, tarde demais (dava pra editar dezenas de arquivos sem
-# nunca ter lido nada).
-MANUAL_MANDATORY_DOCS=(
-  "1 - documento-de-conceito-geral.md"
-  "2 - requisitos-conceito-geral.md"
-  "3 - especificacao-conceito-geral.md"
-  "4 - projeto-arquitetonico.md"
-  "5 - projeto-detalhado.md"
-  "prompt model.txt"
-)
+# Mesma normalização de paths_equal (barra + minúscula), em forma de
+# chave -- usar sempre que um caminho de arquivo vira chave de
+# leitura/frescor na síntese (synthesis_set, synthesis_set_bytes,
+# synthesis_fresh_bytes, synthesis_any_fresh_bytes_with_prefix).
+# Sem isso, duas grafias do mesmo caminho (ex.: letra de unidade do
+# Windows em caixas diferentes -- ver paths_equal) geram chaves
+# diferentes para o mesmo arquivo, e uma releitura de verdade não é
+# reconhecida como fresca.
+path_key() {
+  local n
+  n=$(normalize_path "$1")
+  echo "${n,,}"
+}
 
-# Janela de frescor (em número de ações da ficha) só dos seis
-# documentos de leitura manual obrigatória -- diferente da janela de
-# pre_edit_safety.sh (citação de documento, ainda 20 ações). As duas
-# eram a mesma constante (20) até esta rodada; separadas porque o
-# julgamento por trás de cada uma é diferente: citar um documento por
-# nome é um evento pontual, vale checar bem de perto; já ter lido os
-# seis documentos manuais é uma condição de fundo, que precisa
-# aguentar uma sessão inteira de trabalho -- inclusive um recarregamento
-# de contexto no meio do caminho (evento "resume" do Claude Code), que
-# não é decisão de ninguém, só o jeito como a ferramenta funciona por
-# trás das cenas. Valor bem maior (pedido explícito: "pra bastante
-# tempo") pra que isso não expire à toa no meio de uma sessão longa.
-# Ver decisions/0015.
-MANDATORY_READ_FRESHNESS_WINDOW=500
+# Lista de leitura obrigatória -- lida direto do arquivo de instruções
+# do projeto hospedeiro (raiz ou .claude/), nunca escrita à mão aqui
+# dentro. O trecho relevante é marcado com duas linhas fixas; sem essas
+# marcações a lista vem vazia e este mecanismo não exige nada. Formato
+# único dentro do trecho marcado: link markdown ("[texto](caminho)"),
+# exigindo sempre uma chamada de Read real e registrada, mesma regra
+# de frescor por token de qualquer outro arquivo do projeto (ver
+# decisions/0023) -- inclusive os itens que o Claude Code também
+# importa sozinho no início da sessão (esse import automático não tem
+# forma mecânica confiável de ser confirmado por fora, então a
+# exigência é sempre a mesma pra todo item da lista).
+CONFORMIDADE_LEITURA_MARCADOR_INICIO='<!-- conformidade-leitura-obrigatoria-inicio -->'
+CONFORMIDADE_LEITURA_MARCADOR_FIM='<!-- conformidade-leitura-obrigatoria-fim -->'
 
-# Devolve, por stdout, o primeiro documento de leitura manual
-# obrigatória ainda sem rastro de leitura *fresca* (dentro da janela
-# acima) nesta sessão. Consulta a ficha (síntese), nunca relendo o
-# diário inteiro. Vazio se todos os seis foram lidos, e de forma
-# fresca.
-#
-# Antes, esta checagem usava synthesis_age sem limite -- uma leitura
-# feita uma vez, há muitas ações atrás, contava como "lido" pro resto
-# da sessão inteira. Corrigido: nenhuma leitura vale "pra sempre" --
-# a pergunta certa é sempre "li de fresco o bastante pra confiar
-# agora?", o mesmo princípio que já valia só pra citação de documento
-# (pre_edit_safety.sh #4). Os seis documentos manuais deixam de ser
-# exceção -- perdem a permanência que tinham antes, mesma janela do
-# resto do sistema. Ver decisions/0013.
-first_unread_mandatory_doc() {
-  for doc in "${MANUAL_MANDATORY_DOCS[@]}"; do
-    if ! synthesis_fresh "leitura.${doc}" "$MANDATORY_READ_FRESHNESS_WINDOW"; then
-      echo "$doc"
-      return 0
-    fi
+mandatory_reading_claude_md_path() {
+  local candidato
+  for candidato in "${CLAUDE_PROJECT_DIR}/CLAUDE.md" "${CLAUDE_PROJECT_DIR}/.claude/CLAUDE.md"; do
+    [[ -f "$candidato" ]] && { echo "$candidato"; return 0; }
   done
 }
 
-# Padrão de emoji, compartilhado entre pre_edit_safety.sh (no momento
-# da edição) e pre_commit_hygiene.sh (segunda conferência, no commit),
-# e função de esquema impuro, também compartilhada -- um lugar só,
-# nunca cópia duplicada que possa divergir entre os dois arquivos.
+mandatory_reading_section() {
+  local arquivo
+  arquivo=$(mandatory_reading_claude_md_path)
+  [[ -f "$arquivo" ]] || return 0
+  awk -v inicio="$CONFORMIDADE_LEITURA_MARCADOR_INICIO" -v fim="$CONFORMIDADE_LEITURA_MARCADOR_FIM" '
+    $0 == inicio { dentro=1; next }
+    $0 == fim { dentro=0 }
+    dentro { print }
+  ' "$arquivo"
+}
+
+# Resolve um caminho relativo (pode conter "..") a partir de uma pasta
+# base, só com manipulação de texto -- nunca via "cd"/"pwd"/"realpath",
+# que num ambiente Unix dentro do Windows podem devolver um estilo de
+# caminho diferente do resto do sistema (ex. "/h/..." em vez de
+# "H:/..."), fazendo uma comparação de texto simples nunca bater, mesmo
+# apontando pro mesmo lugar em disco.
+resolve_path_string() {
+  local base caminho combinado parte
+  base=$(normalize_path "$1")
+  caminho=$(normalize_path "$2")
+  [[ -z "$base" || -z "$caminho" ]] && return 0
+  combinado="${base}/${caminho}"
+  local pilha=()
+  local IFS='/'
+  for parte in $combinado; do
+    case "$parte" in
+      ""|".") continue ;;
+      "..") [[ ${#pilha[@]} -gt 0 ]] && unset 'pilha[-1]' ;;
+      *) pilha+=("$parte") ;;
+    esac
+  done
+  echo "${pilha[*]}"
+}
+
+# Caminho completo de cada arquivo citado como link markdown no trecho
+# marcado -- o texto do link é sempre relativo ao próprio arquivo de
+# instruções, não ao projeto. Caminho completo, nunca só o nome do
+# arquivo: nada impede o projeto hospedeiro de ter dois arquivos com o
+# mesmo nome em pastas diferentes, e usar só o nome faria ler um deles
+# contar, por engano, como se todos tivessem sido lidos.
+mandatory_reading_doc_paths() {
+  local claude_md dir_base caminho
+  claude_md=$(mandatory_reading_claude_md_path)
+  [[ -f "$claude_md" ]] || return 0
+  dir_base=$(dirname "$(normalize_path "$claude_md")")
+  mandatory_reading_section | grep -oE '\]\(<?[^)>]+>?\)' | sed -E 's/^\]\(<?//; s/>?\)$//' | while IFS= read -r caminho; do
+    resolve_path_string "$dir_base" "$caminho"
+  done
+}
+
+# Devolve, por stdout, o primeiro documento de leitura obrigatória
+# ainda sem leitura completa *fresca* (por tokens estimados,
+# decisions/0023) nesta sessão. Consulta a ficha (síntese), nunca
+# relendo o diário inteiro. Vazio se todos foram lidos, de forma
+# fresca -- ou se a lista veio vazia.
+first_unread_mandatory_doc() {
+  local doc
+  while IFS= read -r doc; do
+    [[ -z "$doc" ]] && continue
+    if ! synthesis_fresh_bytes "leitura_bytes.$(path_key "$doc")" "$TRANSCRIPT" "$LIMIAR_TOKENS_FRESCOR"; then
+      echo "$doc"
+      return 0
+    fi
+  done < <(mandatory_reading_doc_paths)
+}
+
+# Padrão de emoji, compartilhado entre pre_edit_safety.sh e
+# pre_commit_hygiene.sh, e função de esquema impuro, também
+# compartilhada -- um lugar só, nunca cópia duplicada que possa
+# divergir entre os dois arquivos.
 #
 # Cobertura, por bloco Unicode (faixas de emoji de verdade, conforme
-# `emoji-data.txt` do Unicode Consortium):
-# - \x{1F1E6}-\x{1F1FF}: indicadores regionais -- bandeira de país é
-#   sempre um par desses dois caracteres.
-# - \x{1F300}-\x{1FAFF}: pictogramas, emoticons, transporte, símbolos
-#   suplementares -- o grosso dos emojis "modernos".
-# - \x{2600}-\x{27BF}: símbolos diversos e dingbats (ex.: sol, coração,
-#   tesoura, avião).
-# - \x{2B00}-\x{2BFF}: símbolos diversos e setas (ex.: estrela, seta
-#   grossa colorida -- diferente do bloco "Arrows" abaixo).
-# - \x{2300}-\x{23FF}: técnico diverso (ex.: relógio, ampulheta).
-#
-# Deliberadamente fora do padrão, mesmo aparecendo em alguma lista de
-# emoji: o bloco Unicode "Arrows" (\x{2190}-\x{21FF}, setas
-# tipográficas simples como "→"/"↔") e "Geometric Shapes"
-# (\x{25A0}-\x{25FF}, quadrados/círculos simples) -- os dois usados o
-# tempo todo como pontuação comum na prosa deste projeto (ex.:
-# "concept.md → architecture.md"), e "©"/"®"/"™" -- comuns em texto
-# legal/técnico comum. Incluir esses blocos bloquearia texto legítimo
-# sem nenhum emoji de verdade envolvido.
+# `emoji-data.txt` do Unicode Consortium): indicadores regionais
+# (bandeiras), pictogramas/emoticons/transporte, símbolos diversos e
+# dingbats, símbolos diversos e setas, técnico diverso. Deliberadamente
+# fora do padrão: o bloco "Arrows" (setas tipográficas simples, ex.
+# "→") e "Geometric Shapes" -- usados como pontuação comum na prosa
+# deste projeto (ex. "concept.md → architecture.md"); incluir esses
+# blocos bloquearia texto legítimo sem nenhum emoji de verdade.
 EMOJI_PATTERN='[\x{1F1E6}-\x{1F1FF}\x{1F300}-\x{1FAFF}\x{2300}-\x{23FF}\x{2600}-\x{27BF}\x{2B00}-\x{2BFF}]'
 
 # "grep -P" com \x{...} acima de 0x7F exige locale UTF-8 -- em locale
-# "C"/"POSIX" (comum em Windows/Git Bash sem variável de locale
-# definida), falha em silêncio (nunca acha nada, nunca bloqueia).
-# Forçar LC_ALL=C.UTF-8 aqui, confirmado por teste ao vivo.
+# "C"/"POSIX" falha em silêncio (nunca acha nada, nunca bloqueia).
 has_emoji() {
   LC_ALL=C.UTF-8 grep -qP "$EMOJI_PATTERN"
 }
 
-# Bloco cercado por ```yaml ou ```json que também tem required ou
-# properties, junto com type (forma de todo bloco de contrato de dado
-# deste projeto), e além disso tem description ou example -- esquema
-# que devia ser dado puro mas não é.
 schema_block_impure() {
   awk '
     /^```(yaml|json)[[:space:]]*$/ { infence=1; buf=""; next }
@@ -399,48 +503,96 @@ schema_block_impure() {
   ' | grep -q HIT
 }
 
-# Registra o uso de uma autorização -- nunca some em silêncio.
 log_override() {
   echo "$(date -u +%FT%TZ) [$1] $2" >> "$OVERRIDES_LOG"
 }
 
-# Bloqueia a ação atual com uma mensagem explicando o porquê.
+BLOCK_REMINDER="Claude: conte isso pra pessoa, em poucas palavras, e pare -- nunca tente contornar, nunca decida sozinho que é engano. Só a pessoa destrava, escrevendo a frase de autorização na própria mensagem dela -- você nunca escreve essa frase."
+
+# Bloqueia a ação atual com uma mensagem explicando o porquê -- $1 é o
+# rótulo curto do ponto de checagem (ex.: "releitura"), $2 é a
+# explicação completa mostrada pra pessoa decidir; o aviso padrão
+# (BLOCK_REMINDER) entra sozinho, sempre, sem quem chama block()
+# precisar repetir essa parte.
 block() {
-  echo "$1" >&2
+  echo "[$1] $2 $BLOCK_REMINDER" >&2
   exit 2
 }
 
-# Pastas locais deste projeto -- fora do controle de versão, ver
-# .gitignore -- que uma worktree nova precisa enxergar pra funcionar de
-# verdade: as definições dos quatro agentes de revisão de PR
-# (.claude/agents), os próprios scripts de gancho e seu estado
-# compartilhado (.claude/hooks) e a documentação do módulo de
-# conformidade (modulos/conformidade). "git worktree add" só traz
-# conteúdo versionado -- nenhuma das três chega numa worktree nova
-# sozinha. Achado ao vivo: mesmo assim, os ganchos do evento Stop
-# configurados em .claude/settings.json (só existe na pasta principal)
-# disparavam normalmente de dentro de uma worktree sem nenhuma dessas
-# pastas -- confirmando que ${CLAUDE_PROJECT_DIR} já resolve pra pasta
-# principal em qualquer worktree; o problema real é mais estreito:
-# só os caminhos usados sem esse prefixo (referência relativa dentro
-# do próprio texto de um gancho, ex.: "cat .claude/hooks/state/...",
-# e a lista de agentes nomeados que o Claude Code carrega olhando a
-# pasta atual, não CLAUDE_PROJECT_DIR) ficavam sem efeito numa
-# worktree. Ver modulos/conformidade/decisions/0021.
-WORKTREE_LINK_PATHS=(".claude/agents" ".claude/hooks" "modulos/conformidade")
+# Caminhos deste módulo e do resto da ferramenta interna do projeto --
+# lidos direto do bloco "Ferramentas internas de trabalho desta sessao"
+# do .gitignore (fonte única, nenhuma lista própria escrita aqui
+# dentro). Motivo da isenção: edição aqui nunca depende da leitura
+# obrigatória do projeto hospedeiro, porque este módulo tem sua própria
+# documentação e seu próprio processo de escrita, independente do que
+# ele fiscaliza -- a isenção é só pra este conjunto de caminhos, nunca
+# pro resto do projeto hospedeiro.
+internal_tooling_paths() {
+  local gitignore="${CLAUDE_PROJECT_DIR}/.gitignore"
+  [[ -f "$gitignore" ]] || return 0
+  awk '
+    /^# Ferramentas internas de trabalho desta sessao/ { dentro=1; next }
+    dentro && /^$/ { exit }
+    dentro && /^\// { sub(/^\//, ""); sub(/\/$/, ""); print }
+  ' "$gitignore"
+}
 
-# Cria, se ainda não existir, um atalho de pasta (junction do Windows --
-# ao contrário de link simbólico, não exige privilégio de administrador
-# nem Modo desenvolvedor) de cada pasta acima, dentro da worktree
-# informada, apontando pra pasta real da pasta principal. Idempotente:
-# não faz nada quando o link (ou uma pasta de verdade com esse nome) já
-# existe ali, quando a pasta de origem nem existe, ou quando o caminho
-# informado já É a pasta principal. Convertido pra caminho absoluto do
-# Windows (cygpath -w) antes de repassar pro PowerShell -- caminho
-# estilo Git Bash (barra normal, prefixo /h/...) não é entendido pelo
-# PowerShell, que é outro processo, fora do ambiente MSYS (confirmado
-# ao vivo: sem essa conversão, o PowerShell interpretava um caminho
-# relativo à raiz do disco, não à pasta pretendida).
+# Um caminho de arquivo/pasta é parte da ferramenta interna acima?
+# Compara prefixo, depois de normalizar barra e remover barra inicial
+# (caminho pode chegar absoluto, ex. "H:/.../modulos/conformidade/x", ou
+# relativo, ex. "modulos/conformidade/x" -- checa só o final relevante).
+is_internal_tooling_path() {
+  local caminho rel
+  caminho=$(normalize_path "$1")
+  [[ -z "$caminho" ]] && return 1
+  while IFS= read -r rel; do
+    [[ -z "$rel" ]] && continue
+    case "$caminho" in
+      "$rel"|"$rel"/*|*"/${rel}"|*"/${rel}"/*) return 0 ;;
+    esac
+  done < <(internal_tooling_paths)
+  return 1
+}
+
+# Mesma checagem, pra um comando Bash inteiro (não um único caminho) --
+# usada quando a ferramenta é "Bash", em vez de "Read"/"Write"/"Edit"
+# com um "file_path" só. Aceita se QUALQUER caminho da lista aparecer em
+# algum lugar do texto do comando -- mais solto que is_internal_tooling_path
+# de propósito (um comando pode ter vários argumentos, redirecionamento,
+# pipe; exigir que o comando inteiro comece com o caminho bloquearia
+# comandos legítimos como "cd modulos/conformidade && ...", "ls -la
+# .claude/hooks", "diff a b" com "a"/"b" dentro de .claude/).
+command_touches_internal_tooling() {
+  local comando="$1" rel
+  [[ -z "$comando" ]] && return 1
+  while IFS= read -r rel; do
+    [[ -z "$rel" ]] && continue
+    case "$comando" in
+      *"$rel"*) return 0 ;;
+    esac
+  done < <(internal_tooling_paths)
+  return 1
+}
+
+worktree_link_paths() {
+  local rel
+  while IFS= read -r rel; do
+    [[ -z "$rel" ]] && continue
+    [[ -d "${CLAUDE_PROJECT_DIR}/${rel}" ]] && echo "$rel"
+  done < <(internal_tooling_paths)
+}
+
+# Cria, se ainda não existir, um atalho de pasta de cada pasta acima,
+# dentro da worktree informada, apontando pra pasta real da pasta
+# principal. Idempotente. Dois mecanismos, conforme o sistema:
+# - Windows (Git Bash/MSYS, com cygpath e powershell.exe disponíveis):
+#   junction, via PowerShell -- não exige privilégio de administrador
+#   nem Modo desenvolvedor, ao contrário de link simbólico nesse
+#   sistema. Caminho convertido pra absoluto do Windows (cygpath -w)
+#   antes de repassar pro PowerShell, que é outro processo, fora do
+#   ambiente MSYS, e não entende caminho estilo Git Bash.
+# - Qualquer outro sistema (Linux, macOS): link simbólico comum
+#   (ln -s), sem exigir nenhum programa externo.
 ensure_worktree_links() {
   local wt_path
   wt_path=$(normalize_path "$1")
@@ -449,26 +601,122 @@ ensure_worktree_links() {
   # Só cria atalho quando wt_path é, de verdade, a raiz de uma worktree
   # -- exatamente ".../.claude/worktrees/<nome>", sem nenhuma subpasta
   # depois do nome. Sem essa checagem, qualquer cwd usado num comando
-  # (ex.: "cd modulos/motor && ./gradlew...", ou até "cd .claude && ...",
-  # ou "cd .../worktrees/<nome>/modulos/motor && ...") era tratado como
-  # se fosse uma worktree nova, plantando atalho dentro dessa subpasta
-  # comum -- achado ao vivo, registrado em findings.md do módulo de
-  # conformidade.
+  # era tratado como se fosse uma worktree nova, plantando atalho
+  # dentro dessa subpasta comum.
   case "$wt_path" in
     */.claude/worktrees/*/*) return 0 ;;
     */.claude/worktrees/*) ;;
     *) return 0 ;;
   esac
 
+  local tem_windows=0
+  if command -v cygpath >/dev/null 2>&1 && command -v powershell.exe >/dev/null 2>&1; then
+    tem_windows=1
+  fi
+
   local rel target link target_win link_win
-  for rel in "${WORKTREE_LINK_PATHS[@]}"; do
+  while IFS= read -r rel; do
+    [[ -z "$rel" ]] && continue
     target="${CLAUDE_PROJECT_DIR}/${rel}"
     link="${wt_path}/${rel}"
     [[ -e "$target" ]] || continue
     [[ -e "$link" ]] && continue
-    target_win=$(cygpath -w "$target" 2>/dev/null) || continue
-    link_win=$(cygpath -w "$link" 2>/dev/null) || continue
-    powershell.exe -NoProfile -Command "New-Item -ItemType Junction -Path '${link_win}' -Target '${target_win}'" >/dev/null 2>&1
-    echo "$(date -u +%FT%TZ) ${rel} -> ${target_win} (worktree ${wt_path})" >> "${STATE_DIR}/worktree-links.log"
-  done
+    mkdir -p "$(dirname "$link")"
+    if [[ "$tem_windows" -eq 1 ]]; then
+      target_win=$(cygpath -w "$target" 2>/dev/null) || continue
+      link_win=$(cygpath -w "$link" 2>/dev/null) || continue
+      powershell.exe -NoProfile -Command "New-Item -ItemType Junction -Path '${link_win}' -Target '${target_win}'" >/dev/null 2>&1
+      echo "$(date -u +%FT%TZ) ${rel} -> ${target_win} (worktree ${wt_path})" >> "${STATE_DIR}/worktree-links.log"
+    else
+      ln -s "$target" "$link" 2>/dev/null
+      echo "$(date -u +%FT%TZ) ${rel} -> ${target} (worktree ${wt_path}, link simbolico)" >> "${STATE_DIR}/worktree-links.log"
+    fi
+  done < <(worktree_link_paths)
+}
+
+# --- Frescor por volume de conversa (tokens estimados) --------------
+#
+# synthesis_fresh (acima) mede frescor contando AÇÕES da ficha -- bom
+# pra saber "já fiz X nesta sessão", mas não pra saber "ainda lembro do
+# CONTEÚDO de um arquivo que li", porque uma única ação pode ficar
+# separada da leitura por uma quantidade enorme de texto (resposta
+# longa, investigação extensa, ou a compactação nativa do Claude Code
+# -- o resumo automático que a própria ferramenta gera quando a
+# conversa fica comprida demais pra caber na janela de contexto do
+# modelo). O número de ações não muda com isso; o volume de texto sim.
+#
+# Esta medida conta bytes do arquivo de transcrição da sessão desde a
+# última leitura completa de um arquivo específico, converte pra uma
+# estimativa de tokens (~4 caracteres por token, aproximação padrão da
+# indústria) e compara contra um limite real, documentado: a Anthropic
+# usa 150 mil tokens como padrão pra disparar compactação automática em
+# conversas longas. Depois desse volume de conversa, o conteúdo de uma
+# leitura anterior deixa de estar garantido palavra por palavra no
+# contexto do modelo -- pode ter virado resumo.
+#
+# Regra geral deste projeto: não existe "já li antes, não precisa
+# mais" -- toda leitura vale só enquanto estiver fresca, mesma
+# pergunta sempre, pra todo arquivo, sem exceção pros documentos
+# obrigatórios. Esta é a medida de frescor usada pra decidir se uma
+# releitura completa é exigida antes de editar/escrever ou de ler só
+# um pedaço (offset/limit) de qualquer arquivo.
+CHARS_POR_TOKEN_ESTIMADO=4
+LIMIAR_TOKENS_FRESCOR=150000
+
+transcript_chars() {
+  local transcript="$1"
+  [[ -n "$transcript" && -f "$transcript" ]] || { echo 0; return; }
+  wc -c < "$transcript" | tr -d ' '
+}
+
+synthesis_set_bytes() {
+  local chave="$1" valor="$2"
+  synthesis_lock
+  synthesis_init
+  local tmp
+  tmp=$(synthesis_tmp_path)
+  if jq --arg k "$chave" --argjson v "${valor:-0}" '.fatos[$k] = $v' "$SYNTHESIS_FILE" > "$tmp" 2>/dev/null && [[ -s "$tmp" ]]; then
+    mv "$tmp" "$SYNTHESIS_FILE"
+  else
+    rm -f "$tmp"
+  fi
+  synthesis_unlock
+}
+
+synthesis_get_bytes() {
+  local chave="$1"
+  synthesis_init
+  jq -r --arg k "$chave" '.fatos[$k] // empty' "$SYNTHESIS_FILE" 2>/dev/null
+}
+
+# Uma leitura completa anterior de um arquivo ainda está dentro do
+# limite de tokens estimados desde que foi feita? Falha (devolve 1) se
+# nunca houve leitura completa registrada pra essa chave.
+synthesis_fresh_bytes() {
+  local chave="$1" transcript="$2" limite_tokens="$3"
+  local bytes_na_leitura bytes_agora tokens_passados
+  bytes_na_leitura=$(synthesis_get_bytes "$chave")
+  [[ -z "$bytes_na_leitura" ]] && return 1
+  bytes_agora=$(transcript_chars "$transcript")
+  tokens_passados=$(( (bytes_agora - bytes_na_leitura) / CHARS_POR_TOKEN_ESTIMADO ))
+  [[ "$tokens_passados" -lt 0 ]] && tokens_passados=0
+  [[ "$tokens_passados" -le "$limite_tokens" ]]
+}
+
+# Igual synthesis_any_fresh_with_prefix, mas usando frescor por bytes
+# em vez de por número de ações -- pra quando o "documento anterior" da
+# cadeia não tem nome de arquivo fixo (ex.: schemas/, que pode ter
+# qualquer nome de arquivo dentro).
+synthesis_any_fresh_bytes_with_prefix() {
+  local prefixo="$1" transcript="$2" limite_tokens="$3"
+  synthesis_init
+  local chave
+  while IFS= read -r chave; do
+    chave="${chave%$'\r'}"
+    [[ -z "$chave" ]] && continue
+    if synthesis_fresh_bytes "$chave" "$transcript" "$limite_tokens"; then
+      return 0
+    fi
+  done < <(jq -r --arg p "$prefixo" '.fatos | keys[] | select(startswith($p))' "$SYNTHESIS_FILE" 2>/dev/null)
+  return 1
 }
