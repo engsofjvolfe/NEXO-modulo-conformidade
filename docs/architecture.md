@@ -4,8 +4,8 @@
 |---|---|
 | Módulo | Conformidade |
 | Documento | Architecture |
-| Versão | 0.9.0 |
-| Data | 10-09-2026 |
+| Versão | 0.10.0 |
+| Data | 18-12-2026 |
 | Licença | Todos os direitos reservados — ver [LICENSE](../LICENSE) |
 
 > Descreve como o módulo é construído por dentro — layout de arquivos,
@@ -39,14 +39,17 @@ checklist, do lado de fora (ver
 
 - `.claude/settings.json` -- liga cada gancho a um evento do Claude
   Code (`UserPromptSubmit`, `SessionStart`, `PreToolUse`,
-  `PostToolUse`, `WorktreeRemove`, `Stop`). Diferente de
-  `.claude/hooks/` e `.claude/agents/` (atalho de pasta de verdade,
-  mesmo conteúdo físico dos dois lados -- ver
-  [decisions/0025](<../decisions/0025-atalho-de-pasta-liga-hooks-e-agents-da-raiz-ao-clone.md>)),
-  este arquivo (junto de `.claude/skills/revisar-pr`,
+  `PostToolUse`, `WorktreeRemove`, `Stop`). Este arquivo, junto de
+  `.claude/hooks/`, `.claude/agents/`, `.claude/skills/revisar-pr`,
   `.github/pull_request_template.md`, `.vale.ini`/`.vale/styles` e
-  `scripts/`) é cópia física separada entre este projeto e o projeto
-  hospedeiro, sincronizada automaticamente por
+  `scripts/`, é cópia física separada entre este projeto e o projeto
+  hospedeiro -- `.claude/hooks`/`.claude/agents` já foram atalho de
+  pasta (mesmo conteúdo físico dos dois lados), trocado de volta pra
+  cópia simples por não funcionar em qualquer sistema operacional (ver
+  [decisions/0038](<../decisions/0038-copia-substitui-atalho-de-pasta-para-hooks-e-agents.md>),
+  que substitui
+  [decisions/0025](<../decisions/0025-atalho-de-pasta-liga-hooks-e-agents-da-raiz-ao-clone.md>)) --
+  toda cópia é sincronizada automaticamente por
   `session_start_sync_modulo.sh` a cada início de sessão, nunca à mão
   -- ver
   [decisions/0034](<../decisions/0034-copia-de-settings-json-sincronizada-no-inicio-de-cada-sessao.md>).
@@ -60,7 +63,10 @@ checklist, do lado de fora (ver
   `session_start_sync_modulo.sh` lê pra saber de onde sincronizar -- ver
   [decisions/0036](<../decisions/0036-localizacao-de-instalacao-livre-marcador-substitui-caminho-fixo.md>).
 - `.claude/hooks/*.sh` -- um script por responsabilidade:
-  `user_prompt_submit.sh` (`AUTORIZO-TRAVA`), `session_start_reset.sh`
+  `user_prompt_submit.sh` (`AUTORIZO-TRAVA`, e a exceção própria e mais
+  estreita `AUTORIZO-SOBRESCREVER-DEVELOP-OU-MAIN` -- ver
+  [decisions/0037](<../decisions/0037-excecao-para-sobrescrever-develop-ou-main.md>)),
+  `session_start_reset.sh`
   (arquiva os diários da sessão anterior e reinicia a ficha/síntese,
   sempre no início de toda sessão), `session_start_sync_modulo.sh`
   (copia `.claude/settings.json` e o restante do que não pode ser
@@ -69,7 +75,10 @@ checklist, do lado de fora (ver
   `session_start_import_check.sh`
   (confere se os dezesseis documentos de importação automática do
   `CLAUDE.md` existem de verdade), `pre_mandatory_reading_guard.sh`,
-  `pre_edit_safety.sh`, `pre_commit_hygiene.sh`, `pre_git_rules.sh`,
+  `pre_edit_safety.sh`, `pre_commit_hygiene.sh`, `pre_git_rules.sh`
+  (inclui os dois pontos que só aceitam
+  `AUTORIZO-SOBRESCREVER-DEVELOP-OU-MAIN`, nunca `AUTORIZO-TRAVA` --
+  reescrever histórico ou commitar direto em `develop`/`main`),
   `pre_preview_check.sh` (documentação antes do teste no preview,
   substitui gancho `agent` removido -- ver
   [decisions/0014](<../decisions/0014-remocao-dos-ganchos-tipo-agent-substituidos-por-script-mais-confirmacao.md>)),
@@ -97,9 +106,9 @@ checklist, do lado de fora (ver
   `pre-rebase`, ao lado do `pre-commit` já existente antes deste
   sistema) -- rodam pra qualquer ferramenta, não só o Claude Code.
 - `scripts/instalar.sh` -- instalação completa num projeto hospedeiro
-  novo, um comando só: cria os atalhos de pasta possíveis
-  (`.claude/hooks`, `.claude/agents`), copia o restante (ver
-  `.claude/settings.json` acima), liga os vigias nativos do git -- ver
+  novo, um comando só: copia `.claude/hooks`, `.claude/agents` e o
+  restante (ver `.claude/settings.json` acima), liga os vigias nativos
+  do git -- ver
   [decisions/0034](<../decisions/0034-copia-de-settings-json-sincronizada-no-inicio-de-cada-sessao.md>).
   `scripts/instalar-hooks.sh` faz só a última parte (`core.hooksPath`),
   mantido à parte pra religar sozinho, sem repetir o resto, se algum
@@ -136,3 +145,4 @@ checklist, do lado de fora (ver
 | 0.7.0 | 09-09-2026 | Acrescentados `pre_pr_review_check.sh` e `worktree_create_setup.sh` à lista, cada um com ADR retroativa própria. | Resolução de [decisions/0031](<../decisions/0031-revisao-de-pr-fica-desatualizada-e-fato-mecanico.md>) e [decisions/0032](<../decisions/0032-worktree-nova-liga-pastas-locais-por-atalho.md>) |
 | 0.8.0 | 10-09-2026 | Acrescentados `session_start_sync_modulo.sh` e `scripts/instalar.sh` à lista; nota sobre `.claude/settings.json`, `.claude/skills/revisar-pr`, `.github/pull_request_template.md`, `.vale.ini`/`.vale/styles` e `scripts/` serem cópia física separada (não atalho de pasta) sincronizada automaticamente; nota sobre a isenção de leitura obrigatória pro `CLAUDE.md`/transcrição em `pre_mandatory_reading_guard.sh`. | Resolução de [decisions/0034](<../decisions/0034-copia-de-settings-json-sincronizada-no-inicio-de-cada-sessao.md>) e [decisions/0035](<../decisions/0035-leitura-obrigatoria-libera-claude-md-e-transcricao-sempre.md>) |
 | 0.9.0 | 10-09-2026 | Nota sobre a localização de instalação ser livre, sem caminho fixo, gravada em `.claude/conformidade-caminho`. | Resolução de [decisions/0036](<../decisions/0036-localizacao-de-instalacao-livre-marcador-substitui-caminho-fixo.md>) |
+| 0.10.0 | 18-12-2026 | `.claude/hooks`/`.claude/agents` deixam de ser atalho de pasta, passam a cópia simples (ver decisions/0038, que substitui decisions/0025); `scripts/instalar.sh` atualizado nesse mesmo sentido; acrescentada a exceção `AUTORIZO-SOBRESCREVER-DEVELOP-OU-MAIN` em `pre_git_rules.sh`/`user_prompt_submit.sh` (decisions/0037). | Resolução de [decisions/0037](<../decisions/0037-excecao-para-sobrescrever-develop-ou-main.md>) e [decisions/0038](<../decisions/0038-copia-substitui-atalho-de-pasta-para-hooks-e-agents.md>) |

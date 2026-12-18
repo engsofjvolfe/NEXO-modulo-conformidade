@@ -14,9 +14,14 @@
 # nada de novo -- ele descobre onde esta pasta está lendo o marcador
 # que este script escreve abaixo (${MARCADOR_CAMINHO}).
 #
-# Precisa de privilégio pra criar atalho de pasta (junction, Windows) --
-# não exige administrador nem "Modo desenvolvedor" (testado ao vivo,
-# diferente de link simbólico de arquivo, que exige um dos dois).
+# Cópia simples (cp), nunca atalho de pasta (link/junction) -- ver
+# decisions/0038: a versão anterior criava atalho de pasta pra
+# .claude/hooks/.claude/agents, mas só sabia fazer isso no Windows
+# (junction via PowerShell); em Linux/Mac isso nunca foi automatizado.
+# Cópia funciona em qualquer sistema, sem privilégio especial nenhum --
+# o preço é que uma mudança feita direto na cópia da raiz (em vez de na
+# pasta deste projeto) não se propaga sozinha; sempre editar a pasta
+# deste projeto, nunca a cópia.
 
 set -e
 
@@ -39,29 +44,21 @@ echo "Caminho relativo registrado: $CAMINHO_RELATIVO"
 mkdir -p "$(dirname "$MARCADOR_CAMINHO")"
 printf '%s' "$CAMINHO_RELATIVO" > "$MARCADOR_CAMINHO"
 
-criar_atalho_pasta() {
-  local rel="$1"
-  local origem="${MODULO_DIR}/${rel}"
-  local destino="${RAIZ_DIR}/${rel}"
-  [[ -d "$origem" ]] || { echo "  (nada em $rel dentro da pasta instalada, pulando)"; return 0; }
-  if [[ -e "$destino" ]]; then
-    echo "  $rel já existe na raiz, deixando como está"
-    return 0
-  fi
-  mkdir -p "$(dirname "$destino")"
-  local origem_win destino_win
-  origem_win=$(cygpath -w "$origem")
-  destino_win=$(cygpath -w "$destino")
-  powershell.exe -NoProfile -Command "New-Item -ItemType Junction -Path '${destino_win}' -Target '${origem_win}'" >/dev/null
-  echo "  atalho de pasta criado: $rel -> pasta instalada"
-}
+echo "Copiando .claude/hooks (sem a pasta 'state', exclusiva deste projeto hospedeiro)..."
+HOOKS_ORIGEM="${MODULO_DIR}/.claude/hooks"
+HOOKS_DESTINO="${RAIZ_DIR}/.claude/hooks"
+if [[ -d "$HOOKS_ORIGEM" ]]; then
+  mkdir -p "$HOOKS_DESTINO"
+  for item in "$HOOKS_ORIGEM"/*; do
+    nome=$(basename "$item")
+    [[ "$nome" == "state" ]] && continue
+    cp -r "$item" "$HOOKS_DESTINO"/
+  done
+fi
 
-echo "Criando atalhos de pasta (.claude/hooks, .claude/agents)..."
-criar_atalho_pasta ".claude/hooks"
-criar_atalho_pasta ".claude/agents"
-
-echo "Copiando o restante (settings.json, skills, .github, .vale, scripts)..."
+echo "Copiando o restante (.claude/agents, settings.json, skills, .github, .vale, scripts)..."
 for rel in \
+  ".claude/agents" \
   ".claude/settings.json" \
   ".claude/skills/revisar-pr" \
   ".github/pull_request_template.md" \

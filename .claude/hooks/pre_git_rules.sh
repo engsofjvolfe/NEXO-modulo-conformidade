@@ -22,13 +22,21 @@ if echo "$COMMAND" | grep -Eq '\brebase\b|\bcommit[[:space:]]+--amend\b|\breset[
   IS_REWRITE=true
 fi
 
-# 1) Reescrever histórico em develop/main -- NUNCA tem chave, sem exceção
+# 1) Reescrever histórico em develop/main -- AUTORIZO-TRAVA nunca
+# libera isso, de propósito (ver abaixo); só libera com a frase
+# própria AUTORIZO-SOBRESCREVER-DEVELOP-OU-MAIN, mais rara, exigindo o
+# mesmo motivo real que AUTORIZO-TRAVA já exige (user_prompt_submit.sh).
 if [[ "$BRANCH" == "develop" || "$BRANCH" == "main" ]] && $IS_REWRITE; then
-  block "reescrita de histórico" "reescrever histórico não é permitido em develop/main, sem exceção -- não há AUTORIZO-TRAVA que libere isso."
+  if confirmation_confirmed "sobrescrever-develop-main"; then
+    log_override "pre_git_rules" "reescrita de histórico em $BRANCH: $(cat "${CONFIRM_DIR}/sobrescrever-develop-main" 2>/dev/null)"
+  else
+    block "reescrita de histórico" "reescrever histórico não é permitido em develop/main -- AUTORIZO-TRAVA não libera isso, de propósito (risco grande demais pra confirmação genérica de rotina). Só libera com a frase específica, escrita por você: AUTORIZO-SOBRESCREVER-DEVELOP-OU-MAIN: <motivo real>."
+  fi
 fi
 
-# 1b) Commit novo direto em develop/main -- NUNCA tem chave, sem exceção.
-# Todo trabalho novo nasce numa branch de tarefa, numa worktree própria;
+# 1b) Commit novo direto em develop/main -- mesma exceção estreita da
+# regra 1 acima (AUTORIZO-SOBRESCREVER-DEVELOP-OU-MAIN, nunca
+# AUTORIZO-TRAVA). Todo trabalho novo nasce numa branch de tarefa, numa worktree própria;
 # develop/main só recebem conteúdo por "git merge --no-ff" (Passo 7 do
 # fluxo completo), nunca por "git commit" direto. Cuidado: o merge em
 # si roda com develop como branch atual e produz um commit de merge --
@@ -50,7 +58,11 @@ GIT_DIR=$(git -C "$CWD" rev-parse --git-dir 2>/dev/null)
 MERGE_EM_ANDAMENTO=false
 [[ -n "$GIT_DIR" && -f "$GIT_DIR/MERGE_HEAD" ]] && MERGE_EM_ANDAMENTO=true
 if [[ "$BRANCH" == "develop" || "$BRANCH" == "main" ]] && echo "$COMMAND" | grep -Eq '\bgit[[:space:]]+commit\b' && ! echo "$COMMAND" | grep -Eq '\bgit[[:space:]]+merge\b' && ! $MERGE_EM_ANDAMENTO; then
-  block "commit direto em develop/main" "commit novo direto em $BRANCH não é permitido, sem exceção -- todo trabalho nasce numa branch de tarefa, numa worktree própria (ver regras gerais do projeto, secao Trabalho em multiplas frentes). $BRANCH só recebe conteúdo por 'git merge --no-ff', nunca por 'git commit' direto."
+  if confirmation_confirmed "sobrescrever-develop-main"; then
+    log_override "pre_git_rules" "commit direto em $BRANCH: $(cat "${CONFIRM_DIR}/sobrescrever-develop-main" 2>/dev/null)"
+  else
+    block "commit direto em develop/main" "commit novo direto em $BRANCH não é permitido -- AUTORIZO-TRAVA não libera isso, de propósito. Todo trabalho nasce numa branch de tarefa, numa worktree própria (ver regras gerais do projeto, secao Trabalho em multiplas frentes); $BRANCH só recebe conteúdo por 'git merge --no-ff', nunca por 'git commit' direto. Se for mesmo necessário, só libera com a frase específica, escrita por você: AUTORIZO-SOBRESCREVER-DEVELOP-OU-MAIN: <motivo real>."
+  fi
 fi
 
 # 2) Merge sem --no-ff -- sem chave, é trivial de corrigir direto

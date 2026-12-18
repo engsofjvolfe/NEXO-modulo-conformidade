@@ -25,9 +25,20 @@ citada dentro de outro contexto (contando uma história, por exemplo).
 Uma vírgula faltando ou sobrando, dentro da frase de confirmação, não
 atrapalha — é tolerada.
 
+**Exceção dentro da exceção:** `AUTORIZO-TRAVA` libera "qualquer gancho
+bloqueando" — com uma exceção de propósito: os dois pontos de
+`pre_git_rules.sh` que bloqueiam reescrever histórico ou commitar
+direto em `develop`/`main` nunca aceitam `AUTORIZO-TRAVA`, mesmo que a
+pessoa escreva a frase — é a ação mais difícil de desfazer deste
+projeto (histórico reescrito ou commit direto nas duas branches
+compartilhadas), grave demais pra destravar com a mesma frase genérica
+usada o tempo todo pra heurística de rotina. Só a frase própria,
+listada abaixo, resolve esses dois pontos.
+
 | Frase | Quando aparece | O que ela libera |
 |---|---|---|
-| `AUTORIZO-TRAVA: <motivo real>` | Qualquer gancho bloqueando, de qualquer tipo. | Libera esse gancho específico, só pra essa tentativa — bypass geral, não muda nenhuma regra pra sempre. |
+| `AUTORIZO-TRAVA: <motivo real>` | Qualquer gancho bloqueando, de qualquer tipo — exceto os dois listados logo abaixo. | Libera esse gancho específico, só pra essa tentativa — bypass geral, não muda nenhuma regra pra sempre. |
+| `AUTORIZO-SOBRESCREVER-DEVELOP-OU-MAIN: <motivo real>` | `pre_git_rules.sh`, pontos 1 e 1b — reescrever histórico (`rebase`, `commit --amend`, `reset --hard`, `push --force`) ou `git commit` direto em `develop`/`main`. | Libera só esses dois pontos, só pra essa tentativa — nunca libera o resto do gancho nem qualquer outra trava. |
 | `nada a registrar, confirmado` | `pre_edit_safety.sh`, item 13 — código editado num módulo sem `pitfalls.md`/`findings.md` tocados na sessão. | Confirma que a implementação não revelou achado nem armadilha nenhuma — só esse item, nada mais do gancho. |
 | `sem alternativas reais, confirmado` | `pre_edit_safety.sh`, itens 14/15 — `docs/`/`schemas/` de um módulo editados sem ADR nova em `decisions/` na sessão. | Confirma que a mudança não envolveu escolher entre alternativas reais — só esses itens. |
 | `tom impessoal confirmado, sem violacao` | `pre_edit_safety.sh`, item 16 — texto novo parece usar tom pessoal ("o usuário pediu", "decidimos"). | Confirma que não é violação de verdade (a palavra apareceu sem esse sentido) — só esse item. |
@@ -39,3 +50,4 @@ atrapalha — é tolerada.
 | Versão | Data | Alteração | Origem da alteração |
 |---|---|---|---|
 | 0.1.0 | 29-08-2026 | Criação — tabela com as seis frases de confirmação/`AUTORIZO-TRAVA` reconhecidas, quando cada uma aparece e o que libera. | Pedido direto, depois de confusão ao vivo sobre o formato exato de cada frase |
+| 0.2.0 | 18-12-2026 | Acrescentada `AUTORIZO-SOBRESCREVER-DEVELOP-OU-MAIN`, exceção própria pros dois pontos de `pre_git_rules.sh` que nunca aceitaram `AUTORIZO-TRAVA`. | Resolução de decisions/0037 |

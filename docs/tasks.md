@@ -4,8 +4,8 @@
 |---|---|
 | Módulo | Conformidade |
 | Documento | Tasks |
-| Versão | 0.25.0 |
-| Data | 16-09-2026 |
+| Versão | 0.26.0 |
+| Data | 18-12-2026 |
 | Licença | Todos os direitos reservados — ver [LICENSE](../LICENSE) |
 
 > Lista mutável de pendências só deste módulo. Lida depois de
@@ -31,6 +31,12 @@
 - [Controle de versão](#controle-de-versão)
 
 ## Em aberto
+
+- [ ] **Confirmar ao vivo, numa sessão nova, os mecanismos
+      acrescentados em 18-12-2026.** Ver
+      [decisions/0037](<../decisions/0037-excecao-para-sobrescrever-develop-ou-main.md>)
+      e
+      [decisions/0038](<../decisions/0038-copia-substitui-atalho-de-pasta-para-hooks-e-agents.md>).
 
 - [ ] **Confirmar de ponta a ponta, numa sessão nova, que os cinco
       mecanismos corrigidos em 27-08-2026 (segunda rodada daquele dia)
@@ -463,3 +469,4 @@
 | 0.23.0 | 10-09-2026 | Pendência de confirmação ao vivo atualizada (localização de instalação livre, não mais caminho fixo); pendência de auditoria movida pra Resolvidas. | Resolução de [decisions/0036](<../decisions/0036-localizacao-de-instalacao-livre-marcador-substitui-caminho-fixo.md>) |
 | 0.24.0 | 10-09-2026 | Pendência de `pre_git_rules.sh` (aberta desde 29-08-2026) movida pra Resolvidas, reproduzida ao vivo de propósito. | Fechamento de item pendente há mais tempo neste documento |
 | 0.25.0 | 16-09-2026 | Pendência nova acrescentada. | Recuperação de conteúdo do módulo |
+| 0.26.0 | 18-12-2026 | Pendência nova acrescentada: confirmação ao vivo dos mecanismos de 18-12-2026 (decisions/0037, decisions/0038). | Resolução de [decisions/0037](<../decisions/0037-excecao-para-sobrescrever-develop-ou-main.md>) e [decisions/0038](<../decisions/0038-copia-substitui-atalho-de-pasta-para-hooks-e-agents.md>) |

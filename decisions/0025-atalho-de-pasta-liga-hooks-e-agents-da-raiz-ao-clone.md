@@ -11,7 +11,7 @@ ligar uma worktree nova a este material.
 
 ## Status
 
-Aceito.
+Substituído pelo ADR-0038.
 
 ## Contexto
 

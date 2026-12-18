@@ -4,8 +4,8 @@
 |---|---|
 | Módulo | Conformidade |
 | Documento | Handoff |
-| Versão | 0.26.0 |
-| Data | 16-09-2026 |
+| Versão | 0.27.0 |
+| Data | 18-12-2026 |
 | Licença | Todos os direitos reservados — ver [LICENSE](../LICENSE) |
 
 > Resumo curto de "onde este módulo está" e "o que fazer a seguir" nele.
@@ -171,6 +171,12 @@
   `.claude/conformidade-caminho`.
 - [README.md](<../README.md>), [CONVENCOES.md](<../CONVENCOES.md>) —
   não citam o nome do projeto hospedeiro.
+- [decisions/0037-excecao-para-sobrescrever-develop-ou-main.md](<../decisions/0037-excecao-para-sobrescrever-develop-ou-main.md>) —
+  exceção própria (`AUTORIZO-SOBRESCREVER-DEVELOP-OU-MAIN`) pros dois
+  pontos de `pre_git_rules.sh` que nunca aceitaram `AUTORIZO-TRAVA`.
+- [decisions/0038-copia-substitui-atalho-de-pasta-para-hooks-e-agents.md](<../decisions/0038-copia-substitui-atalho-de-pasta-para-hooks-e-agents.md>) —
+  `.claude/hooks`/`.claude/agents` voltam a ser cópia simples, nunca
+  mais atalho de pasta.
 - [tasks.md, Em aberto](<tasks.md#em-aberto>) — pendências abertas,
   todas com data explícita, nunca "hoje" ou "esta sessão".
 
@@ -218,3 +224,5 @@ controle de versão; ver
 | 0.23.0 | 10-09-2026 | Acrescentados ponteiros para decisions/0034 e 0035; `MANUAL.md` passa a morar só na raiz do projeto onde este módulo nasceu, fora do que este módulo distribui; dois links quebrados pra `MANUAL.md` removidos. | Instalação de um comando só (`scripts/instalar.sh`); leitura do `CLAUDE.md`/transcrição livre de leitura obrigatória |
 | 0.24.0 | 10-09-2026 | Acrescentado ponteiro para decisions/0036; linha nova sobre `README.md`/`CONVENCOES.md` não citarem o nome do projeto onde este módulo nasceu. | Resolução de [decisions/0036](<../decisions/0036-localizacao-de-instalacao-livre-marcador-substitui-caminho-fixo.md>) |
 | 0.25.0 | 10-09-2026 | Linha nova sobre o relato de `pre_git_rules.sh` finalmente reproduzido ao vivo. | Fechamento de pendência aberta desde 29-08-2026 |
+| 0.26.0 | 16-09-2026 | Nenhum ponteiro novo (`tasks.md` já citado). Commit de recuperação (`recuperacao-10-09-2026`) emendado com a reconstrução de 10 a 16-09-2026, antes solta sem commit. | Achado durante correção dos ganchos de PR/commit do projeto hospedeiro NEXO |
+| 0.27.0 | 18-12-2026 | Acrescentados ponteiros para decisions/0037 e 0038. | Resolução de [decisions/0037](<../decisions/0037-excecao-para-sobrescrever-develop-ou-main.md>) e [decisions/0038](<../decisions/0038-copia-substitui-atalho-de-pasta-para-hooks-e-agents.md>) |
