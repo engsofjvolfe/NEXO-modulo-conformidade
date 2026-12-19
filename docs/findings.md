@@ -4,7 +4,7 @@
 |---|---|
 | Módulo | Conformidade |
 | Documento | Findings |
-| Versão | 0.20.0 |
+| Versão | 0.21.0 |
 | Data | 19-12-2026 |
 | Licença | Todos os direitos reservados — ver [LICENSE](../LICENSE) |
 
@@ -838,6 +838,27 @@ geral que, quando ativa, pularia tudo que vem depois dela. O modo
 `is_authorized` explicitamente, por não poder depender de posição
 relativa a um `exit 0` geral que agora vem depois dos itens absolutos.
 
+### 2026-12-19-ganchos-agent-citavam-caminho-fixo-de-instalacao-do-proprio-modulo
+
+**Confirmado por:** leitura de código.
+
+*Em resumo:* os quatro ganchos tipo `agent` (um em `PreToolUse`, três
+em `Stop`) se autorreferenciavam como `modulos/conformidade/decisions/0014`
+e `modulos/conformidade/docs/concept.md` -- presumindo que este módulo
+sempre fica instalado em `modulos/conformidade/`, dentro do projeto
+hospedeiro. [decisions/0036](<../decisions/0036-localizacao-de-instalacao-livre-marcador-substitui-caminho-fixo.md>)
+já tinha decidido o oposto (localização de instalação livre, gravada em
+`.claude/conformidade-caminho`) -- divergência pré-existente, não
+introduzida pela rodada de hoje, só revelada ao revisar os quatro
+prompts por completo.
+
+*Em detalhe técnico:* corrigido junto com
+[decisions/0051](<../decisions/0051-ganchos-de-julgamento-e-revisores-de-pr-descobrem-convencao-em-tempo-de-execucao.md>)
+-- as quatro menções trocadas por referência sem caminho fixo ("achado
+já registrado nas decisões deste módulo"), já que servem só de
+justificativa pro formato de resposta exigido, nunca de instrução pro
+gancho navegar até lá.
+
 ## Controle de versão
 
 | Versão | Data | Alteração | Origem da alteração |
@@ -858,3 +879,4 @@ relativa a um `exit 0` geral que agora vem depois dos itens absolutos.
 | 0.12.0 | 04-09-2026 | Achado novo registrado: worktree nova nunca via `.claude/agents`, `.claude/hooks` nem `modulos/conformidade`, por ficarem fora do controle de versão. | Resolução de [decisions/0021](<../decisions/0021-atalho-de-pasta-liga-material-local-em-toda-worktree.md>) |
 | 0.19.0 | 19-12-2026 | Achado novo registrado: chave de frescor por `basename` vazava entre escopos diferentes com arquivo de mesmo nome -- corrigida junto com o motor de artefatos (peça 2). | Resolução de [decisions/0040](<../decisions/0040-motor-de-artefatos-com-template-de-caminho-e-dependencia.md>) |
 | 0.20.0 | 19-12-2026 | Achado novo registrado: portão geral de `AUTORIZO-TRAVA`, na segurança de edição, pulava checagens marcadas "sem exceção" (emoji, padrão absoluto, ponteiro-só-aponta em modo bloqueio) -- revelado pelo primeiro teste integrado de ponta a ponta contra os dois despachantes. | Resolução de [decisions/0050](<../decisions/0050-despachante-unico-por-evento-substitui-script-por-responsabilidade.md>) |
+| 0.21.0 | 19-12-2026 | Achado novo registrado: os quatro ganchos `agent` citavam caminho fixo de instalação do próprio módulo (`modulos/conformidade/`), incompatível com decisions/0036. | Resolução de [decisions/0051](<../decisions/0051-ganchos-de-julgamento-e-revisores-de-pr-descobrem-convencao-em-tempo-de-execucao.md>) |

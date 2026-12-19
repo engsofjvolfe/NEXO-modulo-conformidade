@@ -4,7 +4,7 @@
 |---|---|
 | Módulo | Conformidade |
 | Documento | Handoff |
-| Versão | 0.30.0 |
+| Versão | 0.31.0 |
 | Data | 19-12-2026 |
 | Licença | Todos os direitos reservados — ver [LICENSE](../LICENSE) |
 
@@ -229,6 +229,13 @@
   "sem exceção" -- revelado pelo primeiro teste integrado de ponta a
   ponta contra os dois despachantes (duas estruturas de projeto
   hospedeiro distintas, dezoito asserções, todas passando).
+- [decisions/0051-ganchos-de-julgamento-e-revisores-de-pr-descobrem-convencao-em-tempo-de-execucao.md](<../decisions/0051-ganchos-de-julgamento-e-revisores-de-pr-descobrem-convencao-em-tempo-de-execucao.md>) —
+  os quatro ganchos `agent` e os cinco assistentes de `.claude/agents/`
+  passam a descobrir a convenção declarada em tempo de execução, em vez
+  de citar nome de pasta/documento/branch fixo.
+- [findings.md](findings.md) — achado novo: os quatro ganchos `agent`
+  citavam caminho fixo de instalação do próprio módulo, incompatível
+  com decisions/0036.
 - [tasks.md, Em aberto](<tasks.md#em-aberto>) — pendências abertas,
   todas com data explícita, nunca "hoje" ou "esta sessão".
 
@@ -242,12 +249,13 @@ controle de versão; ver
 
 - [tasks.md, Em aberto](<tasks.md#em-aberto>) — pendências abertas,
   incluindo confirmação ao vivo, numa sessão nova, das sete peças
-  genéricas e dos dois despachantes (19-12-2026), e três frentes
-  deferidas desde o início da generalização de convenção de projeto,
-  nenhuma delas tocada ainda: `.claude/agents/*.md`/prompt do gancho
-  `agent` continuarem hardcoded ou não; mecanizar a transição de
-  pendência resolvida pra ponteiro de ADR; avaliar a lacuna entre
-  conformidade real e conformidade-proxy nos mecanismos existentes.
+  genéricas, dos dois despachantes, e dos quatro ganchos `agent`/cinco
+  assistentes (todos de 19-12-2026); mais duas frentes ainda deferidas,
+  nenhuma tocada: mecanizar a transição de pendência resolvida pra
+  ponteiro de ADR; avaliar a lacuna entre conformidade real e
+  conformidade-proxy. Pendência nova, fora de escopo de toda esta
+  rodada: lembrete do `SessionStart` (`compact`) ainda cita nome fixo
+  de projeto.
 
 ## Controle de versão
 
@@ -284,3 +292,4 @@ controle de versão; ver
 | 0.28.0 | 19-12-2026 | Acrescentados ponteiros para `lib/convencao.sh`, decisions/0039 a 0049, e os achados/armadilhas novos de findings.md/pitfalls.md. | Implementação das sete peças genéricas de convenção de projeto |
 | 0.29.0 | 19-12-2026 | Acrescentado ponteiro para decisions/0050 e o achado novo de findings.md. | Resolução de [decisions/0050](<../decisions/0050-despachante-unico-por-evento-substitui-script-por-responsabilidade.md>) |
 | 0.30.0 | 19-12-2026 | Próximo passo reescrito pra citar as três frentes deferidas desde o início desta generalização (hardcode de `.claude/agents`, transição de pendência pra ADR, lacuna real-vs-proxy), em vez de pendências antigas já resolvidas. | Registro das duas pendências novas em `tasks.md` |
+| 0.31.0 | 19-12-2026 | Acrescentado ponteiro para decisions/0051 e o achado novo de findings.md; próximo passo atualizado. | Resolução de [decisions/0051](<../decisions/0051-ganchos-de-julgamento-e-revisores-de-pr-descobrem-convencao-em-tempo-de-execucao.md>) |

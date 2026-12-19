@@ -4,7 +4,7 @@
 |---|---|
 | Módulo | Conformidade |
 | Documento | Architecture |
-| Versão | 0.12.0 |
+| Versão | 0.13.0 |
 | Data | 19-12-2026 |
 | Licença | Todos os direitos reservados — ver [LICENSE](../LICENSE) |
 
@@ -101,6 +101,14 @@ checklist, do lado de fora (ver
   e checagem de preview (documentação antes do teste no preview,
   substitui gancho `agent` removido -- ver
   [decisions/0014](<../decisions/0014-remocao-dos-ganchos-tipo-agent-substituidos-por-script-mais-confirmacao.md>)).
+- Os quatro ganchos `agent` (bloco `Write|Edit` do `PreToolUse`, e os
+  três do evento `Stop`), ligados direto em `.claude/settings.json`
+  (prompt embutido, não arquivo separado) -- descobrem a convenção
+  declarada do projeto hospedeiro em tempo de execução, rodando `source`
+  em `lib/common.sh`/`lib/convencao.sh` via Bash e chamando
+  `artefatos_linhas`/`sincronias_linhas`, em vez de citar nome de pasta,
+  documento ou branch no próprio prompt -- ver
+  [decisions/0051](<../decisions/0051-ganchos-de-julgamento-e-revisores-de-pr-descobrem-convencao-em-tempo-de-execucao.md>).
 - `.claude/hooks/dispatch_posttooluse.sh` -- único arquivo ligado ao
   evento `PostToolUse` (matcher `"*"`). Cobre, em seções isoladas por
   subshell: rastro de edição (`Write`/`Edit`), rastro de leitura
@@ -160,7 +168,12 @@ checklist, do lado de fora (ver
   `revisor-visao-de-conjunto.md`, `revisor-valores-fixos.md` -- o que
   cada um olha está descrito no próprio arquivo dele, fonte única.
   `fiscal-claude-md.md`, já existente antes desta rodada, cobre outro
-  papel (retrato do meio de uma tarefa, não revisão de PR).
+  papel (retrato do meio de uma tarefa, não revisão de PR). Todos os
+  cinco, assim como os ganchos `agent` acima, descobrem a convenção
+  declarada do projeto hospedeiro via `lib/convencao.sh` (Bash) em vez
+  de nome fixo -- a branch de integração usada nos quatro revisores de
+  PR é resolvida por `git symbolic-ref --short refs/remotes/origin/HEAD`,
+  nunca assumida -- ver decisions/0051.
 - `.claude/skills/revisar-pr/` -- comando que chama os quatro
   revisores acima de uma vez, em paralelo. Cada um também pode ser
   chamado sozinho, pelo nome, numa conversa normal.
@@ -180,3 +193,4 @@ checklist, do lado de fora (ver
 | 0.10.0 | 18-12-2026 | `.claude/hooks`/`.claude/agents` deixam de ser atalho de pasta, passam a cópia simples (ver decisions/0038, que substitui decisions/0025); `scripts/instalar.sh` atualizado nesse mesmo sentido; acrescentada a exceção `AUTORIZO-SOBRESCREVER-DEVELOP-OU-MAIN` em `pre_git_rules.sh`/`user_prompt_submit.sh` (decisions/0037). | Resolução de [decisions/0037](<../decisions/0037-excecao-para-sobrescrever-develop-ou-main.md>) e [decisions/0038](<../decisions/0038-copia-substitui-atalho-de-pasta-para-hooks-e-agents.md>) |
 | 0.11.0 | 19-12-2026 | Acrescentado `.claude/hooks/lib/convencao.sh` (sete peças genéricas de convenção de projeto) à lista de arquivos. | Resolução de [decisions/0039](<../decisions/0039-marcador-dedicado-descobre-arquivo-de-instrucoes-do-hospedeiro.md>) a [decisions/0049](<../decisions/0049-commit-msg-nativo-generalizado-exceto-estrutura-de-bullets.md>) |
 | 0.12.0 | 19-12-2026 | Doze scripts por responsabilidade dos eventos `PreToolUse`/`PostToolUse` substituídos por dois despachantes únicos (`dispatch_pretooluse.sh`, `dispatch_posttooluse.sh`); lista de arquivos e "Consumido por" de `lib/convencao.sh` atualizadas. | Resolução de [decisions/0050](<../decisions/0050-despachante-unico-por-evento-substitui-script-por-responsabilidade.md>) |
+| 0.13.0 | 19-12-2026 | Os quatro ganchos `agent` e os cinco assistentes em `.claude/agents/` passam a descobrir a convenção declarada via `lib/convencao.sh` (Bash) em tempo de execução, em vez de nome de pasta/documento/branch fixo no prompt. | Resolução de [decisions/0051](<../decisions/0051-ganchos-de-julgamento-e-revisores-de-pr-descobrem-convencao-em-tempo-de-execucao.md>) |

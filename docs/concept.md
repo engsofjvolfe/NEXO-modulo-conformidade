@@ -4,7 +4,7 @@
 |---|---|
 | Módulo | Conformidade |
 | Documento | Concept |
-| Versão | 0.7.0 |
+| Versão | 0.8.0 |
 | Data | 19-12-2026 |
 | Licença | Todos os direitos reservados — ver [LICENSE](../LICENSE) |
 
@@ -97,7 +97,12 @@ exemplos de uso e o mapeamento item a item com o código anterior em
 Projeto hospedeiro sem nenhuma declaração: só a checagem mecânica sem
 nenhum parâmetro de projeto (nunca usar emoji) continua ativa — pureza
 de esquema, leitura obrigatória, e as sete peças, cada uma, só exigem
-algo quando o próprio projeto declara (ver `COMO-USAR.md`).
+algo quando o próprio projeto declara (ver `COMO-USAR.md`). O mesmo
+princípio vale pros quatro ganchos tipo `agent` e pelos assistentes em
+`.claude/agents/` (quatro revisores de PR, `fiscal-claude-md`): cada um
+descobre a convenção declarada chamando `lib/convencao.sh` por Bash em
+tempo de execução, nunca com nome de pasta, documento ou branch escrito
+no próprio prompt (ver decisions/0051).
 
 ## Fluxo
 
@@ -184,3 +189,4 @@ ao vivo, fora do modo automático, em [tasks.md](tasks.md).
 | 0.5.0 | 10-09-2026 | Escopo descreve o checklist de cobertura como prática recomendada de cada projeto hospedeiro, nunca arquivo distribuído com este módulo. | Resolução de [decisions/0034](<../decisions/0034-copia-de-settings-json-sincronizada-no-inicio-de-cada-sessao.md>) |
 | 0.6.0 | 19-12-2026 | Escopo acrescido: sete peças genéricas de convenção de projeto (artefato, ponteiro-só-aponta, último-da-sequência, padrão exigido ou proibido, sincronia de estado, portão de julgamento, descoberta do arquivo de instruções) -- o módulo deixa de conhecer nome de pasta, documento, quantidade, ordem ou frase de projeto algum. | Resolução de [decisions/0039](<../decisions/0039-marcador-dedicado-descobre-arquivo-de-instrucoes-do-hospedeiro.md>) a [decisions/0049](<../decisions/0049-commit-msg-nativo-generalizado-exceto-estrutura-de-bullets.md>) |
 | 0.7.0 | 19-12-2026 | Limites reconhecidos: referência a um script específico trocada pela descrição do papel (independente de quantos arquivos ou qual despachante o implementa). | Resolução de [decisions/0050](<../decisions/0050-despachante-unico-por-evento-substitui-script-por-responsabilidade.md>) |
+| 0.8.0 | 19-12-2026 | Escopo: princípio "zero opinião de projeto" estendido aos quatro ganchos tipo `agent` e aos assistentes em `.claude/agents/`, que passam a descobrir a convenção declarada em tempo de execução. | Resolução de [decisions/0051](<../decisions/0051-ganchos-de-julgamento-e-revisores-de-pr-descobrem-convencao-em-tempo-de-execucao.md>) |

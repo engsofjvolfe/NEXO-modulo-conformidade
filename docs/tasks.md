@@ -4,7 +4,7 @@
 |---|---|
 | Módulo | Conformidade |
 | Documento | Tasks |
-| Versão | 0.29.0 |
+| Versão | 0.30.0 |
 | Data | 19-12-2026 |
 | Licença | Todos os direitos reservados — ver [LICENSE](../LICENSE) |
 
@@ -96,30 +96,47 @@
       *Detalhe técnico:* ver
       [decisions/0050](<../decisions/0050-despachante-unico-por-evento-substitui-script-por-responsabilidade.md>).
 
-- [ ] **Decidir se `.claude/agents/*.md` e o prompt do gancho `agent`
-      (`.claude/settings.json`, eventos `PreToolUse`/`Stop`) entram, em
-      alguma rodada futura, na generalização das sete peças -- ou se
-      ficam hardcoded por decisão deliberada.**
+- [ ] **Confirmar ao vivo, numa sessão nova, os quatro ganchos `agent`
+      e os cinco assistentes de `.claude/agents/` generalizados em
+      19-12-2026 (decisions/0051).**
 
-      *Resumo simples:* a rodada de 19-12-2026 (sete peças genéricas,
-      decisions/0039 a 0049) não tocou nenhum dos quatro assistentes de
-      revisão (`.claude/agents/revisor-*.md`, `fiscal-claude-md.md`) nem
-      o texto do prompt inline dos ganchos `agent`/`prompt` em
-      `.claude/settings.json` (revisão de edição, duas checagens do fim
-      da resposta, checagem de idioma/emoji) -- todos continuam citando,
-      por escrito, caminho e nome de projeto específico (ex.: julgamentos
-      A/B/C do prompt de `Write|Edit`, que citam `modulos/<mod>/docs/
-      concept.md`/`architecture.md`/`schemas/` por nome). Fora de
-      escopo desta rodada por decisão explícita -- nenhuma das sete
-      peças cobre texto de prompt de gancho `agent`, só script `command`.
+      *Resumo simples:* a descoberta de convenção (`artefatos_linhas`,
+      `sincronias_linhas`, resolução de branch de integração) foi
+      testada isolada -- direto, fora do fluxo real de um gancho ou de
+      uma chamada de assistente, contra uma cópia de teste de um
+      projeto hospedeiro real. Nenhum dos quatro ganchos `agent` nem os
+      cinco assistentes foi visto decidindo de verdade dentro do fluxo
+      real (mesma limitação de sempre, ver
+      [pitfalls.md](<pitfalls.md#2026-08-27-configuracao-de-ganchos-nao-recarrega-na-mesma-sessao>)).
 
-      *Detalhe técnico:* se uma rodada futura decidir generalizar isso,
-      precisa decidir primeiro se um prompt de gancho `agent` consegue
-      ler o arquivo de instruções do projeto hospedeiro (via
-      `instructions_file_path`/`instructions_section`) em tempo de
-      execução, ou se precisa de outro mecanismo (o prompt é texto
-      fixo, montado em `.claude/settings.json`, não um script que roda
-      `source` em `lib/convencao.sh`).
+      *Detalhe técnico:* confirmar, numa sessão nova, dentro de um
+      projeto hospedeiro real com artefatos/sincronias declarados: (1)
+      o bloco `Write|Edit` resolve id/escopo certo a partir do
+      `file_path` de verdade, e os julgamentos A/B/C disparam só
+      quando a convenção descoberta indicar; (2) os quatro revisores de
+      PR e o skill `/revisar-pr` resolvem a branch de integração via
+      `git symbolic-ref`, sem assumir `develop`/`main`; (3)
+      `fiscal-claude-md` monta o retrato de progresso citando os ids
+      descobertos, não nome fixo. Ver
+      [decisions/0051](<../decisions/0051-ganchos-de-julgamento-e-revisores-de-pr-descobrem-convencao-em-tempo-de-execucao.md>).
+
+- [ ] **Avaliar se o lembrete do evento `SessionStart` (matcher
+      `compact`), em `.claude/settings.json`, deveria parar de citar
+      `CLAUDE.md`, `develop`/`main` e `handoff.md` por nome fixo.**
+
+      *Resumo simples:* achado durante a generalização dos ganchos
+      `agent` (decisions/0051) -- esse lembrete é um gancho `command`
+      (texto solto, sem acesso a ferramenta), não um prompt de IA, por
+      isso ficou fora daquela rodada. Continua sendo o único lembrete
+      de texto fixo deste módulo com nome de projeto específico.
+
+      *Detalhe técnico:* um gancho `command` não tem como rodar
+      `source`/chamar função de `lib/convencao.sh` pra montar o próprio
+      texto em tempo de execução -- precisaria de desenho próprio (por
+      exemplo, o texto do lembrete vir de um arquivo lido no disco,
+      preenchido a partir da convenção declarada, em vez de literal no
+      `command`). Sem essa resolução, decidir se vale a pena generalizar
+      um lembrete tão curto, ou se é um caso aceitável de exceção.
 
 - [ ] **Mecanizar a transição de pendência resolvida (`tasks.md`) pra
       ponteiro de ADR (`decisions/`).**
@@ -500,6 +517,13 @@
 
 ## Resolvidas
 
+- [x] **Decidir se `.claude/agents/*.md` e o prompt do gancho `agent`
+      continuam hardcoded ou entram na generalização das sete peças.**
+      Resolvido -- decisão explícita: nada fica hardcoded. Os quatro
+      ganchos `agent` e os cinco assistentes passam a descobrir a
+      convenção declarada em tempo de execução. Ver
+      [decisions/0051](<../decisions/0051-ganchos-de-julgamento-e-revisores-de-pr-descobrem-convencao-em-tempo-de-execucao.md>).
+
 - [x] **Investigar a causa raiz do "modo sem perguntar" que bloqueou o
       gancho de `Stop` durante parte de uma sessão anterior.**
       Resolvido -- ver
@@ -606,3 +630,4 @@
 | 0.27.0 | 19-12-2026 | Duas pendências novas acrescentadas: confirmação ao vivo das sete peças genéricas de convenção de projeto (decisions/0039 a 0049); decisão futura sobre `.claude/agents/*.md`/prompt de gancho `agent` continuarem hardcoded, fora de escopo desta rodada. | Implementação das sete peças genéricas de convenção de projeto |
 | 0.28.0 | 19-12-2026 | Pendência de confirmação ao vivo das sete peças atualizada (nomes de arquivo trocados pelos dois despachantes); pendência nova acrescentada: confirmação ao vivo dos dois despachantes (decisions/0050). | Resolução de [decisions/0050](<../decisions/0050-despachante-unico-por-evento-substitui-script-por-responsabilidade.md>) |
 | 0.29.0 | 19-12-2026 | Duas pendências novas acrescentadas, fora de escopo de toda esta rodada: mecanizar a transição de pendência resolvida pra ponteiro de ADR; avaliar a lacuna entre conformidade real e conformidade-proxy nos mecanismos já existentes. | Frentes identificadas na auditoria que também deu origem ao contrato de convenção central (decisions/0039 a 0050), deferidas desde o início |
+| 0.30.0 | 19-12-2026 | Pendência de decidir sobre `.claude/agents/*.md`/prompt de gancho `agent` resolvida, movida pra Resolvidas; pendência nova acrescentada: confirmação ao vivo dos quatro ganchos `agent` e cinco assistentes generalizados; pendência nova acrescentada, fora de escopo desta rodada: lembrete do `SessionStart` (`compact`) ainda cita nome fixo de projeto. | Resolução de [decisions/0051](<../decisions/0051-ganchos-de-julgamento-e-revisores-de-pr-descobrem-convencao-em-tempo-de-execucao.md>) |
