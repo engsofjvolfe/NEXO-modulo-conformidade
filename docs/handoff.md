@@ -4,7 +4,7 @@
 |---|---|
 | Módulo | Conformidade |
 | Documento | Handoff |
-| Versão | 0.29.0 |
+| Versão | 0.30.0 |
 | Data | 19-12-2026 |
 | Licença | Todos os direitos reservados — ver [LICENSE](../LICENSE) |
 
@@ -241,10 +241,13 @@ controle de versão; ver
 ## Próximo passo
 
 - [tasks.md, Em aberto](<tasks.md#em-aberto>) — pendências abertas,
-  incluindo confirmação de ponta a ponta, numa sessão nova, dos
-  mecanismos corrigidos e acrescentados até aqui, e as três pendências
-  novas sobre aviso de bloqueio, reforço do `AUTORIZO-TRAVA` e falso
-  positivo de `stop_fact_check.sh`.
+  incluindo confirmação ao vivo, numa sessão nova, das sete peças
+  genéricas e dos dois despachantes (19-12-2026), e três frentes
+  deferidas desde o início da generalização de convenção de projeto,
+  nenhuma delas tocada ainda: `.claude/agents/*.md`/prompt do gancho
+  `agent` continuarem hardcoded ou não; mecanizar a transição de
+  pendência resolvida pra ponteiro de ADR; avaliar a lacuna entre
+  conformidade real e conformidade-proxy nos mecanismos existentes.
 
 ## Controle de versão
 
@@ -280,3 +283,4 @@ controle de versão; ver
 | 0.27.0 | 18-12-2026 | Acrescentados ponteiros para decisions/0037 e 0038. | Resolução de [decisions/0037](<../decisions/0037-excecao-para-sobrescrever-develop-ou-main.md>) e [decisions/0038](<../decisions/0038-copia-substitui-atalho-de-pasta-para-hooks-e-agents.md>) |
 | 0.28.0 | 19-12-2026 | Acrescentados ponteiros para `lib/convencao.sh`, decisions/0039 a 0049, e os achados/armadilhas novos de findings.md/pitfalls.md. | Implementação das sete peças genéricas de convenção de projeto |
 | 0.29.0 | 19-12-2026 | Acrescentado ponteiro para decisions/0050 e o achado novo de findings.md. | Resolução de [decisions/0050](<../decisions/0050-despachante-unico-por-evento-substitui-script-por-responsabilidade.md>) |
+| 0.30.0 | 19-12-2026 | Próximo passo reescrito pra citar as três frentes deferidas desde o início desta generalização (hardcode de `.claude/agents`, transição de pendência pra ADR, lacuna real-vs-proxy), em vez de pendências antigas já resolvidas. | Registro das duas pendências novas em `tasks.md` |

@@ -4,7 +4,7 @@
 |---|---|
 | Módulo | Conformidade |
 | Documento | Tasks |
-| Versão | 0.28.0 |
+| Versão | 0.29.0 |
 | Data | 19-12-2026 |
 | Licença | Todos os direitos reservados — ver [LICENSE](../LICENSE) |
 
@@ -120,6 +120,50 @@
       execução, ou se precisa de outro mecanismo (o prompt é texto
       fixo, montado em `.claude/settings.json`, não um script que roda
       `source` em `lib/convencao.sh`).
+
+- [ ] **Mecanizar a transição de pendência resolvida (`tasks.md`) pra
+      ponteiro de ADR (`decisions/`).**
+
+      *Resumo simples:* nenhuma das sete peças cobre esta transição --
+      hoje ela depende inteiramente de quem edita `tasks.md` lembrar de
+      trocar o item por um ponteiro quando a decisão correspondente é
+      escrita (regra só em prosa, no cabeçalho de `tasks.md` deste
+      próprio módulo: "assim que uma pendência vira decisão de
+      verdade, o item aqui vira só um ponteiro pra ADR"). Nenhum gancho
+      confere isso mecanicamente.
+
+      *Detalhe técnico:* possível mecanismo -- um `padrao:`/portão
+      declarável que compara, no momento do commit, os itens de
+      `tasks.md` (ou do documento de pendências equivalente do projeto
+      hospedeiro) contra os arquivos novos em `decisions/` (ou
+      equivalente) do mesmo commit, perguntando se algum item resolvido
+      deveria ter virado ponteiro. Precisa de desenho próprio -- não é
+      encaixe direto em nenhuma das sete peças existentes (artefato,
+      ponteiro-só-aponta, último-da-sequência, padrão, sincronia,
+      portão, descoberta do arquivo de instruções).
+
+- [ ] **Avaliar a lacuna entre conformidade real e conformidade-proxy
+      nos mecanismos já existentes.**
+
+      *Resumo simples:* alguns mecanismos deste módulo travam uma
+      PROXY da conformidade real, não a decisão em si -- exemplo
+      concreto: o portão de julgamento "achado"/ADR (peça 7) só dispara
+      quando um documento sob o escopo é editado; uma escolha de design
+      real tomada só dentro do código, sem nenhuma edição de documento
+      no mesmo escopo, nunca aciona pergunta nenhuma, mesmo quando essa
+      escolha merecia uma ADR. O mecanismo está certo quanto ao que
+      promete (travar na edição de documento) -- a lacuna é o que ele
+      NÃO promete (travar na escolha em si, não no documento que a
+      registraria).
+
+      *Detalhe técnico:* esta lacuna provavelmente não se fecha com
+      mais uma peça genérica igual às sete existentes -- exigiria
+      algum sinal mecânico de "decisão real tomada" dentro de código
+      (diff de lógica, não de prosa), que nenhum dos sete mecanismos
+      atuais tenta inferir. Levantar, numa rodada futura, quais pontos
+      deste módulo são proxy (travam o artefato que deveria registrar
+      a decisão) vs. quais travam a decisão diretamente, antes de
+      desenhar qualquer mecanismo novo.
 
 - [ ] **Confirmar ao vivo, numa sessão nova, os mecanismos
       acrescentados em 18-12-2026.** Ver
@@ -561,3 +605,4 @@
 | 0.26.0 | 18-12-2026 | Pendência nova acrescentada: confirmação ao vivo dos mecanismos de 18-12-2026 (decisions/0037, decisions/0038). | Resolução de [decisions/0037](<../decisions/0037-excecao-para-sobrescrever-develop-ou-main.md>) e [decisions/0038](<../decisions/0038-copia-substitui-atalho-de-pasta-para-hooks-e-agents.md>) |
 | 0.27.0 | 19-12-2026 | Duas pendências novas acrescentadas: confirmação ao vivo das sete peças genéricas de convenção de projeto (decisions/0039 a 0049); decisão futura sobre `.claude/agents/*.md`/prompt de gancho `agent` continuarem hardcoded, fora de escopo desta rodada. | Implementação das sete peças genéricas de convenção de projeto |
 | 0.28.0 | 19-12-2026 | Pendência de confirmação ao vivo das sete peças atualizada (nomes de arquivo trocados pelos dois despachantes); pendência nova acrescentada: confirmação ao vivo dos dois despachantes (decisions/0050). | Resolução de [decisions/0050](<../decisions/0050-despachante-unico-por-evento-substitui-script-por-responsabilidade.md>) |
+| 0.29.0 | 19-12-2026 | Duas pendências novas acrescentadas, fora de escopo de toda esta rodada: mecanizar a transição de pendência resolvida pra ponteiro de ADR; avaliar a lacuna entre conformidade real e conformidade-proxy nos mecanismos já existentes. | Frentes identificadas na auditoria que também deu origem ao contrato de convenção central (decisions/0039 a 0050), deferidas desde o início |
