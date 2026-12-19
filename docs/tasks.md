@@ -4,8 +4,8 @@
 |---|---|
 | Módulo | Conformidade |
 | Documento | Tasks |
-| Versão | 0.26.0 |
-| Data | 18-12-2026 |
+| Versão | 0.27.0 |
+| Data | 19-12-2026 |
 | Licença | Todos os direitos reservados — ver [LICENSE](../LICENSE) |
 
 > Lista mutável de pendências só deste módulo. Lida depois de
@@ -31,6 +31,72 @@
 - [Controle de versão](#controle-de-versão)
 
 ## Em aberto
+
+- [ ] **Confirmar ao vivo, numa sessão nova, as sete peças genéricas de
+      convenção de projeto acrescentadas em 19-12-2026.**
+
+      *Resumo simples:* `lib/convencao.sh` (novo) e os sete hooks que
+      passam a consumi-lo (`pre_edit_safety.sh`, `pre_commit_hygiene.sh`,
+      `post_edit_track.sh`, `post_read_track.sh`, `pre_preview_check.sh`,
+      `post_preview_track.sh`, `user_prompt_submit.sh`, mais
+      `scripts/hooks/commit-msg`, com parser POSIX próprio) foram
+      conferidos só por sintaxe (`bash -n`) e por teste isolado (funções
+      chamadas direto, fora do fluxo real de um gancho, contra um
+      arquivo de instruções sintético) -- nenhum deles foi visto
+      bloqueando/liberando de verdade, dentro do fluxo real de uma
+      ferramenta, numa sessão nova que já carregue os arquivos
+      corrigidos desde o início (mesma limitação de sempre, ver
+      [pitfalls.md](<pitfalls.md#2026-08-27-configuracao-de-ganchos-nao-recarrega-na-mesma-sessao>)).
+
+      *Detalhe técnico:* ver
+      [decisions/0039](<../decisions/0039-marcador-dedicado-descobre-arquivo-de-instrucoes-do-hospedeiro.md>)
+      a
+      [decisions/0049](<../decisions/0049-commit-msg-nativo-generalizado-exceto-estrutura-de-bullets.md>).
+      Confirmar, num projeto hospedeiro de teste com `.claude/instrucoes-caminho`
+      e os quatro blocos (`artefatos`, `padroes`, `sincronia-estado`,
+      `portoes-julgamento`) declarados de verdade: (1) peça 1 --
+      `pre_mandatory_reading_guard.sh` e `pre_commit_hygiene.sh` item 9
+      resolvem o arquivo de instruções pelo marcador, sem adivinhação;
+      (2) peça 2 -- edição de um artefato com `depende-de=` sem leitura
+      fresca do pai bloqueia, com leitura fresca libera; artefato
+      catálogo (`/**`) e artefato tipo `comando=` casam certo; (3) peça
+      3 -- `so-ponteiro=sim` nos dois modos (bloqueio, julgamento); (4)
+      peça 4 -- `ultimo-do-escopo=sim` bloqueia edição fora de ordem, nos
+      dois momentos (edição, commit); (5) peça 5 -- `padrao:` bloqueia
+      nas quatro superfícies (`edicao`, `commit-mensagem`,
+      `commit-diff`, `esquema-embutido`); (6) peça 6 -- `sincronia:`
+      bloqueia transição de estado sem o destino tocado, com e sem
+      `sinal=`; (7) peça 7 -- `portao:` pergunta/confirma nos dois tipos
+      de gatilho (caminho, contagem), `salvo-se-tocado=`/`gatilho-exceto=`
+      suprimem certo; `portoes_frases_declaradas()` alimenta
+      `user_prompt_submit.sh` de verdade. Risco documentado em cada ADR,
+      não uma garantia nova: template malformado (`{escopo}` ausente ou
+      duplicado) não é validado -- tende a não casar nada, sem aviso.
+
+- [ ] **Decidir se `.claude/agents/*.md` e o prompt do gancho `agent`
+      (`.claude/settings.json`, eventos `PreToolUse`/`Stop`) entram, em
+      alguma rodada futura, na generalização das sete peças -- ou se
+      ficam hardcoded por decisão deliberada.**
+
+      *Resumo simples:* a rodada de 19-12-2026 (sete peças genéricas,
+      decisions/0039 a 0049) não tocou nenhum dos quatro assistentes de
+      revisão (`.claude/agents/revisor-*.md`, `fiscal-claude-md.md`) nem
+      o texto do prompt inline dos ganchos `agent`/`prompt` em
+      `.claude/settings.json` (revisão de edição, duas checagens do fim
+      da resposta, checagem de idioma/emoji) -- todos continuam citando,
+      por escrito, caminho e nome de projeto específico (ex.: julgamentos
+      A/B/C do prompt de `Write|Edit`, que citam `modulos/<mod>/docs/
+      concept.md`/`architecture.md`/`schemas/` por nome). Fora de
+      escopo desta rodada por decisão explícita -- nenhuma das sete
+      peças cobre texto de prompt de gancho `agent`, só script `command`.
+
+      *Detalhe técnico:* se uma rodada futura decidir generalizar isso,
+      precisa decidir primeiro se um prompt de gancho `agent` consegue
+      ler o arquivo de instruções do projeto hospedeiro (via
+      `instructions_file_path`/`instructions_section`) em tempo de
+      execução, ou se precisa de outro mecanismo (o prompt é texto
+      fixo, montado em `.claude/settings.json`, não um script que roda
+      `source` em `lib/convencao.sh`).
 
 - [ ] **Confirmar ao vivo, numa sessão nova, os mecanismos
       acrescentados em 18-12-2026.** Ver
@@ -470,3 +536,4 @@
 | 0.24.0 | 10-09-2026 | Pendência de `pre_git_rules.sh` (aberta desde 29-08-2026) movida pra Resolvidas, reproduzida ao vivo de propósito. | Fechamento de item pendente há mais tempo neste documento |
 | 0.25.0 | 16-09-2026 | Pendência nova acrescentada. | Recuperação de conteúdo do módulo |
 | 0.26.0 | 18-12-2026 | Pendência nova acrescentada: confirmação ao vivo dos mecanismos de 18-12-2026 (decisions/0037, decisions/0038). | Resolução de [decisions/0037](<../decisions/0037-excecao-para-sobrescrever-develop-ou-main.md>) e [decisions/0038](<../decisions/0038-copia-substitui-atalho-de-pasta-para-hooks-e-agents.md>) |
+| 0.27.0 | 19-12-2026 | Duas pendências novas acrescentadas: confirmação ao vivo das sete peças genéricas de convenção de projeto (decisions/0039 a 0049); decisão futura sobre `.claude/agents/*.md`/prompt de gancho `agent` continuarem hardcoded, fora de escopo desta rodada. | Implementação das sete peças genéricas de convenção de projeto |

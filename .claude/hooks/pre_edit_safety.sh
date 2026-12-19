@@ -2,12 +2,28 @@
 # pre_edit_safety.sh -- evento: PreToolUse, filtro: Write|Edit
 
 source "$(dirname "$0")/lib/common.sh"
+source "$(dirname "$0")/lib/convencao.sh"
 read_input
 
 TOOL_NAME=$(field '.tool_name')
 FILE_PATH=$(normalize_path "$(field '.tool_input.file_path')")
 CWD=$(normalize_path "$(field '.cwd')")
 TRANSCRIPT=$(field '.transcript_path')
+
+# Caminho relativo (à raiz do projeto hospedeiro, ou da worktree --
+# mesma coisa do ponto de vista de quem declara um template de
+# caminho) -- toda função de lib/convencao.sh (peças 2 a 7) trabalha
+# com caminho relativo, nunca absoluto. Escopo e id do artefato cujo
+# template bate com este arquivo (se houver), resolvidos uma única
+# vez aqui -- reaproveitados pelos itens 6, 13/14-15/16 e 17 abaixo,
+# nunca uma segunda chamada por item.
+REL_PATH="${FILE_PATH#$CWD/}"
+ARTEFATO_ID=""
+ARTEFATO_ESCOPO=""
+if [[ -n "$FILE_PATH" ]]; then
+  ARTEFATO_MATCH=$(artefato_casar_caminho "$REL_PATH")
+  [[ -n "$ARTEFATO_MATCH" ]] && read -r ARTEFATO_ID ARTEFATO_ESCOPO <<< "$ARTEFATO_MATCH"
+fi
 
 if is_authorized; then
   log_override "pre_edit_safety" "$(authorized_reason)"
@@ -55,184 +71,127 @@ if ! is_internal_tooling_path "$FILE_PATH"; then
   fi
 fi
 
-# 4) Não concluir a partir do que já chegou carregado -- confirmar
-# antes de escrever a correção, não depois. Se o texto novo cita outro
-# documento .md (por nome, não a própria edição em si), esse documento
-# precisa ter sido lido por completo (via Read) nesta sessão, dentro
-# da janela de frescor por tokens (decisions/0023) -- não em qualquer
-# ponto do histórico da sessão inteira. Heurística, com falso positivo
-# possível (citar um nome não é sempre "depender" da convenção dele) --
-# por isso autorizável.
+# Fragmento de texto novo desta edição -- Write manda o arquivo
+# inteiro (content), Edit manda só o trecho novo (new_string), porque
+# no momento do PreToolUse o arquivo em disco ainda tem o conteúdo
+# ANTIGO.
 NEW_CONTENT=""
 if [[ "$TOOL_NAME" == "Write" ]]; then
   NEW_CONTENT=$(field '.tool_input.content')
 elif [[ "$TOOL_NAME" == "Edit" ]]; then
   NEW_CONTENT=$(field '.tool_input.new_string')
 fi
-if [[ -n "$NEW_CONTENT" ]]; then
-  CITED_FILES=$(echo "$NEW_CONTENT" | grep -oE '[A-Za-z0-9_./-]+\.md' | sort -u)
-  SELF_BASENAME=$(basename "$FILE_PATH" 2>/dev/null)
-  for cited in $CITED_FILES; do
-    cited_base=$(basename "$cited")
-    [[ "$cited_base" == "$SELF_BASENAME" ]] && continue
-    if ! synthesis_fresh_bytes "leitura_bytes.$(path_key "$cited_base")" "$TRANSCRIPT" "$LIMIAR_TOKENS_FRESCOR"; then
-      if [[ -n "$(synthesis_get_bytes "leitura_bytes.$(path_key "$cited_base")")" ]]; then
-        block "citação sem leitura fresca" "este texto cita '$cited', que já foi lido nesta sessão, mas não está fresco o bastante -- pode estar desatualizado na memória, não confirmado agora. Releia '$cited' de novo antes, ou use AUTORIZO-TRAVA: <motivo>."
-      else
-        block "citação sem leitura" "este texto cita '$cited' mas não encontrei rastro de leitura completa (via Read) dele nesta sessão. Releia '$cited' antes, ou, se já leu de outro jeito (ou a citação não depende do conteúdo dele), use AUTORIZO-TRAVA: <motivo>."
-      fi
-    fi
-  done
-fi
-
-# 5) Ordem completa concept.md -> architecture.md -> schemas/ ->
-# implementação, no momento da própria edição -- não só no commit.
-# Cada passo exige leitura fresca (por tokens, decisions/0023) do
-# passo anterior. Código aceita architecture.md OU qualquer arquivo
-# dentro de schemas/ como leitura fresca válida -- nem todo módulo tem
-# pasta schemas/ (ex.: conformidade, sem contrato de dado próprio),
-# então exigir as duas coisas sempre bloquearia um módulo assim sem
-# necessidade. synthesis_any_fresh_bytes_with_prefix (lib/common.sh)
-# cobre schemas/ porque o nome do arquivo lá dentro não é fixo.
-if [[ -n "$FILE_PATH" && "$FILE_PATH" == *"/modulos/"* ]]; then
-  MOD=$(echo "$FILE_PATH" | sed -E 's#.*/modulos/([^/]+)/.*#\1#')
-  if [[ "$MOD" != "_template" ]]; then
-    PREFIX="${FILE_PATH%%/modulos/*}"
-    MODDIR="$PREFIX/modulos/$MOD"
-    IS_ARCH=false; [[ "$FILE_PATH" == *"modulos/$MOD/docs/architecture.md" ]] && IS_ARCH=true
-    IS_SCHEMA=false; [[ "$FILE_PATH" == *"modulos/$MOD/schemas/"* ]] && IS_SCHEMA=true
-    IS_DECISION=false; [[ "$FILE_PATH" == *"modulos/$MOD/decisions/"*".md" ]] && IS_DECISION=true
-    IS_CODE=false; [[ "$FILE_PATH" == *"modulos/$MOD/"* && "$FILE_PATH" != *"/docs/"* && "$FILE_PATH" != *"/schemas/"* && "$FILE_PATH" != *"/decisions/"* ]] && IS_CODE=true
-
-    if $IS_ARCH && ! synthesis_fresh_bytes "leitura_bytes.$(path_key concept.md)" "$TRANSCRIPT" "$LIMIAR_TOKENS_FRESCOR"; then
-      block "ordem de escrita" "tentando editar architecture.md em $MOD sem leitura fresca de concept.md nesta sessão -- ordem completa (concept.md -> architecture.md -> schemas/ -> implementação). Releia concept.md antes, ou use AUTORIZO-TRAVA: <motivo>."
-    fi
-    if $IS_SCHEMA && ! synthesis_fresh_bytes "leitura_bytes.$(path_key architecture.md)" "$TRANSCRIPT" "$LIMIAR_TOKENS_FRESCOR"; then
-      block "ordem de escrita" "tentando editar schemas/ em $MOD sem leitura fresca de architecture.md nesta sessão. Releia architecture.md antes, ou use AUTORIZO-TRAVA: <motivo>."
-    fi
-    if $IS_CODE && ! synthesis_fresh_bytes "leitura_bytes.$(path_key architecture.md)" "$TRANSCRIPT" "$LIMIAR_TOKENS_FRESCOR" \
-       && ! synthesis_any_fresh_bytes_with_prefix "leitura_bytes.$(path_key "${MODDIR}/schemas/")" "$TRANSCRIPT" "$LIMIAR_TOKENS_FRESCOR"; then
-      block "ordem de escrita" "tentando editar implementação em $MOD sem leitura fresca de architecture.md, nem de nenhum arquivo em schemas/, nesta sessão. Releia um dos dois antes, ou use AUTORIZO-TRAVA: <motivo>."
-    fi
-
-    # Escrever uma ADR em decisions/ exige leitura fresca de
-    # concept.md e architecture.md desse módulo. Pula a exigência se o
-    # módulo ainda não existir em disco (módulo novo).
-    if $IS_DECISION && [[ -d "$MODDIR" ]]; then
-      CONCEPT_PATH="$MODDIR/docs/concept.md"
-      ARCH_PATH="$MODDIR/docs/architecture.md"
-      if [[ -f "$CONCEPT_PATH" ]] && ! synthesis_fresh_bytes "leitura_bytes.$(path_key "$CONCEPT_PATH")" "$TRANSCRIPT" "$LIMIAR_TOKENS_FRESCOR"; then
-        block "ordem de escrita" "escrevendo uma ADR em $MOD/decisions/ sem leitura fresca de $CONCEPT_PATH nesta sessão. Releia antes, ou use AUTORIZO-TRAVA: <motivo>."
-      fi
-      if [[ -f "$ARCH_PATH" ]] && ! synthesis_fresh_bytes "leitura_bytes.$(path_key "$ARCH_PATH")" "$TRANSCRIPT" "$LIMIAR_TOKENS_FRESCOR"; then
-        block "ordem de escrita" "escrevendo uma ADR em $MOD/decisions/ sem leitura fresca de $ARCH_PATH nesta sessão. Releia antes, ou use AUTORIZO-TRAVA: <motivo>."
-      fi
-    fi
-  fi
-fi
-
-# 6) handoff.md sempre a última coisa tocada no módulo -- checagem de
-# ORDEM (handoff.md já tocado bloqueia outra edição em docs/ depois
-# dele). Escrever no próprio handoff.md exige leitura fresca dele
-# primeiro.
-if [[ -n "$FILE_PATH" && "$FILE_PATH" == *"/modulos/"*"/docs/"* && "$FILE_PATH" != *"/docs/handoff.md" ]]; then
-  MOD2=$(echo "$FILE_PATH" | sed -E 's#.*/modulos/([^/]+)/docs/.*#\1#')
-  if [[ "$MOD2" != "_template" && -n "$(synthesis_age "edicao.${MOD2}.handoff")" ]]; then
-    block "handoff por último" "handoff.md de $MOD2 já foi tocado nesta sessão -- deveria ser sempre a última coisa tocada dentro do módulo. Se precisar editar mais algo em docs/, isso deveria vir antes de handoff.md. Se isso for engano, use AUTORIZO-TRAVA: <motivo>."
-  fi
-fi
-if [[ -n "$FILE_PATH" && "$FILE_PATH" == *"/modulos/"*"/docs/handoff.md" && -f "$FILE_PATH" ]]; then
-  if ! synthesis_fresh_bytes "leitura_bytes.$(path_key "$FILE_PATH")" "$TRANSCRIPT" "$LIMIAR_TOKENS_FRESCOR"; then
-    block "releitura" "escrevendo handoff.md sem leitura fresca dele nesta sessão -- confirme o estado atual antes de sobrescrever. Releia $FILE_PATH antes, ou use AUTORIZO-TRAVA: <motivo>."
-  fi
-fi
-
-# 7) Módulo novo sem linha em modulos/README.md -- checagem de ORDEM.
-# Escrever no próprio modulos/README.md exige leitura fresca dele
-# primeiro.
-if [[ -n "$FILE_PATH" && "$FILE_PATH" == *"/modulos/"* && "$FILE_PATH" != *"/modulos/README.md" ]]; then
-  MOD3=$(echo "$FILE_PATH" | sed -E 's#.*/modulos/([^/]+)/.*#\1#')
-  if [[ "$MOD3" != "_template" && -n "$MOD3" ]]; then
-    CONCEPT_EXISTS_BEFORE=false
-    [[ -n "$(synthesis_age "edicao.${MOD3}.concept")" ]] && CONCEPT_EXISTS_BEFORE=true
-    IS_NEW_CONCEPT_WRITE=false
-    [[ "$TOOL_NAME" == "Write" && "$FILE_PATH" == *"modulos/$MOD3/docs/concept.md" ]] && IS_NEW_CONCEPT_WRITE=true
-    README_TOUCHED=false
-    [[ -n "$(synthesis_age "edicao.modulos-readme")" ]] && README_TOUCHED=true
-    if ( $CONCEPT_EXISTS_BEFORE || $IS_NEW_CONCEPT_WRITE ) && ! $README_TOUCHED; then
-      if [[ ! -d "${CWD%.claude/worktrees/*}modulos/$MOD3" ]] || $IS_NEW_CONCEPT_WRITE; then
-        block "módulo novo" "módulo '$MOD3' parece novo (concept.md criado nesta sessão) mas modulos/README.md ainda não foi tocado -- módulo novo precisa de linha na tabela antes de continuar. Se isso for engano (módulo já existia antes), use AUTORIZO-TRAVA: <motivo>."
-      fi
-    fi
-  fi
-fi
-if [[ -n "$FILE_PATH" && "$FILE_PATH" == *"/modulos/README.md" && -f "$FILE_PATH" ]]; then
-  if ! synthesis_fresh_bytes "leitura_bytes.$(path_key "$FILE_PATH")" "$TRANSCRIPT" "$LIMIAR_TOKENS_FRESCOR"; then
-    block "releitura" "escrevendo modulos/README.md sem leitura fresca dele nesta sessão -- confirme a tabela atual antes de acrescentar linha. Releia $FILE_PATH antes, ou use AUTORIZO-TRAVA: <motivo>."
-  fi
-fi
-
-# 8) tasks.md de módulo mudando de "Em aberto" vazia pra não-vazia (ou
-# o contrário) sem TASKS.md (raiz) acompanhar -- checagem de ORDEM.
-# Escrever no próprio TASKS.md (raiz) exige leitura fresca dele
-# primeiro.
-if [[ -n "$FILE_PATH" && "$FILE_PATH" == *"/modulos/"*"/docs/tasks.md" ]]; then
-  OLD_HAS_ITEM=false
-  NEW_HAS_ITEM=false
-  if [[ "$TOOL_NAME" == "Write" ]]; then
-    [[ -f "$FILE_PATH" ]] && OLD_SECTION=$(awk '/^## Em aberto/{flag=1;next}/^## /{flag=0}flag' "$FILE_PATH" 2>/dev/null)
-    echo "$OLD_SECTION" | grep -q '^- \[ \]' && OLD_HAS_ITEM=true
-    NEW_CONTENT_W=$(field '.tool_input.content')
-    NEW_SECTION=$(echo "$NEW_CONTENT_W" | awk '/^## Em aberto/{flag=1;next}/^## /{flag=0}flag')
-    echo "$NEW_SECTION" | grep -q '^- \[ \]' && NEW_HAS_ITEM=true
-  elif [[ "$TOOL_NAME" == "Edit" ]]; then
-    OLD_STRING=$(field '.tool_input.old_string')
-    NEW_STRING=$(field '.tool_input.new_string')
-    echo "$OLD_STRING" | grep -q '^- \[ \]' && OLD_HAS_ITEM=true
-    echo "$NEW_STRING" | grep -q '^- \[ \]' && NEW_HAS_ITEM=true
-  fi
-  if [[ "$OLD_HAS_ITEM" != "$NEW_HAS_ITEM" ]] && [[ -z "$(synthesis_age "edicao.tasks-raiz")" ]]; then
-    block "pendência raiz" "esta edição parece mudar se $FILE_PATH tem pendência aberta (item '- [ ]' aparecendo ou sumindo), mas TASKS.md (raiz) ainda não foi tocado nesta sessão. Se isso for engano (o item '- [ ]' na edição não é sobre a seção 'Em aberto'), use AUTORIZO-TRAVA: <motivo>."
-  fi
-fi
-if [[ -n "$FILE_PATH" && "$FILE_PATH" == *"/TASKS.md" && "$FILE_PATH" != *"/modulos/"* && -f "$FILE_PATH" ]]; then
-  if ! synthesis_fresh_bytes "leitura_bytes.$(path_key "$FILE_PATH")" "$TRANSCRIPT" "$LIMIAR_TOKENS_FRESCOR"; then
-    block "releitura" "escrevendo TASKS.md (raiz) sem leitura fresca dele nesta sessão -- confirme a lista atual de pendências antes de editar. Releia $FILE_PATH antes, ou use AUTORIZO-TRAVA: <motivo>."
-  fi
-fi
-
-# Fragmento de texto novo desta edição -- reaproveita o mesmo cálculo
-# do item 4 acima (Write -> content inteiro; Edit -> só new_string,
-# porque no momento do PreToolUse o arquivo em disco ainda tem o
-# conteúdo ANTIGO).
 NEW_FRAGMENT="$NEW_CONTENT"
+
+# 4/5) Dependência entre artefatos (peça 2, depende-de=) -- declarada
+# no arquivo de instruções do projeto hospedeiro, não mais por
+# cascata fixa (concept.md -> architecture.md -> schemas/ ->
+# implementação) nem por citação solta de nome de ".md" no texto
+# novo. O mecanismo universal "qualquer .md citado por nome" (item 4
+# antigo) é removido -- citação só importa quando o próprio arquivo
+# editado é, ele mesmo, um artefato com depende-de declarado (peça
+# 2): cada pai precisa de leitura fresca (por tokens, decisions/0023)
+# antes desta edição.
+if [[ -n "$FILE_PATH" ]]; then
+  PAI_NAO_FRESCO=$(artefato_pai_nao_fresco "$REL_PATH" "$TRANSCRIPT" "$LIMIAR_TOKENS_FRESCOR")
+  if [[ -n "$PAI_NAO_FRESCO" ]]; then
+    read -r PAI_ID PAI_CAMINHO <<< "$PAI_NAO_FRESCO"
+    block "ordem de escrita" "editando $FILE_PATH, que depende de '$PAI_ID' ($PAI_CAMINHO, declarado via depende-de= no arquivo de instruções), sem leitura fresca dele nesta sessão. Releia $PAI_CAMINHO antes, ou use AUTORIZO-TRAVA: <motivo>."
+  fi
+fi
+
+# 6) Último-do-escopo (peça 4, ultimo-do-escopo=sim) -- checagem de
+# ORDEM: um artefato marcado como o último do escopo não pode ser
+# seguido de outra edição no MESMO escopo. Escrever no próprio
+# artefato marcado exige leitura fresca dele primeiro (reaproveita
+# synthesis_fresh_bytes, já genérica).
+if [[ -n "$FILE_PATH" ]]; then
+  ULTIMO_VIOLADO=$(artefato_ultimo_do_escopo_violado "$REL_PATH")
+  if [[ -n "$ULTIMO_VIOLADO" ]]; then
+    block "ordem de escrita" "'$ULTIMO_VIOLADO' já foi tocado nesta sessão, no mesmo escopo de $FILE_PATH -- '$ULTIMO_VIOLADO' é marcado como o último artefato do escopo (ultimo-do-escopo=sim), deveria ser sempre a última coisa tocada. Se isso for engano, use AUTORIZO-TRAVA: <motivo>."
+  fi
+  if [[ -n "$ARTEFATO_ID" ]] && artefato_ultimo_do_escopo "$ARTEFATO_ID" && [[ -f "$FILE_PATH" ]]; then
+    if ! synthesis_fresh_bytes "leitura_bytes.$(path_key "$FILE_PATH")" "$TRANSCRIPT" "$LIMIAR_TOKENS_FRESCOR"; then
+      block "releitura" "escrevendo $FILE_PATH ('$ARTEFATO_ID', último do escopo) sem leitura fresca dele nesta sessão -- confirme o estado atual antes de sobrescrever. Releia $FILE_PATH antes, ou use AUTORIZO-TRAVA: <motivo>."
+    fi
+  fi
+fi
+
+# 7/8) Sincronia de estado (peça 6) -- um artefato, ao transicionar de
+# "vazio" pra "não-vazio" (ou o contrário -- módulo novo, pendência
+# aberta/fechada, conforme declarado via sincronia:), exige que o
+# destino declarado (toca=) já tenha sido tocado nesta sessão. Única
+# função central, chamada tanto aqui (old=disco atual/old_string, new=
+# content/new_string) quanto por pre_commit_hygiene.sh (old=HEAD:$f,
+# new=:$f) -- nunca duas cópias da mesma checagem.
+if [[ -n "$FILE_PATH" ]]; then
+  OLD_TEXT_SYNC=""
+  if [[ "$TOOL_NAME" == "Write" ]]; then
+    [[ -f "$FILE_PATH" ]] && OLD_TEXT_SYNC=$(cat "$FILE_PATH" 2>/dev/null)
+  elif [[ "$TOOL_NAME" == "Edit" ]]; then
+    OLD_TEXT_SYNC=$(field '.tool_input.old_string')
+  fi
+  SINCRONIA_PENDENTE=$(sincronia_pendentes_para_arquivo "$REL_PATH" "$OLD_TEXT_SYNC" "$NEW_CONTENT" | head -n 1)
+  if [[ -n "$SINCRONIA_PENDENTE" ]]; then
+    block "sincronia" "esta edição muda o estado de $FILE_PATH, mas '$SINCRONIA_PENDENTE' ainda não foi tocado nesta sessão -- precisa acompanhar junto. Se isso for engano, use AUTORIZO-TRAVA: <motivo>."
+  fi
+fi
 
 # 9) Nunca usar emoji em nada escrito no projeto.
 if [[ -n "$NEW_FRAGMENT" ]] && echo "$NEW_FRAGMENT" | has_emoji; then
   block "emoji" "encontrei um emoji neste texto -- regra geral: nunca usar emojis em nada escrito neste projeto (código, docs, commits, chat). Sem exceção, não é autorizável."
 fi
 
-# 10) Pureza de esquema de dado (sem campo description/example).
+# 10/11) Padrão exigido ou proibido (peça 5) -- declarado no arquivo
+# de instruções do projeto hospedeiro (bloco "padroes"), nunca lista
+# fixa aqui dentro. Superfície "edicao" cobre o fragmento novo desta
+# própria edição (grep direto, via padrao_aplicar) -- cobre tanto
+# pureza de esquema de arquivo .json puro (item 10 antigo, sempre
+# absoluto=sim) quanto linha de Licença (item 11 antigo, sem
+# absoluto=, aceita AUTORIZO-TRAVA), cada um uma declaração própria,
+# decidindo por si a própria categoria. Superfície "esquema-embutido"
+# usa schema_block_impure (mecânica, lib/common.sh), parametrizada
+# pelo valor= de cada declaração, porque o recorte relevante (bloco
+# cercado ```yaml/```json) não é um grep direto sobre o texto inteiro
+# -- sempre absoluto, mesma categoria de hoje, sem variação por
+# declaração. pre_commit_hygiene.sh chama as MESMAS funções, nas
+# mesmas declarações, nunca uma cópia própria de regra.
 if [[ -n "$NEW_FRAGMENT" ]]; then
-  if [[ "$FILE_PATH" == *"/schemas/"*".json" ]]; then
-    if echo "$NEW_FRAGMENT" | grep -Eq '"description"|"example"'; then
-      block "esquema puro" "este esquema tem campo 'description' ou 'example' -- esquema de dado carrega só dado puro. Sem exceção, não é autorizável."
+  while IFS= read -r PADRAO_ID; do
+    [[ -z "$PADRAO_ID" ]] && continue
+    PADRAO_LINHA=$(padrao_linha_por_id "$PADRAO_ID")
+    PADRAO_GLOB=$(convencao_campo "$PADRAO_LINHA" "caminho")
+    if [[ -n "$PADRAO_GLOB" ]] && ! convencao_caminho_bate_glob "$REL_PATH" "$PADRAO_GLOB"; then
+      continue
     fi
-  elif [[ "$FILE_PATH" == *.md ]]; then
-    if echo "$NEW_FRAGMENT" | schema_block_impure; then
-      block "esquema puro" "este texto tem um bloco de esquema embutido (\`\`\`yaml ou \`\`\`json) com campo 'description' ou 'example' -- esquema de dado carrega só dado puro, mesmo embutido num documento. Sem exceção, não é autorizável."
+    if ! padrao_aplicar "$PADRAO_ID" "$NEW_FRAGMENT"; then
+      PADRAO_TIPO=$(convencao_campo "$PADRAO_LINHA" "tipo")
+      if padrao_absoluto "$PADRAO_ID"; then
+        block "padrão '$PADRAO_ID'" "este texto viola o padrão '$PADRAO_ID' (tipo=$PADRAO_TIPO), declarado no arquivo de instruções. Sem exceção, não é autorizável."
+      else
+        block "padrão '$PADRAO_ID'" "este texto viola o padrão '$PADRAO_ID' (tipo=$PADRAO_TIPO), declarado no arquivo de instruções. Se isso for engano, use AUTORIZO-TRAVA: <motivo>."
+      fi
     fi
-  fi
+  done < <(padrao_ids_por_superficie "edicao")
+
+  while IFS= read -r PADRAO_ID; do
+    [[ -z "$PADRAO_ID" ]] && continue
+    PADRAO_LINHA=$(padrao_linha_por_id "$PADRAO_ID")
+    PADRAO_GLOB=$(convencao_campo "$PADRAO_LINHA" "caminho")
+    if [[ -n "$PADRAO_GLOB" ]] && ! convencao_caminho_bate_glob "$REL_PATH" "$PADRAO_GLOB"; then
+      continue
+    fi
+    PADRAO_VALOR=$(convencao_campo "$PADRAO_LINHA" "valor")
+    [[ -z "$PADRAO_VALOR" ]] && continue
+    if echo "$NEW_FRAGMENT" | schema_block_impure "$PADRAO_VALOR"; then
+      block "esquema puro" "este texto tem um bloco de esquema embutido (\`\`\`yaml ou \`\`\`json) que viola o padrão '$PADRAO_ID' -- esquema de dado carrega só dado puro, mesmo embutido num documento. Sem exceção, não é autorizável."
+    fi
+  done < <(padrao_ids_por_superficie "esquema-embutido")
 fi
 
-# 11) Linha de Licença em tabela de cabeçalho ("Campo | Valor").
-if [[ -n "$NEW_FRAGMENT" && "$FILE_PATH" == *.md ]]; then
-  if echo "$NEW_FRAGMENT" | grep -qE '^\s*\|?\s*Campo\s*\|\s*Valor' && ! echo "$NEW_FRAGMENT" | grep -qi 'Licen'; then
-    block "licença" "este texto cria/reescreve uma tabela de cabeçalho ('Campo | Valor') sem linha de Licença. Se não for cabível pra este documento, use AUTORIZO-TRAVA: <motivo>."
-  fi
-fi
-
-# 12) "Antes e depois" em documento nunca versionado.
+# 12) "Antes e depois" em documento nunca versionado. Fora de escopo
+# da generalização de peça 5 -- depende de histórico de versionamento
+# (git log), eixo fora desta rodada (ver decisions do módulo).
 if [[ -n "$NEW_FRAGMENT" && "$FILE_PATH" == *.md ]] && git -C "$CWD" rev-parse --is-inside-work-tree >/dev/null 2>&1; then
   HAS_HISTORY=$(git -C "$CWD" log --oneline -- "$FILE_PATH" 2>/dev/null | head -n 1)
   if [[ -z "$HAS_HISTORY" ]] && echo "$NEW_FRAGMENT" | grep -Eiq 'era assim|ficou assim|antes:|anteriormente era|mudou de.*para'; then
@@ -240,51 +199,51 @@ if [[ -n "$NEW_FRAGMENT" && "$FILE_PATH" == *.md ]] && git -C "$CWD" rev-parse -
   fi
 fi
 
-# 13) Achado sem registro -- editar código (não docs/, não schemas/,
-# não decisions/) dentro de modulos/<mod>/ sem que pitfalls.md nem
-# findings.md desse módulo tenham sido tocados nesta sessão nem uma
-# vez sinaliza -- decidir se a implementação revelou um achado ou uma
-# armadilha é julgamento de quem desenvolve, não fato mecânico, então
-# isto nunca destrava sozinho.
-if [[ -n "$FILE_PATH" && "$FILE_PATH" == *"/modulos/"* ]]; then
-  MOD13=$(echo "$FILE_PATH" | sed -E 's#.*/modulos/([^/]+)/.*#\1#')
-  IS_CODE13=false
-  [[ "$FILE_PATH" == *"/modulos/$MOD13/"* && "$FILE_PATH" != *"/docs/"* && "$FILE_PATH" != *"/schemas/"* && "$FILE_PATH" != *"/decisions/"* ]] && IS_CODE13=true
-  if [[ "$MOD13" != "_template" ]] && $IS_CODE13 && ! no_finding_confirmed; then
-    if [[ -z "$(synthesis_age "edicao.${MOD13}.pitfalls")" && -z "$(synthesis_age "edicao.${MOD13}.findings")" ]]; then
-      block "achado sem registro" "editando código em $MOD13 sem que pitfalls.md nem findings.md desse módulo tenham sido tocados nesta sessão -- confirme se a implementação revelou algum achado ou armadilha de ferramenta. Se revelou, registre antes de continuar; se não revelou nada, responda com a frase exata 'nada a registrar, confirmado'; se isso for engano, use AUTORIZO-TRAVA: <motivo>."
+# 13/14-15/16) Portões de julgamento (peça 7) cujo gatilho é um
+# caminho (gatilho=, nunca gatilho-contagem=, que só se aplica no
+# commit -- ver pre_commit_hygiene.sh) -- declarados no arquivo de
+# instruções. Vários podem disparar juntos na mesma edição (ao
+# contrário de artefato, aqui não é "primeiro que bate vence"). Cada
+# um: suprimido se salvo-se-tocado já foi tocado neste escopo; senão
+# vira pergunta travada até a frase de confirmação exata (confirmacao=)
+# chegar numa mensagem sua, ou AUTORIZO-TRAVA.
+if [[ -n "$FILE_PATH" ]]; then
+  while IFS= read -r PORTAO_ID; do
+    [[ -z "$PORTAO_ID" ]] && continue
+    portao_suprimido "$PORTAO_ID" "$ARTEFATO_ESCOPO" && continue
+    portao_confirmado "$PORTAO_ID" && continue
+    PORTAO_LINHA=$(portao_por_id "$PORTAO_ID")
+    PERGUNTA=$(portao_campo "$PORTAO_LINHA" "pergunta")
+    CONFIRMACAO=$(portao_campo "$PORTAO_LINHA" "confirmacao")
+    block "portão '$PORTAO_ID'" "${PERGUNTA:-confirme antes de continuar.} Se estiver tudo certo, responda com a frase exata '$CONFIRMACAO'; se isso for engano, use AUTORIZO-TRAVA: <motivo>."
+  done < <(portao_casar_arquivo "$REL_PATH")
+fi
+
+# 17) Ponteiro-só-aponta (peça 3) -- shape check mecânica
+# (linha_ponteiro_violada, lib/common.sh: bullet sem link markdown e
+# com mais de 200 caracteres), ativada só nos artefatos com
+# so-ponteiro=sim (peça 2). Modo "bloqueio" (so-ponteiro-estrita=
+# bloqueio): block() direto, sem pergunta. Modo "julgamento" (default
+# -- ausência de so-ponteiro-estrita, preserva o comportamento
+# judgment-gate de hoje): cruza com o portão de MESMO id (peça 7) --
+# encontrado, vira pergunta/confirmação daquele portão; não
+# encontrado, bloqueio direto citando a lacuna de configuração (falha
+# fechada, nunca liberação silenciosa).
+if [[ -n "$NEW_FRAGMENT" && -n "$ARTEFATO_ID" ]]; then
+  MODO_PONTEIRO=$(artefato_so_ponteiro_modo "$ARTEFATO_ID")
+  if [[ -n "$MODO_PONTEIRO" ]] && linha_ponteiro_violada "$NEW_FRAGMENT"; then
+    if [[ "$MODO_PONTEIRO" == "bloqueio" ]]; then
+      block "ponteiro só aponta" "'$ARTEFATO_ID' só deve apontar (link + frase curta), nunca descrever o que outro documento já diz -- encontrei uma linha de lista longa sem link markdown. Sem exceção, não é autorizável."
+    else
+      PORTAO_PONTEIRO_LINHA=$(portao_por_id "$ARTEFATO_ID")
+      if [[ -z "$PORTAO_PONTEIRO_LINHA" ]]; then
+        block "ponteiro só aponta" "so-ponteiro=sim declarado pra '$ARTEFATO_ID' sem nenhum portao: correspondente no arquivo de instruções -- lacuna de configuração, falha fechada."
+      elif ! portao_confirmado "$ARTEFATO_ID"; then
+        PERGUNTA_PONTEIRO=$(portao_campo "$PORTAO_PONTEIRO_LINHA" "pergunta")
+        CONFIRMACAO_PONTEIRO=$(portao_campo "$PORTAO_PONTEIRO_LINHA" "confirmacao")
+        block "ponteiro só aponta" "${PERGUNTA_PONTEIRO:-'$ARTEFATO_ID' parece ter uma linha longa sem link markdown.} Se estiver tudo certo, responda com a frase exata '$CONFIRMACAO_PONTEIRO'; se isso for engano, use AUTORIZO-TRAVA: <motivo>."
+      fi
     fi
-  fi
-fi
-
-# 14/15) Escolha sem ADR -- editar modulos/<mod>/docs/ ou
-# modulos/<mod>/schemas/ sem nenhuma ADR nova em modulos/<mod>/decisions/
-# nesta sessão sinaliza.
-if [[ -n "$FILE_PATH" && "$FILE_PATH" == *"/modulos/"* ]]; then
-  MOD1415=$(echo "$FILE_PATH" | sed -E 's#.*/modulos/([^/]+)/.*#\1#')
-  IS_DOCS1415=false; [[ "$FILE_PATH" == *"/modulos/$MOD1415/docs/"* ]] && IS_DOCS1415=true
-  IS_SCHEMA1415=false; [[ "$FILE_PATH" == *"/modulos/$MOD1415/schemas/"* ]] && IS_SCHEMA1415=true
-  if [[ "$MOD1415" != "_template" ]] && ( $IS_DOCS1415 || $IS_SCHEMA1415 ) && ! no_adr_confirmed; then
-    if [[ -z "$(synthesis_age "edicao.${MOD1415}.decisions")" ]]; then
-      SUBPASTA=${FILE_PATH#*"/modulos/$MOD1415/"}
-      block "escolha sem ADR" "editando $SUBPASTA em $MOD1415 sem nenhuma ADR nova em modulos/$MOD1415/decisions/ nesta sessão -- confirme se esta mudança envolveu escolher entre alternativas reais. Se envolveu, escreva a ADR antes de continuar; se não envolveu, responda com a frase exata 'sem alternativas reais, confirmado'; se isso for engano, use AUTORIZO-TRAVA: <motivo>."
-    fi
-  fi
-fi
-
-# 16) Tom pessoal em documento (exceto o arquivo de investigação de
-# cada módulo).
-if [[ -n "$NEW_FRAGMENT" && "$FILE_PATH" == *.md && "$FILE_PATH" != *"/docs/analysis"* ]]; then
-  if echo "$NEW_FRAGMENT" | grep -Eiq '\b(o usu[aá]rio pediu|o usu[aá]rio relatou|o dono pediu|decidimos|resolvemos|n[oó]s decidimos|achei que|eu escolhi|pedi pra)\b' && ! confirmation_confirmed "tom-impessoal"; then
-    block "tom pessoal" "este texto parece usar tom pessoal ('o usuário pediu', 'decidimos', etc.) em vez de fato direto -- tom impessoal em todo documento, exceto o arquivo de investigação. Pode ser falso positivo. Se for violação de verdade, reescreva antes de continuar; se não for, responda com a frase exata 'tom impessoal confirmado, sem violacao'; se isso for engano de outro tipo, use AUTORIZO-TRAVA: <motivo>."
-  fi
-fi
-
-# 17) O arquivo de fechamento do módulo só aponta.
-if [[ -n "$NEW_FRAGMENT" && "$FILE_PATH" == *"/docs/handoff"* ]]; then
-  LINHA_SEM_LINK=$(echo "$NEW_FRAGMENT" | grep -E '^- ' | grep -Ev '\]\(' | awk 'length > 200')
-  if [[ -n "$LINHA_SEM_LINK" ]] && ! confirmation_confirmed "sem-duplicacao"; then
-    block "handoff só aponta" "o arquivo de fechamento do módulo parece ter uma linha longa sem link markdown -- esse arquivo só aponta (link + frase curta), nunca descreve o que outro documento já diz. Pode ser falso positivo. Se for duplicação de verdade, corrija pra virar ponteiro; se não for, responda com a frase exata 'sem duplicacao de conteudo, confirmado'; se isso for engano de outro tipo, use AUTORIZO-TRAVA: <motivo>."
   fi
 fi
 

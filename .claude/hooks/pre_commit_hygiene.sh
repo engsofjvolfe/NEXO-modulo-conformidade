@@ -2,6 +2,7 @@
 # pre_commit_hygiene.sh -- evento: PreToolUse, filtro: Bash(git commit *)
 
 source "$(dirname "$0")/lib/common.sh"
+source "$(dirname "$0")/lib/convencao.sh"
 read_input
 
 COMMAND=$(field '.tool_input.command')
@@ -15,10 +16,25 @@ if ! echo "$COMMAND" | grep -Eq '\bgit[[:space:]]+commit\b'; then
   exit 0
 fi
 
-# 1) Trailer proibido -- fato de texto, sem exceção possível
-if echo "$COMMAND" | grep -qi "Co-Authored-By"; then
-  block "trailer proibido" "a mensagem de commit não pode ter a linha 'Co-Authored-By: Claude ...'."
-fi
+# 1/12) Padrão exigido ou proibido na mensagem do commit (peça 5,
+# superficie=commit-mensagem) -- mesma função central (padrao_aplicar)
+# que pre_edit_safety.sh chama pra superficie "edicao", nunca uma
+# cópia própria de regex. Cobre o trailer proibido (item 1 antigo) e a
+# linguagem narrativa de investigação (item 12 antigo) -- cada um, uma
+# declaração própria no arquivo de instruções, cada uma decidindo por
+# si (campo absoluto=) se aceita AUTORIZO-TRAVA ou não -- peça 5 nunca
+# decide isso por conta própria, nem presume que toda declaração é a
+# mesma categoria.
+while IFS= read -r PADRAO_ID; do
+  [[ -z "$PADRAO_ID" ]] && continue
+  if ! padrao_aplicar "$PADRAO_ID" "$COMMAND"; then
+    if padrao_absoluto "$PADRAO_ID"; then
+      block "padrão '$PADRAO_ID'" "a mensagem de commit viola o padrão '$PADRAO_ID', declarado no arquivo de instruções. Sem exceção, não é autorizável."
+    else
+      block "padrão '$PADRAO_ID'" "a mensagem de commit viola o padrão '$PADRAO_ID', declarado no arquivo de instruções. Se isso for engano, use AUTORIZO-TRAVA: <motivo>."
+    fi
+  fi
+done < <(padrao_ids_por_superficie "commit-mensagem")
 
 # 2) Emoji em qualquer arquivo do commit -- fato de texto, sem exceção.
 # Segunda conferência, no commit: pre_edit_safety.sh #9 já bloqueia
@@ -37,30 +53,45 @@ if echo "$COMMAND" | has_emoji; then
   block "emoji" "encontrei um emoji na própria mensagem do commit."
 fi
 
-# 3) Pureza de esquemas -- fato de texto, sem exceção. Segunda
-# conferência, no commit: pre_edit_safety.sh #10 já bloqueia isso no
-# momento da própria edição.
-SCHEMA_FILES=$(git -C "$CWD" diff --cached --name-only -- '*/schemas/*.json' 'schemas/*.json' 2>/dev/null)
-if [[ -n "$SCHEMA_FILES" ]]; then
-  for f in $SCHEMA_FILES; do
-    if git -C "$CWD" show ":$f" 2>/dev/null | grep -Eq '"description"|"example"'; then
-      block "esquema puro" "$f tem campo 'description' ou 'example'. Esquema de dado carrega só dado puro."
+# 3/3b/6) Padrão exigido ou proibido no conteúdo de cada arquivo staged
+# (peça 5, superficie=commit-diff/esquema-embutido) -- mesmas funções
+# centrais que pre_edit_safety.sh chama pra superficie "edicao", nunca
+# uma cópia própria de regex. Cobre pureza de esquema (itens 3/3b
+# antigos) e linha de Licença (item 6 antigo), cada um, uma declaração
+# própria no arquivo de instruções -- cada uma decide por si (campo
+# absoluto=) se aceita AUTORIZO-TRAVA, nunca as três tratadas como uma
+# categoria só.
+STAGED_FILES=$(git -C "$CWD" diff --cached --name-only 2>/dev/null)
+for f in $STAGED_FILES; do
+  CONTENT=$(git -C "$CWD" show ":$f" 2>/dev/null)
+  while IFS= read -r PADRAO_ID; do
+    [[ -z "$PADRAO_ID" ]] && continue
+    PADRAO_LINHA=$(padrao_linha_por_id "$PADRAO_ID")
+    PADRAO_GLOB=$(convencao_campo "$PADRAO_LINHA" "caminho")
+    if [[ -n "$PADRAO_GLOB" ]] && ! convencao_caminho_bate_glob "$f" "$PADRAO_GLOB"; then
+      continue
     fi
-  done
-fi
-
-# 3b) Pureza de esquema embutido num documento (ex.: o bloco YAML
-# dentro de concept.md) -- mesma regra do item 3, agora pra esquema
-# que não mora em schemas/*.json. CLAUDE.md, Regras gerais: "Qualquer
-# esquema de dado... em qualquer lugar do projeto -- dentro de
-# schemas/... ou embutido num documento como o Projeto Detalhado --
-# carrega só dado puro". Segunda conferência, no commit:
-# pre_edit_safety.sh #10 já bloqueia isso no momento da própria edição.
-MD_FILES_SCHEMA=$(git -C "$CWD" diff --cached --name-only -- '*.md' 2>/dev/null)
-for f in $MD_FILES_SCHEMA; do
-  if git -C "$CWD" show ":$f" 2>/dev/null | schema_block_impure; then
-    block "esquema puro" "$f tem um bloco de esquema embutido (cercado por \`\`\`yaml ou \`\`\`json) com campo 'description' ou 'example'. Esquema de dado carrega só dado puro, mesmo embutido num documento."
-  fi
+    if ! padrao_aplicar "$PADRAO_ID" "$CONTENT"; then
+      if padrao_absoluto "$PADRAO_ID"; then
+        block "padrão '$PADRAO_ID'" "$f viola o padrão '$PADRAO_ID', declarado no arquivo de instruções. Sem exceção, não é autorizável."
+      else
+        block "padrão '$PADRAO_ID'" "$f viola o padrão '$PADRAO_ID', declarado no arquivo de instruções. Se isso for engano, use AUTORIZO-TRAVA: <motivo>."
+      fi
+    fi
+  done < <(padrao_ids_por_superficie "commit-diff")
+  while IFS= read -r PADRAO_ID; do
+    [[ -z "$PADRAO_ID" ]] && continue
+    PADRAO_LINHA=$(padrao_linha_por_id "$PADRAO_ID")
+    PADRAO_GLOB=$(convencao_campo "$PADRAO_LINHA" "caminho")
+    if [[ -n "$PADRAO_GLOB" ]] && ! convencao_caminho_bate_glob "$f" "$PADRAO_GLOB"; then
+      continue
+    fi
+    PADRAO_VALOR=$(convencao_campo "$PADRAO_LINHA" "valor")
+    [[ -z "$PADRAO_VALOR" ]] && continue
+    if echo "$CONTENT" | schema_block_impure "$PADRAO_VALOR"; then
+      block "esquema puro" "$f tem um bloco de esquema embutido (cercado por \`\`\`yaml ou \`\`\`json) que viola o padrão '$PADRAO_ID'. Esquema de dado carrega só dado puro, mesmo embutido num documento. Sem exceção, não é autorizável."
+    fi
+  done < <(padrao_ids_por_superficie "esquema-embutido")
 done
 
 # A partir daqui: checagens heurísticas -- podem ser puladas com
@@ -86,45 +117,22 @@ if ! is_internal_tooling_path "$CWD"; then
   fi
 fi
 
-# 5) Ordem completa: concept.md -> architecture.md -> schemas/ ->
-# implementação (CLAUDE.md, Fluxo de escrita e revisão de
-# documentação). Achado na releitura linha por linha (primeira rodada):
-# só "architecture.md antes do código" existia -- "concept.md antes de
-# architecture.md" e "schemas/ antes do código" nunca foram checados.
-# Achado na releitura seguinte, direto contra o código já corrigido:
-# ainda faltava "architecture.md antes de schemas/" -- as três
-# checagens que já existiam não cobriam esse par específico da ordem.
-if [[ -f "$EDIT_LOG" ]]; then
-  MODULES=$(git -C "$CWD" diff --cached --name-only -- 'modulos/*' 2>/dev/null | sed -E 's#(modulos/[^/]+)/.*#\1#' | sort -u)
-  for mod in $MODULES; do
-    CONCEPT_TIME=$(grep "$mod/docs/concept.md" "$EDIT_LOG" | head -n 1 | awk '{print $1}')
-    ARCH_TIME=$(grep "$mod/docs/architecture.md" "$EDIT_LOG" | head -n 1 | awk '{print $1}')
-    SCHEMA_TIME=$(grep -E "^\S+ $mod/schemas/" "$EDIT_LOG" | head -n 1 | awk '{print $1}')
-    CODE_TIME=$(grep -E "^\S+ $mod/" "$EDIT_LOG" | grep -Ev '/docs/|/schemas/|/decisions/' | head -n 1 | awk '{print $1}')
-    if [[ -n "$CONCEPT_TIME" && -n "$ARCH_TIME" && "$ARCH_TIME" < "$CONCEPT_TIME" ]]; then
-      block "ordem de escrita" "em $mod, architecture.md foi tocado antes de concept.md nesta sessão. Se isso for engano, use AUTORIZO-TRAVA: <motivo>."
-    fi
-    if [[ -n "$ARCH_TIME" && -n "$SCHEMA_TIME" && "$SCHEMA_TIME" < "$ARCH_TIME" ]]; then
-      block "ordem de escrita" "em $mod, schemas/ foi tocado antes de architecture.md nesta sessão. Se isso for engano, use AUTORIZO-TRAVA: <motivo>."
-    fi
-    if [[ -n "$SCHEMA_TIME" && -n "$CODE_TIME" && "$CODE_TIME" < "$SCHEMA_TIME" ]]; then
-      block "ordem de escrita" "em $mod, implementação foi tocada antes de schemas/ nesta sessão. Se isso for engano, use AUTORIZO-TRAVA: <motivo>."
-    fi
-    if [[ -n "$ARCH_TIME" && -n "$CODE_TIME" && "$CODE_TIME" < "$ARCH_TIME" ]]; then
-      block "ordem de escrita" "em $mod, implementação foi tocada antes de architecture.md nesta sessão. Se isso for engano, use AUTORIZO-TRAVA: <motivo>."
-    fi
-  done
-fi
-
-# 6) Linha de Licença em tabela de cabeçalho
-for f in $(git -C "$CWD" diff --cached --name-only -- '*.md' 2>/dev/null); do
-  CONTENT=$(git -C "$CWD" show ":$f" 2>/dev/null)
-  if echo "$CONTENT" | grep -qE '^\s*\|?\s*Campo\s*\|\s*Valor' && ! echo "$CONTENT" | grep -qi 'Licen'; then
-    block "licença" "$f tem tabela de cabeçalho mas nenhuma linha de Licença. Se isso for engano, use AUTORIZO-TRAVA: <motivo>."
+# 5) Dependência entre artefatos (peça 2, depende-de=) -- segunda
+# conferência, no commit: mesma função central que pre_edit_safety.sh
+# chama no momento da própria edição, aqui chamada pra cada arquivo
+# staged.
+for f in $STAGED_FILES; do
+  PAI_NAO_FRESCO=$(artefato_pai_nao_fresco "$f" "$TRANSCRIPT" "$LIMIAR_TOKENS_FRESCOR")
+  if [[ -n "$PAI_NAO_FRESCO" ]]; then
+    read -r PAI_ID PAI_CAMINHO <<< "$PAI_NAO_FRESCO"
+    block "ordem de escrita" "$f depende de '$PAI_ID' ($PAI_CAMINHO, declarado via depende-de= no arquivo de instruções), sem leitura fresca dele nesta sessão. Se isso for engano, use AUTORIZO-TRAVA: <motivo>."
   fi
 done
 
-# 7) "Antes e depois" em documento novo (nunca versionado)
+# 7) "Antes e depois" em documento novo (nunca versionado). Fora de
+# escopo da generalização de peça 5 -- depende de histórico de
+# versionamento (git log), eixo fora desta rodada (ver decisions do
+# módulo).
 NEW_DOCS=$(git -C "$CWD" diff --cached --name-only --diff-filter=A -- '*.md' 2>/dev/null)
 if [[ -n "$NEW_DOCS" ]]; then
   for f in $NEW_DOCS; do
@@ -134,93 +142,74 @@ if [[ -n "$NEW_DOCS" ]]; then
   done
 fi
 
-# 8) handoff.md deve ser o último arquivo de documentação tocado
+# 8) Último-do-escopo (peça 4, ultimo-do-escopo=sim) -- retrospectivo,
+# via EDIT_LOG (ordem real desta sessão, já cronológica por ser log de
+# append). Mesma primitiva de resolução (artefato_casar_caminho) que
+# artefato_ultimo_do_escopo_violado usa no momento da própria edição
+# -- os dois pontos de tempo continuam existindo porque checam fatos
+# diferentes (estado agora x ordem completa da sessão no stage).
 if [[ -f "$EDIT_LOG" ]]; then
-  MODULES=$(git -C "$CWD" diff --cached --name-only -- 'modulos/*/docs/*' 2>/dev/null | sed -E 's#(modulos/[^/]+)/docs/.*#\1#' | sort -u)
-  for mod in $MODULES; do
-    LAST=$(grep "$mod/docs/" "$EDIT_LOG" | tail -n 1 | awk '{print $2}')
-    if [[ -n "$LAST" && "$(basename "$LAST")" != "handoff.md" ]]; then
-      block "handoff por último" "o último arquivo tocado em $mod/docs/ foi $(basename "$LAST"), não handoff.md. Se isso for engano, use AUTORIZO-TRAVA: <motivo>."
-    fi
-  done
-fi
-
-# 9) Deriva entre CLAUDE.md e o mecanismo que o aplica -- checagem
-# mecânica (lista de arquivo, não julgamento de conteúdo): se
-# CLAUDE.md muda neste commit sem nenhum arquivo de hook mudar junto,
-# a regra nova (ou alterada) pode ter ficado só no texto, sem trava
-# correspondente -- sinal de alerta, não certeza (nem toda mudança de
-# CLAUDE.md exige hook novo), por isso autorizável.
-CLAUDE_MD_CHANGED=$(git -C "$CWD" diff --cached --name-only -- '.claude/CLAUDE.md' 2>/dev/null)
-if [[ -n "$CLAUDE_MD_CHANGED" ]]; then
-  HOOK_FILES_CHANGED=$(git -C "$CWD" diff --cached --name-only -- '.claude/hooks/*' '.claude/settings.json' 'scripts-hooks/*' 2>/dev/null)
-  if [[ -z "$HOOK_FILES_CHANGED" ]]; then
-    block "CLAUDE.md sem gancho correspondente" "CLAUDE.md mudou neste commit e nenhum arquivo de hook (.claude/hooks/, .claude/settings.json, scripts-hooks/) mudou junto. Confirme se a regra nova/alterada precisa de mecanismo correspondente, ou se é ajuste que não se mecaniza (prosa, contexto). Se já confirmou, use AUTORIZO-TRAVA: <motivo>."
+  VIOLACAO_ULTIMO=$(artefato_ultimo_violacoes_em_log "$EDIT_LOG" | head -n 1)
+  if [[ -n "$VIOLACAO_ULTIMO" ]]; then
+    read -r ID_ULTIMO ID_ENTRADA CAMINHO_ENTRADA <<< "$VIOLACAO_ULTIMO"
+    block "handoff por último" "'$ID_ULTIMO' já tinha sido tocado nesta sessão quando '$ID_ENTRADA' ($CAMINHO_ENTRADA) foi editado depois, no mesmo escopo -- '$ID_ULTIMO' é marcado como o último artefato do escopo (ultimo-do-escopo=sim), deveria ser sempre a última coisa tocada. Se isso for engano, use AUTORIZO-TRAVA: <motivo>."
   fi
 fi
 
-# 10) Módulo novo sem linha em modulos/README.md (CLAUDE.md, "Fluxo de
-# escrita e revisão de documentação": checklist de documentos gerais
-# da raiz, item 1). Módulo novo = concept.md novo em modulos/<nome>/docs/.
-NEW_CONCEPTS=$(git -C "$CWD" diff --cached --name-only --diff-filter=A -- 'modulos/*/docs/concept.md' 2>/dev/null)
-if [[ -n "$NEW_CONCEPTS" ]]; then
-  README_CHANGED=$(git -C "$CWD" diff --cached --name-only -- 'modulos/README.md' 2>/dev/null)
-  for f in $NEW_CONCEPTS; do
-    mod=$(echo "$f" | sed -E 's#modulos/([^/]+)/.*#\1#')
-    [[ "$mod" == "_template" ]] && continue
-    if [[ -z "$README_CHANGED" ]]; then
-      block "módulo novo" "módulo novo '$mod' (concept.md criado) mas modulos/README.md não mudou neste commit -- falta a linha na tabela de módulos. Se isso for engano, use AUTORIZO-TRAVA: <motivo>."
+# 9) Deriva entre o arquivo de instruções e o mecanismo que o aplica --
+# checagem mecânica (lista de arquivo, não julgamento de conteúdo): se
+# o arquivo de instruções muda neste commit sem nenhum arquivo de hook
+# mudar junto, a regra nova (ou alterada) pode ter ficado só no texto,
+# sem trava correspondente -- sinal de alerta, não certeza (nem toda
+# mudança exige hook novo), por isso autorizável. Pathspec via
+# instructions_file_relpath() (peça 1) -- antes fixo em
+# '.claude/CLAUDE.md', bug confirmado por leitura: só batia se o
+# arquivo de instruções estivesse exatamente nesse caminho.
+INSTRUCOES_RELPATH=$(instructions_file_relpath)
+if [[ -n "$INSTRUCOES_RELPATH" ]]; then
+  INSTRUCOES_CHANGED=$(git -C "$CWD" diff --cached --name-only -- "$INSTRUCOES_RELPATH" 2>/dev/null)
+  if [[ -n "$INSTRUCOES_CHANGED" ]]; then
+    HOOK_FILES_CHANGED=$(git -C "$CWD" diff --cached --name-only -- '.claude/hooks/*' '.claude/settings.json' 'scripts-hooks/*' 2>/dev/null)
+    if [[ -z "$HOOK_FILES_CHANGED" ]]; then
+      block "instruções sem gancho correspondente" "$INSTRUCOES_RELPATH mudou neste commit e nenhum arquivo de hook (.claude/hooks/, .claude/settings.json, scripts-hooks/) mudou junto. Confirme se a regra nova/alterada precisa de mecanismo correspondente, ou se é ajuste que não se mecaniza (prosa, contexto). Se já confirmou, use AUTORIZO-TRAVA: <motivo>."
     fi
-  done
+  fi
 fi
 
-# 11) tasks.md de algum módulo mudou de "Em aberto" vazia pra
-# não-vazia (ou o contrário) sem TASKS.md (raiz) acompanhar
-# (CLAUDE.md, mesmo checklist, item 2). Vazio = nenhuma linha "- [ ]"
-# entre "## Em aberto" e o próximo "## ".
-MODULE_TASKS=$(git -C "$CWD" diff --cached --name-only -- 'modulos/*/docs/tasks.md' 2>/dev/null)
-if [[ -n "$MODULE_TASKS" ]]; then
-  ROOT_TASKS_CHANGED=$(git -C "$CWD" diff --cached --name-only -- 'TASKS.md' 2>/dev/null)
-  for f in $MODULE_TASKS; do
-    OLD_SECTION=$(git -C "$CWD" show "HEAD:$f" 2>/dev/null | awk '/^## Em aberto/{flag=1;next}/^## /{flag=0}flag')
-    NEW_SECTION=$(git -C "$CWD" show ":$f" 2>/dev/null | awk '/^## Em aberto/{flag=1;next}/^## /{flag=0}flag')
-    OLD_EMPTY=true; echo "$OLD_SECTION" | grep -q '^- \[ \]' && OLD_EMPTY=false
-    NEW_EMPTY=true; echo "$NEW_SECTION" | grep -q '^- \[ \]' && NEW_EMPTY=false
-    if [[ "$OLD_EMPTY" != "$NEW_EMPTY" && -z "$ROOT_TASKS_CHANGED" ]]; then
-      block "pendência raiz" "$f mudou a seção 'Em aberto' de vazia pra não-vazia (ou o contrário), mas TASKS.md (raiz) não mudou neste commit. Se isso for engano, use AUTORIZO-TRAVA: <motivo>."
-    fi
-  done
-fi
-
-# 12) Mensagem de commit narrativa -- CLAUDE.md, Passo 4: "Nunca
-# narrativa -- nada de bullet ou frase contando a jornada de
-# investigação". O próprio CLAUDE.md já lista os três exemplos exatos
-# de frase proibida -- fato de texto, sem exceção possível, igual aos
-# itens 1/2/2b/3/3b acima (nunca autorizável).
-if echo "$COMMAND" | grep -Eiq "descobrimos que|depois de tentar .* percebemos que|a causa acabou sendo"; then
-  block "commit narrativo" "a mensagem de commit parece contar a jornada de investigação ('descobrimos que...', 'depois de tentar X, percebemos que...', 'a causa acabou sendo...') -- CLAUDE.md, Passo 4: commit descreve o fato final, nunca como se chegou nele (esse relato pertence aos arquivos de investigação e achados do módulo, nunca ao commit). Reescreva a mensagem."
-fi
-
-# 13) Julgamento restante do commit (duplicação de conteúdo entre
-# documentos do módulo, cada arquivo tocado batendo com a própria
-# descrição no topo) -- antes checado por um gancho do tipo "agent"
-# (segunda inteligência artificial) que usava um formato de resposta
-# que este tipo de gancho não reconhece pra bloquear de verdade
-# (achado equivalente ao da própria edição, ver o arquivo de achados
-# do módulo conformidade). Os fatos mecânicos que essa segunda IA
-# também checava (leitura obrigatória, ordem de escrita, achado/
-# pitfall/ADR faltando) já são cobertos, sem IA nenhuma, pelos itens
-# acima e pelos itens 13/14/15 de pre_edit_safety.sh, que rodam antes,
-# no momento da própria edição -- só falta o julgamento genuíno, que
-# nenhum script confirma sozinho: sinaliza sempre que o commit toca
-# mais de um arquivo em docs/ ou decisions/ de um módulo, confirmação
-# sua decide, nunca eu sozinho.
-MODULOS_TOCADOS_DOCS=$(git -C "$CWD" diff --cached --name-only -- 'modulos/*/docs/*' 'modulos/*/decisions/*' 2>/dev/null | sed -E 's#(modulos/[^/]+)/.*#\1#' | sort -u)
-for mod in $MODULOS_TOCADOS_DOCS; do
-  QTD=$(git -C "$CWD" diff --cached --name-only -- "$mod/docs/*" "$mod/decisions/*" 2>/dev/null | wc -l)
-  if [[ "$QTD" -gt 1 ]] && ! confirmation_confirmed "commit-revisado"; then
-    block "commit revisado" "este commit toca $QTD arquivos em $mod/docs/ ou $mod/decisions/ -- confirme que nenhuma explicação foi duplicada entre eles (cada uma mora só no documento dono, o resto aponta) e que cada arquivo tocado foi relido, por completo, contra a própria descrição no topo dele (CLAUDE.md, Fluxo de escrita e revisão de documentação). Se estiver tudo certo, responda com a frase exata 'commit revisado, confirmado'; se encontrar duplicação ou divergência, corrija antes de commitar; se isso for engano de outro tipo, use AUTORIZO-TRAVA: <motivo>."
+# 10/11) Sincronia de estado (peça 6) -- segunda conferência, no
+# commit: mesma função central que pre_edit_safety.sh chama no
+# momento da própria edição, aqui comparando HEAD:$f (antes) com :$f
+# (staged, depois) de cada arquivo do commit. Cobre tanto módulo novo
+# sem sincronia (item 10 antigo, sem sinal=) quanto pendência raiz sem
+# acompanhar (item 11 antigo, com sinal=) -- a mesma função resolve as
+# duas, pela declaração de sincronia: que bate com cada arquivo.
+for f in $STAGED_FILES; do
+  OLD_SYNC=$(git -C "$CWD" show "HEAD:$f" 2>/dev/null)
+  NEW_SYNC=$(git -C "$CWD" show ":$f" 2>/dev/null)
+  SINCRONIA_PENDENTE=$(sincronia_pendentes_para_arquivo "$f" "$OLD_SYNC" "$NEW_SYNC" | head -n 1)
+  if [[ -n "$SINCRONIA_PENDENTE" ]]; then
+    block "sincronia" "$f muda de estado neste commit, mas '$SINCRONIA_PENDENTE' ainda não foi tocado nesta sessão -- precisa acompanhar junto. Se isso for engano, use AUTORIZO-TRAVA: <motivo>."
   fi
 done
+
+# 13) Portão de julgamento por contagem (peça 7, gatilho-contagem=) --
+# conta, entre os arquivos staged, quantos batem com o template de
+# cada portão tipo-contagem, agrupando por escopo; dispara pro(s)
+# escopo(s) com contagem >= minimo=. Cobre o caso real "commit tocando
+# mais de um arquivo em docs/decisions do mesmo módulo" (item 13
+# antigo) -- julgamento genuíno, que nenhum script confirma sozinho.
+while IFS= read -r LINHA_PORTAO; do
+  [[ -z "$LINHA_PORTAO" ]] && continue
+  PORTAO_ID=$(convencao_primeiro_token "$LINHA_PORTAO")
+  [[ "$(portao_gatilho_tipo "$PORTAO_ID")" == "contagem" ]] || continue
+  while IFS= read -r ESCOPO_EXCEDIDO; do
+    [[ -z "$ESCOPO_EXCEDIDO" ]] && continue
+    portao_suprimido "$PORTAO_ID" "$ESCOPO_EXCEDIDO" && continue
+    portao_confirmado "$PORTAO_ID" && continue
+    PERGUNTA=$(portao_campo "$LINHA_PORTAO" "pergunta")
+    CONFIRMACAO=$(portao_campo "$LINHA_PORTAO" "confirmacao")
+    block "portão '$PORTAO_ID'" "${PERGUNTA:-confirme antes de commitar.} (escopo '$ESCOPO_EXCEDIDO'). Se estiver tudo certo, responda com a frase exata '$CONFIRMACAO'; se isso for engano, use AUTORIZO-TRAVA: <motivo>."
+  done < <(portao_contagem_excedida "$PORTAO_ID" "$CWD")
+done < <(portoes_linhas)
 
 exit 0

@@ -7,36 +7,37 @@
 # tocadas -- este log guarda essa ordem de verdade.
 
 source "$(dirname "$0")/lib/common.sh"
+source "$(dirname "$0")/lib/convencao.sh"
 read_input
 
 FILE_PATH=$(normalize_path "$(field '.tool_input.file_path')")
+CWD=$(normalize_path "$(field '.cwd')")
+FILE_PATH_REL="${FILE_PATH#$CWD/}"
 
 if [[ -n "$FILE_PATH" ]]; then
-  echo "$(date -u +%FT%TZ) $FILE_PATH" >> "$EDIT_LOG"
+  # Diário (EDIT_LOG): caminho relativo, não absoluto -- a mesma forma
+  # que todo template de artefato (peça 2, lib/convencao.sh) espera.
+  # artefato_ultimo_violacoes_em_log (peça 4, chamada por
+  # pre_commit_hygiene.sh) relê este log linha a linha e resolve cada
+  # entrada via artefato_casar_caminho -- só funciona de verdade se o
+  # caminho gravado aqui for o mesmo formato (relativo) que os
+  # templates declaram.
+  echo "$(date -u +%FT%TZ) $FILE_PATH_REL" >> "$EDIT_LOG"
 
   # Ficha (síntese, lib/common.sh): além do diário completo acima,
-  # marca qual etapa do fluxo (concept/architecture/schemas/código/
-  # handoff, por módulo, ou os dois documentos gerais da raiz que
-  # pre_edit_safety.sh confere) acabou de ser tocada -- checagens de
-  # ordem consultam isso em vez de reler o diário inteiro.
+  # marca duas chaves -- nenhuma delas conhece nome de pasta, de
+  # documento ou de etapa, ao contrário do mapeamento fixo que existia
+  # aqui antes. A chave crua, por caminho (edicao.<path_key>), serve à
+  # peça 6 (sincronia, alvo fixo, sem escopo). A chave por escopo
+  # (edicao.<escopo>.<id>), só gravada quando o caminho bate com um
+  # artefato declarado no arquivo de instruções do projeto hospedeiro
+  # (peça 2), serve às peças 3/4/7 (dependem de escopo).
   synthesis_bump >/dev/null
-  if [[ "$FILE_PATH" == *"/modulos/"* ]]; then
-    MOD_ST=$(echo "$FILE_PATH" | sed -E 's#.*/modulos/([^/]+)/.*#\1#')
-    case "$FILE_PATH" in
-      */modulos/README.md) synthesis_set "edicao.modulos-readme" ;;
-      */modulos/"$MOD_ST"/docs/concept.md) synthesis_set "edicao.${MOD_ST}.concept" ;;
-      */modulos/"$MOD_ST"/docs/architecture.md) synthesis_set "edicao.${MOD_ST}.architecture" ;;
-      */modulos/"$MOD_ST"/docs/handoff.md) synthesis_set "edicao.${MOD_ST}.handoff" ;;
-      */modulos/"$MOD_ST"/docs/tasks.md) synthesis_set "edicao.${MOD_ST}.tasks" ;;
-      */modulos/"$MOD_ST"/docs/findings.md) synthesis_set "edicao.${MOD_ST}.findings" ;;
-      */modulos/"$MOD_ST"/docs/pitfalls.md) synthesis_set "edicao.${MOD_ST}.pitfalls" ;;
-      */modulos/"$MOD_ST"/schemas/*) synthesis_set "edicao.${MOD_ST}.schemas" ;;
-      */modulos/"$MOD_ST"/decisions/*) synthesis_set "edicao.${MOD_ST}.decisions" ;; # não conta como etapa de ORDEM do fluxo, mas os itens 13/14-15 de pre_edit_safety.sh consultam isso
-      */modulos/"$MOD_ST"/docs/*) : ;; # analysis.md, sem etapa de ordem própria
-      *) synthesis_set "edicao.${MOD_ST}.codigo" ;;
-    esac
-  elif [[ "$FILE_PATH" == *"/TASKS.md" ]]; then
-    synthesis_set "edicao.tasks-raiz"
+  synthesis_set "edicao.$(path_key "$FILE_PATH_REL")"
+  MATCH=$(artefato_casar_caminho "$FILE_PATH_REL")
+  if [[ -n "$MATCH" ]]; then
+    read -r ID ESCOPO <<< "$MATCH"
+    synthesis_set "edicao.${ESCOPO}.${ID}"
   fi
 fi
 

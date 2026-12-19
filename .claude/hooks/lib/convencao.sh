@@ -1,0 +1,641 @@
+#!/bin/bash
+# lib/convencao.sh
+#
+# Sete peças genéricas de convenção de projeto -- o módulo nunca
+# conhece nome de pasta, nome de documento, quantidade ou ordem de
+# artefato, frase proibida, ou exemplo de projeto algum. Toda
+# declaração mora no arquivo de instruções do projeto hospedeiro
+# (localizado via instructions_file_path, peça 1, logo abaixo), dentro
+# de um bloco marcado por "<!-- conformidade-<nome>-inicio -->" /
+# "<!-- conformidade-<nome>-fim -->" -- um bloco por peça.
+#
+# Depende de lib/common.sh já carregado (CLAUDE_PROJECT_DIR,
+# normalize_path, resolve_path_string, path_key, synthesis_age,
+# synthesis_fresh_bytes, confirmation_confirmed). Todo script que usar
+# qualquer função deste arquivo precisa dar source nos dois arquivos
+# (lib/common.sh e lib/convencao.sh) -- a ordem entre os dois `source`
+# não importa, só a presença dos dois antes da primeira chamada.
+#
+# Nenhuma função aqui lê o arquivo de instruções mais de uma vez por
+# chamada de função -- cada uma relê do zero, sem cache entre chamadas
+# dentro do mesmo gancho (ver Riscos e limites, desenho desta rodada).
+
+# --- Peça 1 -- descoberta do arquivo de instruções ------------------
+#
+# Marcador: ${CLAUDE_PROJECT_DIR}/.claude/instrucoes-caminho (mesmo
+# padrão de .claude/conformidade-caminho, decisions/0036). Conteúdo:
+# uma linha, caminho relativo a CLAUDE_PROJECT_DIR, até o arquivo de
+# instruções do projeto hospedeiro. Sem suposição de nome -- nenhum
+# candidato fixo (CLAUDE.md, .claude/CLAUDE.md) é tentado por
+# adivinhação. Marcador ausente -> nenhum mecanismo que dependa dele
+# aciona nada (sem fallback).
+
+instructions_file_path() {
+  local marcador="${CLAUDE_PROJECT_DIR}/.claude/instrucoes-caminho"
+  local relpath resolvido
+  [[ -f "$marcador" ]] || return 0
+  relpath=$(head -n 1 "$marcador" 2>/dev/null)
+  [[ -n "$relpath" ]] || return 0
+  resolvido=$(resolve_path_string "$CLAUDE_PROJECT_DIR" "$relpath")
+  [[ -n "$resolvido" && -f "$resolvido" ]] && echo "$resolvido"
+}
+
+# Mesmo marcador, mas devolve a string relativa crua (pra mensagem de
+# bloqueio, pathspec de git diff, etc.) -- só depois de confirmar, via
+# instructions_file_path, que o arquivo de verdade existe.
+instructions_file_relpath() {
+  local marcador="${CLAUDE_PROJECT_DIR}/.claude/instrucoes-caminho"
+  [[ -n "$(instructions_file_path)" ]] || return 0
+  head -n 1 "$marcador" 2>/dev/null
+}
+
+# Generaliza o bloco marcado: extrai o texto entre
+# "<!-- conformidade-<nome>-inicio -->" e "<!-- conformidade-<nome>-fim -->"
+# dentro do arquivo devolvido por instructions_file_path. Vazio se o
+# arquivo não existir ou o bloco não existir.
+instructions_section() {
+  local nome="$1" arquivo inicio fim
+  arquivo=$(instructions_file_path)
+  [[ -n "$arquivo" ]] || return 0
+  inicio="<!-- conformidade-${nome}-inicio -->"
+  fim="<!-- conformidade-${nome}-fim -->"
+  awk -v inicio="$inicio" -v fim="$fim" '
+    $0 == inicio { dentro=1; next }
+    $0 == fim { dentro=0 }
+    dentro { print }
+  ' "$arquivo"
+}
+
+# --- Helpers de sintaxe de declaração, comuns às sete peças ---------
+#
+# Toda linha de declaração ("artefato: ...", "padrao: ...",
+# "portao: ...", "sincronia: ...") segue o mesmo formato de campo:
+# chave=valor (sem aspas, sem espaço) OU chave="valor com espaco"
+# (aspas sempre aceitas, única forma pra valor com espaço). Extrator
+# único -- nunca uma cópia da mesma regex por peça.
+
+convencao_campo() {
+  local linha="$1" chave="$2"
+  if [[ "$linha" =~ (^|[[:space:]])${chave}=\"([^\"]*)\" ]]; then
+    echo "${BASH_REMATCH[2]}"
+  elif [[ "$linha" =~ (^|[[:space:]])${chave}=([^[:space:]]+) ]]; then
+    echo "${BASH_REMATCH[2]}"
+  fi
+}
+
+# Token bare logo depois da tag ("artefato:"/"padrao:"/"portao:"/
+# "sincronia:") -- o id (ou, pra "sincronia:", que não tem id próprio,
+# o primeiro campo da linha; sincronia_destino_pendente nunca chama
+# esta função por não precisar de id).
+convencao_primeiro_token() {
+  local linha="$1"
+  echo "$linha" | awk '{print $2}'
+}
+
+# Wrappers nomeados por peça -- mesma função central acima, nunca três
+# cópias da mesma regex (artefato_campo, padrao_campo, portao_campo).
+artefato_campo() { convencao_campo "$1" "$2"; }
+padrao_campo() { convencao_campo "$1" "$2"; }
+portao_campo() { convencao_campo "$1" "$2"; }
+
+# --- Peça 2 -- artefato com template de caminho e dependência -------
+#
+# Bloco: <!-- conformidade-artefatos-inicio --> / -fim -->.
+#
+# artefato: <id> caminho=<caminho-modelo-com-{escopo}> [depende-de=<id>[,<id>...]] [so-ponteiro=sim [so-ponteiro-estrita=bloqueio]] [ultimo-do-escopo=sim]
+# artefato: <id> comando=<regex-do-comando> [depende-de=<id>[,<id>...]]
+#
+# Casamento usa ordem de declaração, primeiro-que-bate-vence -- o
+# projeto declara os templates mais específicos antes do(s)
+# catálogo(s) com "/**". Template malformado (zero ou mais de um
+# {escopo}) não é validado em tempo de leitura -- tende a não casar
+# nada (falha fechada).
+
+artefatos_linhas() {
+  instructions_section "artefatos"
+}
+
+artefato_id() {
+  convencao_primeiro_token "$1"
+}
+
+artefato_linha_por_id() {
+  local id="$1" linha
+  while IFS= read -r linha; do
+    [[ -z "$linha" ]] && continue
+    [[ "$(artefato_id "$linha")" == "$id" ]] && { echo "$linha"; return 0; }
+  done < <(artefatos_linhas)
+}
+
+# Tem campo comando= em vez de caminho= -- artefato sem escopo
+# (singleton), casado contra o texto de um comando Bash inteiro.
+artefato_e_comando() {
+  local linha="$1"
+  [[ -n "$(convencao_campo "$linha" "comando")" ]]
+}
+
+# Regex ancorada (^...$) a partir de um template de caminho:
+# {escopo} -> grupo de captura ([^/]+); "/**" final -> "/.*" (qualquer
+# coisa a partir dali, inclusive barras). Todo caractere especial de
+# ERE na parte literal do template é escapado antes da substituição de
+# {escopo}, pra um "." literal no template (ex. "concept.md") nunca
+# virar "qualquer caractere" na comparação.
+artefato_regex_caminho() {
+  local modelo="$1" catalogo=false corpo
+  corpo="$modelo"
+  if [[ "$corpo" == *'/**' ]]; then
+    catalogo=true
+    corpo="${corpo%/**}"
+  fi
+  corpo="${corpo//\{escopo\}/__ESCOPO__}"
+  corpo=$(echo "$corpo" | sed -E 's/([.[\*^$+?(){}|\\])/\\\1/g')
+  corpo="${corpo//__ESCOPO__/([^\/]+)}"
+  if $catalogo; then
+    echo "^${corpo}/.*\$"
+  else
+    echo "^${corpo}\$"
+  fi
+}
+
+# Stdout "<id> <escopo>" do primeiro artefato tipo-caminho (nunca
+# tipo-comando) cujo template bate com caminho_rel; vazio se nenhum
+# bater. Primeiro-que-bate-vence, na ordem de declaração.
+artefato_casar_caminho() {
+  local caminho_rel="$1" linha id regex escopo
+  while IFS= read -r linha; do
+    [[ -z "$linha" ]] && continue
+    artefato_e_comando "$linha" && continue
+    id=$(artefato_id "$linha")
+    regex=$(artefato_regex_caminho "$(convencao_campo "$linha" "caminho")")
+    [[ -z "$regex" ]] && continue
+    if [[ "$caminho_rel" =~ $regex ]]; then
+      escopo="${BASH_REMATCH[1]}"
+      echo "$id $escopo"
+      return 0
+    fi
+  done < <(artefatos_linhas)
+}
+
+# Stdout "<id>" do primeiro artefato tipo-comando cujo regex (campo
+# comando=, usado cru, sem escapagem -- já é regex ERE na própria
+# declaração) bate em algum lugar do texto do comando; vazio se nenhum
+# bater.
+artefato_casar_comando() {
+  local texto_cmd="$1" linha id regex
+  while IFS= read -r linha; do
+    [[ -z "$linha" ]] && continue
+    artefato_e_comando "$linha" || continue
+    id=$(artefato_id "$linha")
+    regex=$(convencao_campo "$linha" "comando")
+    [[ -z "$regex" ]] && continue
+    if [[ "$texto_cmd" =~ $regex ]]; then
+      echo "$id"
+      return 0
+    fi
+  done < <(artefatos_linhas)
+}
+
+# Substitui {escopo} no template de caminho do id indicado, devolve o
+# caminho relativo concreto. Só faz sentido pra artefato tipo-caminho
+# (comando= não tem {escopo} nem escopo).
+artefato_caminho_resolvido() {
+  local id="$1" escopo="$2" linha modelo
+  linha=$(artefato_linha_por_id "$id")
+  [[ -z "$linha" ]] && return 0
+  modelo=$(convencao_campo "$linha" "caminho")
+  [[ -z "$modelo" ]] && return 0
+  echo "${modelo//\{escopo\}/$escopo}"
+}
+
+# Lista (uma por linha) dos ids em depende-de= do artefato indicado.
+artefato_pais() {
+  local id="$1" linha valor
+  linha=$(artefato_linha_por_id "$id")
+  [[ -z "$linha" ]] && return 0
+  valor=$(convencao_campo "$linha" "depende-de")
+  [[ -z "$valor" ]] && return 0
+  echo "$valor" | tr ',' '\n'
+}
+
+artefato_ultimo_do_escopo() {
+  local id="$1" linha
+  linha=$(artefato_linha_por_id "$id")
+  [[ -z "$linha" ]] && return 1
+  [[ "$(convencao_campo "$linha" "ultimo-do-escopo")" == "sim" ]]
+}
+
+# "julgamento" (default, so-ponteiro=sim sem so-ponteiro-estrita) |
+# "bloqueio" (so-ponteiro-estrita=bloqueio) | "" (não é so-ponteiro).
+artefato_so_ponteiro_modo() {
+  local id="$1" linha so_ponteiro estrita
+  linha=$(artefato_linha_por_id "$id")
+  so_ponteiro=$(convencao_campo "$linha" "so-ponteiro")
+  [[ "$so_ponteiro" == "sim" ]] || return 0
+  estrita=$(convencao_campo "$linha" "so-ponteiro-estrita")
+  if [[ "$estrita" == "bloqueio" ]]; then
+    echo "bloqueio"
+  else
+    echo "julgamento"
+  fi
+}
+
+# Gate de dependência (tempo de edição) -- casa caminho_rel; sem match
+# ou sem depende-de -> vazio (passa). Pra cada pai em artefato_pais,
+# resolve o caminho concreto (mesmo escopo) e testa synthesis_fresh_bytes
+# "leitura_bytes.$(path_key <caminho-pai>)" -- chave sempre pelo
+# caminho relativo COMPLETO e resolvido, nunca basename (fecha o
+# vazamento de frescor entre instâncias: cada escopo tem chave
+# distinta por construção). Primeiro pai não fresco: stdout
+# "<id-pai> <caminho-pai-resolvido>".
+artefato_pai_nao_fresco() {
+  local caminho_rel="$1" transcript="$2" limiar="$3"
+  local match id escopo pai caminho_pai
+  match=$(artefato_casar_caminho "$caminho_rel")
+  [[ -z "$match" ]] && return 0
+  read -r id escopo <<< "$match"
+  while IFS= read -r pai; do
+    [[ -z "$pai" ]] && continue
+    caminho_pai=$(artefato_caminho_resolvido "$pai" "$escopo")
+    [[ -z "$caminho_pai" ]] && continue
+    if ! synthesis_fresh_bytes "leitura_bytes.$(path_key "$caminho_pai")" "$transcript" "$limiar"; then
+      echo "$pai $caminho_pai"
+      return 0
+    fi
+  done < <(artefato_pais "$id")
+  return 0
+}
+
+# --- Peça 3 -- ponteiro-só-aponta, com estrita opcional -------------
+#
+# Shape check propriamente dita é linha_ponteiro_violada, mecânica e
+# sem parâmetro de projeto (lib/common.sh). Esta peça só decide A QUAL
+# artefato ela se aplica (so-ponteiro=sim, ver artefato_so_ponteiro_modo
+# acima) e, no modo "julgamento" (default), cruza com o portão de
+# mesmo id (peça 7, portao_por_id) -- sem função própria aqui: o
+# cruzamento é feito pelo hook chamador, por id, lendo
+# artefato_so_ponteiro_modo e portao_por_id/portao_confirmado juntos.
+
+# --- Peça 4 -- último-da-sequência -----------------------------------
+#
+# ultimo-do-escopo=sim (peça 2, artefato_ultimo_do_escopo acima) marca
+# o id. Duas funções, uma por momento (tempo de edição x tempo de
+# commit) -- ambas resolvem (id, escopo) via artefato_casar_caminho,
+# único lugar que sabe "qual id, qual escopo".
+
+# Tempo real (pre_edit_safety.sh): casa caminho_rel -> (id, escopo); se
+# existir outro id marcado ultimo-do-escopo=sim no MESMO escopo já
+# tocado (synthesis_age "edicao.<escopo>.<id-ultimo>" setado) e o
+# arquivo atual não É esse id-ultimo -> stdout "<id-ultimo>"; vazio
+# caso contrário.
+artefato_ultimo_do_escopo_violado() {
+  local caminho_rel="$1" match id escopo linha id_ultimo
+  match=$(artefato_casar_caminho "$caminho_rel")
+  [[ -z "$match" ]] && return 0
+  read -r id escopo <<< "$match"
+  while IFS= read -r linha; do
+    [[ -z "$linha" ]] && continue
+    artefato_e_comando "$linha" && continue
+    id_ultimo=$(artefato_id "$linha")
+    [[ "$id_ultimo" == "$id" ]] && continue
+    if artefato_ultimo_do_escopo "$id_ultimo" && [[ -n "$(synthesis_age "edicao.${escopo}.${id_ultimo}")" ]]; then
+      echo "$id_ultimo"
+      return 0
+    fi
+  done < <(artefatos_linhas)
+  return 0
+}
+
+# Retrospectivo (pre_commit_hygiene.sh, via EDIT_LOG, formato
+# "<timestamp> <caminho>", já em ordem cronológica por ser log de
+# append): pra cada entrada, resolve (id, escopo) via
+# artefato_casar_caminho; a partir da primeira entrada de um id
+# ultimo-do-escopo=sim de um escopo, qualquer entrada seguinte do
+# MESMO escopo é sinalizada. Stdout, uma violação por linha:
+# "<id-ultimo> <id-desta-entrada> <caminho-desta-entrada>".
+artefato_ultimo_violacoes_em_log() {
+  local caminho_log="$1"
+  [[ -f "$caminho_log" ]] || return 0
+  local linha caminho match id escopo
+  local -A visto_ultimo=()
+  while IFS= read -r linha; do
+    [[ -z "$linha" ]] && continue
+    caminho=$(echo "$linha" | awk '{print $2}')
+    [[ -z "$caminho" ]] && continue
+    match=$(artefato_casar_caminho "$caminho")
+    [[ -z "$match" ]] && continue
+    read -r id escopo <<< "$match"
+    if [[ -n "${visto_ultimo[$escopo]:-}" ]]; then
+      echo "${visto_ultimo[$escopo]} $id $caminho"
+      continue
+    fi
+    if artefato_ultimo_do_escopo "$id"; then
+      visto_ultimo[$escopo]="$id"
+    fi
+  done < "$caminho_log"
+}
+
+# --- Peça 5 -- padrão exigido ou proibido ----------------------------
+#
+# Bloco: <!-- conformidade-padroes-inicio --> / -fim -->.
+#
+# padrao: <id> tipo=proibido valor=<regex> superficie=<lista-separada-por-virgula> [caminho=<glob>]
+# padrao: <id> tipo=exigido-se gatilho=<regex> valor=<regex> superficie=<lista> [caminho=<glob>]
+#
+# superficie (vocabulário fixo do mecanismo): edicao, commit-mensagem,
+# commit-diff, esquema-embutido -- cada hook chamador decide qual
+# recorte de texto corresponde a cada uma; esta peça só guarda a
+# declaração e checa texto contra regex, nunca decide sozinha onde
+# buscar o texto.
+
+padroes_linhas() {
+  instructions_section "padroes"
+}
+
+padrao_linha_por_id() {
+  local id="$1" linha
+  while IFS= read -r linha; do
+    [[ -z "$linha" ]] && continue
+    [[ "$(convencao_primeiro_token "$linha")" == "$id" ]] && { echo "$linha"; return 0; }
+  done < <(padroes_linhas)
+}
+
+# Lista (uma por linha) dos ids cuja superficie= (lista separada por
+# vírgula) contém a superfície pedida. Comparação por token exato
+# (delimitada por vírgula nas duas pontas), nunca substring solta --
+# "commit-mensagem" não bate em "commit-mensagem-extra".
+padrao_ids_por_superficie() {
+  local superficie="$1" linha lista_superficies
+  while IFS= read -r linha; do
+    [[ -z "$linha" ]] && continue
+    lista_superficies=$(convencao_campo "$linha" "superficie")
+    [[ -z "$lista_superficies" ]] && continue
+    if echo ",${lista_superficies}," | grep -qF ",${superficie},"; then
+      convencao_primeiro_token "$linha"
+    fi
+  done < <(padroes_linhas)
+}
+
+# Filtro simples de caminho ("*"/"?", via case do bash) -- sem
+# {escopo}; peça 5 nunca precisa capturar escopo, só filtrar se o
+# padrão se aplica a este caminho.
+convencao_caminho_bate_glob() {
+  local caminho_rel="$1" glob="$2"
+  case "$caminho_rel" in
+    $glob) return 0 ;;
+    *) return 1 ;;
+  esac
+}
+
+# 0 = passa, 1 = viola. tipo=proibido viola se texto bate com valor=.
+# tipo=exigido-se viola só se texto bate com gatilho= (a regra se
+# aplica) E NÃO bate com valor= (o conteúdo exigido está ausente). O
+# hook chamador compõe a mensagem de bloqueio citando id/tipo -- esta
+# função só devolve o veredito.
+padrao_checar() {
+  local id="$1" texto="$2" linha tipo valor gatilho
+  linha=$(padrao_linha_por_id "$id")
+  [[ -z "$linha" ]] && return 0
+  tipo=$(convencao_campo "$linha" "tipo")
+  valor=$(convencao_campo "$linha" "valor")
+  case "$tipo" in
+    proibido)
+      [[ -n "$valor" ]] || return 0
+      echo "$texto" | grep -Eq "$valor" && return 1
+      return 0
+      ;;
+    exigido-se)
+      gatilho=$(convencao_campo "$linha" "gatilho")
+      [[ -n "$gatilho" && -n "$valor" ]] || return 0
+      echo "$texto" | grep -Eq "$gatilho" || return 0
+      echo "$texto" | grep -Eq "$valor" && return 0
+      return 1
+      ;;
+    *)
+      return 0
+      ;;
+  esac
+}
+
+# absoluto=sim marca a declaração como nunca destravável por
+# AUTORIZO-TRAVA -- mesma categoria já usada, antes desta peça
+# existir, por fatos de texto como emoji e pureza de esquema de dado.
+# Ausente (default) = a declaração respeita AUTORIZO-TRAVA normalmente,
+# como quase toda trava deste módulo.
+padrao_absoluto() {
+  local id="$1" linha
+  linha=$(padrao_linha_por_id "$id")
+  [[ -z "$linha" ]] && return 1
+  [[ "$(convencao_campo "$linha" "absoluto")" == "sim" ]]
+}
+
+# Veredito final de uma declaração, já considerando autorização: 0 =
+# passa (não viola, OU viola mas não é absoluto e a sessão está
+# autorizada), 1 = bloqueia. Centraliza "toda declaração aceita
+# AUTORIZO-TRAVA, exceto a que o projeto marcar absoluto=sim" num
+# lugar só -- o hook chamador nunca decide isso por conta própria, e
+# não importa em que ponto do script esta função é chamada (is_authorized
+# é consultada aqui dentro, não depende de um portão de autorização já
+# ter rodado antes).
+padrao_aplicar() {
+  local id="$1" texto="$2"
+  padrao_checar "$id" "$texto" && return 0
+  { ! padrao_absoluto "$id" && is_authorized; } && return 0
+  return 1
+}
+
+# --- Peça 6 -- sincronia de estado -----------------------------------
+#
+# Bloco: <!-- conformidade-sincronia-estado-inicio --> / -fim -->.
+#
+# sincronia: quando=<id-artefato> toca=<caminho-fixo-sem-template> [sinal=<regex>]
+#
+# toca= é caminho literal (sem {escopo}); se o projeto quiser capturar
+# escopo no destino, escreve o caminho já resolvido. sinal= opcional:
+# ausente -> "vazio"/"não-vazio" é "o artefato não existe"/"existe";
+# presente -> "vazio" é "o recorte relevante do conteúdo não bate com
+# sinal".
+
+sincronias_linhas() {
+  instructions_section "sincronia-estado"
+}
+
+# old_texto/new_texto já extraídos pelo chamador (disco pré-edição +
+# content, pra Write; old_string/new_string, pra Edit; HEAD:$f + :$f
+# staged, pra commit). Aplica sinal (ou ausência, por existência/
+# tamanho); se a transição (vazio -> não-vazio OU não-vazio -> vazio)
+# aconteceu E o destino ainda não foi tocado nesta sessão
+# (synthesis_age "edicao.$(path_key <toca>)" vazio) -> stdout <toca>;
+# senão vazio.
+sincronia_destino_pendente() {
+  local linha="$1" old_texto="$2" new_texto="$3"
+  local toca sinal old_vazio new_vazio
+  toca=$(convencao_campo "$linha" "toca")
+  [[ -z "$toca" ]] && return 0
+  sinal=$(convencao_campo "$linha" "sinal")
+  if [[ -n "$sinal" ]]; then
+    echo "$old_texto" | grep -Eq "$sinal" && old_vazio=false || old_vazio=true
+    echo "$new_texto" | grep -Eq "$sinal" && new_vazio=false || new_vazio=true
+  else
+    [[ -z "$old_texto" ]] && old_vazio=true || old_vazio=false
+    [[ -z "$new_texto" ]] && new_vazio=true || new_vazio=false
+  fi
+  if [[ "$old_vazio" != "$new_vazio" ]] && [[ -z "$(synthesis_age "edicao.$(path_key "$toca")")" ]]; then
+    echo "$toca"
+  fi
+}
+
+# Resolve quando= (via artefato_casar_caminho) contra caminho_rel;
+# roda sincronia_destino_pendente pra toda linha de sincronia cujo
+# quando= bateu com o id resolvido; junta os stdout (uma linha por
+# destino pendente).
+sincronia_pendentes_para_arquivo() {
+  local caminho_rel="$1" old_texto="$2" new_texto="$3"
+  local match id escopo linha quando resultado
+  match=$(artefato_casar_caminho "$caminho_rel")
+  [[ -z "$match" ]] && return 0
+  read -r id escopo <<< "$match"
+  while IFS= read -r linha; do
+    [[ -z "$linha" ]] && continue
+    quando=$(convencao_campo "$linha" "quando")
+    [[ "$quando" == "$id" ]] || continue
+    resultado=$(sincronia_destino_pendente "$linha" "$old_texto" "$new_texto")
+    [[ -n "$resultado" ]] && echo "$resultado"
+  done < <(sincronias_linhas)
+}
+
+# --- Peça 7 -- portão de julgamento com veredito e confirmação ------
+#
+# Bloco: <!-- conformidade-portoes-julgamento-inicio --> / -fim -->.
+#
+# portao: <id> gatilho=<caminho-modelo-com-{escopo}> pergunta="<texto livre>" confirmacao="<frase exata>" [salvo-se-tocado=<id>[,<id>...]] [gatilho-exceto=<id>[,<id>...]]
+# portao: <id> gatilho-contagem=<caminho-modelo-com-{escopo}> minimo=<N> pergunta="<texto livre>" confirmacao="<frase exata>"
+#
+# Primeira forma (tempo de edição) reaproveita artefato_regex_caminho/
+# artefato_casar_caminho -- mesma gramática de template da peça 2.
+# gatilho-exceto=<id,...> refere-se a ids de ARTEFATO (peça 2, campo
+# caminho=), nunca a outro portão.
+
+portoes_linhas() {
+  instructions_section "portoes-julgamento"
+}
+
+portao_por_id() {
+  local id="$1" linha
+  while IFS= read -r linha; do
+    [[ -z "$linha" ]] && continue
+    [[ "$(convencao_primeiro_token "$linha")" == "$id" ]] && { echo "$linha"; return 0; }
+  done < <(portoes_linhas)
+}
+
+# "caminho" | "contagem" | "" (id inexistente ou sem nenhum dos dois campos).
+portao_gatilho_tipo() {
+  local id="$1" linha
+  linha=$(portao_por_id "$id")
+  [[ -z "$linha" ]] && return 0
+  if [[ -n "$(convencao_campo "$linha" "gatilho-contagem")" ]]; then
+    echo "contagem"
+  elif [[ -n "$(convencao_campo "$linha" "gatilho")" ]]; then
+    echo "caminho"
+  fi
+}
+
+# Stdout, um id por linha, de TODO portão tipo-caminho cujo gatilho
+# bate com caminho_rel e cujo gatilho-exceto NÃO bate -- vários
+# portões podem disparar juntos na mesma edição (ao contrário de
+# artefato, aqui não é "primeiro que bate vence": itens 13/14-15/16 já
+# coexistem hoje na mesma edição, de propósito).
+portao_casar_arquivo() {
+  local caminho_rel="$1"
+  local linha id gatilho regex exceto_lista exceto_id
+  local exceto_linha exceto_modelo exceto_regex bate_exceto
+  while IFS= read -r linha; do
+    [[ -z "$linha" ]] && continue
+    gatilho=$(convencao_campo "$linha" "gatilho")
+    [[ -z "$gatilho" ]] && continue
+    regex=$(artefato_regex_caminho "$gatilho")
+    [[ -z "$regex" ]] && continue
+    [[ "$caminho_rel" =~ $regex ]] || continue
+    id=$(convencao_primeiro_token "$linha")
+    exceto_lista=$(convencao_campo "$linha" "gatilho-exceto")
+    bate_exceto=false
+    if [[ -n "$exceto_lista" ]]; then
+      while IFS= read -r exceto_id; do
+        [[ -z "$exceto_id" ]] && continue
+        exceto_linha=$(artefato_linha_por_id "$exceto_id")
+        [[ -z "$exceto_linha" ]] && continue
+        exceto_modelo=$(convencao_campo "$exceto_linha" "caminho")
+        [[ -z "$exceto_modelo" ]] && continue
+        exceto_regex=$(artefato_regex_caminho "$exceto_modelo")
+        if [[ "$caminho_rel" =~ $exceto_regex ]]; then
+          bate_exceto=true
+          break
+        fi
+      done < <(echo "$exceto_lista" | tr ',' '\n')
+    fi
+    $bate_exceto && continue
+    echo "$id"
+  done < <(portoes_linhas)
+}
+
+# salvo-se-tocado satisfeito: algum dos ids listados, no MESMO escopo,
+# já foi tocado nesta sessão (synthesis_age "edicao.<escopo>.<id>"
+# setado).
+portao_suprimido() {
+  local id="$1" escopo="$2" linha lista salvo_id
+  linha=$(portao_por_id "$id")
+  [[ -z "$linha" ]] && return 1
+  lista=$(convencao_campo "$linha" "salvo-se-tocado")
+  [[ -z "$lista" ]] && return 1
+  while IFS= read -r salvo_id; do
+    [[ -z "$salvo_id" ]] && continue
+    [[ -n "$(synthesis_age "edicao.${escopo}.${salvo_id}")" ]] && return 0
+  done < <(echo "$lista" | tr ',' '\n')
+  return 1
+}
+
+# Tempo de commit: conta, entre os arquivos staged (git diff --cached
+# --name-only, em cwd), quantos batem com o template de
+# gatilho-contagem=, agrupando por {escopo} resolvido. Stdout, um
+# escopo por linha, pra cada escopo com contagem >= minimo= (default 1
+# se minimo= ausente).
+portao_contagem_excedida() {
+  local id="$1" cwd="$2"
+  local linha modelo minimo regex caminho escopo
+  linha=$(portao_por_id "$id")
+  [[ -z "$linha" ]] && return 0
+  modelo=$(convencao_campo "$linha" "gatilho-contagem")
+  [[ -z "$modelo" ]] && return 0
+  minimo=$(convencao_campo "$linha" "minimo")
+  [[ -z "$minimo" ]] && minimo=1
+  regex=$(artefato_regex_caminho "$modelo")
+  [[ -z "$regex" ]] && return 0
+  local -A contagem=()
+  while IFS= read -r caminho; do
+    [[ -z "$caminho" ]] && continue
+    if [[ "$caminho" =~ $regex ]]; then
+      escopo="${BASH_REMATCH[1]}"
+      contagem[$escopo]=$(( ${contagem[$escopo]:-0} + 1 ))
+    fi
+  done < <(git -C "$cwd" diff --cached --name-only 2>/dev/null)
+  for escopo in "${!contagem[@]}"; do
+    [[ "${contagem[$escopo]}" -ge "$minimo" ]] && echo "$escopo"
+  done
+}
+
+portao_confirmado() {
+  local id="$1"
+  confirmation_confirmed "portao.${id}"
+}
+
+# Stdout "<frase>|portao.<id>" por portão com confirmacao= não vazia --
+# fonte dos pares que user_prompt_submit.sh percorre pra gravar cada
+# confirmação pontual, em vez de uma tabela fixa escrita à mão.
+portoes_frases_declaradas() {
+  local linha id frase
+  while IFS= read -r linha; do
+    [[ -z "$linha" ]] && continue
+    id=$(convencao_primeiro_token "$linha")
+    frase=$(convencao_campo "$linha" "confirmacao")
+    [[ -n "$frase" ]] && echo "${frase}|portao.${id}"
+  done < <(portoes_linhas)
+}

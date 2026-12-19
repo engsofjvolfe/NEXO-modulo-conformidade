@@ -116,7 +116,6 @@
           },
           {
             "type": "command",
-            "if": "Bash(*preview-up.sh*)",
             "command": "bash ${CLAUDE_PROJECT_DIR}/.claude/hooks/pre_preview_check.sh"
           }
         ]
@@ -140,12 +139,6 @@
         "hooks": [
           {
             "type": "command",
-            "if": "Bash(*preview-up.sh*)",
-            "command": "bash ${CLAUDE_PROJECT_DIR}/.claude/hooks/post_preview_track.sh"
-          },
-          {
-            "type": "command",
-            "if": "Bash(*preview-down.sh*)",
             "command": "bash ${CLAUDE_PROJECT_DIR}/.claude/hooks/post_preview_track.sh"
           },
           {

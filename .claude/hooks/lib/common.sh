@@ -380,35 +380,31 @@ path_key() {
 }
 
 # Lista de leitura obrigatória -- lida direto do arquivo de instruções
-# do projeto hospedeiro (raiz ou .claude/), nunca escrita à mão aqui
-# dentro. O trecho relevante é marcado com duas linhas fixas; sem essas
-# marcações a lista vem vazia e este mecanismo não exige nada. Formato
-# único dentro do trecho marcado: link markdown ("[texto](caminho)"),
-# exigindo sempre uma chamada de Read real e registrada, mesma regra
-# de frescor por token de qualquer outro arquivo do projeto (ver
-# decisions/0023) -- inclusive os itens que o Claude Code também
-# importa sozinho no início da sessão (esse import automático não tem
-# forma mecânica confiável de ser confirmado por fora, então a
-# exigência é sempre a mesma pra todo item da lista).
-CONFORMIDADE_LEITURA_MARCADOR_INICIO='<!-- conformidade-leitura-obrigatoria-inicio -->'
-CONFORMIDADE_LEITURA_MARCADOR_FIM='<!-- conformidade-leitura-obrigatoria-fim -->'
-
-mandatory_reading_claude_md_path() {
-  local candidato
-  for candidato in "${CLAUDE_PROJECT_DIR}/CLAUDE.md" "${CLAUDE_PROJECT_DIR}/.claude/CLAUDE.md"; do
-    [[ -f "$candidato" ]] && { echo "$candidato"; return 0; }
-  done
-}
-
+# do projeto hospedeiro, localizado via marcador dedicado (ver
+# instructions_file_path, lib/convencao.sh), nunca escrita à mão aqui
+# dentro. O trecho relevante é extraído por instructions_section
+# (lib/convencao.sh), que generaliza o par de marcadores fixos que
+# existia antes só para este bloco -- sem o marcador de caminho, ou
+# sem o bloco dentro do arquivo, a lista vem vazia e este mecanismo
+# não exige nada. Formato único dentro do trecho marcado: link
+# markdown ("[texto](caminho)"), exigindo sempre uma chamada de Read
+# real e registrada, mesma regra de frescor por token de qualquer
+# outro arquivo do projeto (ver decisions/0023) -- inclusive os itens
+# que o Claude Code também importa sozinho no início da sessão (esse
+# import automático não tem forma mecânica confiável de ser
+# confirmado por fora, então a exigência é sempre a mesma pra todo
+# item da lista).
+#
+# Dependência entre arquivos: mandatory_reading_section e
+# mandatory_reading_doc_paths chamam instructions_section e
+# instructions_file_path, definidas em lib/convencao.sh, não neste
+# arquivo -- todo script que usar qualquer uma das duas funções
+# abaixo precisa dar source nos dois arquivos (lib/common.sh e
+# lib/convencao.sh) antes de chamá-las; a resolução do nome da função
+# só acontece em tempo de execução, então a ordem entre os dois
+# `source` não importa, só a presença dos dois.
 mandatory_reading_section() {
-  local arquivo
-  arquivo=$(mandatory_reading_claude_md_path)
-  [[ -f "$arquivo" ]] || return 0
-  awk -v inicio="$CONFORMIDADE_LEITURA_MARCADOR_INICIO" -v fim="$CONFORMIDADE_LEITURA_MARCADOR_FIM" '
-    $0 == inicio { dentro=1; next }
-    $0 == fim { dentro=0 }
-    dentro { print }
-  ' "$arquivo"
+  instructions_section "leitura-obrigatoria"
 }
 
 # Resolve um caminho relativo (pode conter "..") a partir de uma pasta
@@ -418,10 +414,19 @@ mandatory_reading_section() {
 # "H:/..."), fazendo uma comparação de texto simples nunca bater, mesmo
 # apontando pro mesmo lugar em disco.
 resolve_path_string() {
-  local base caminho combinado parte
+  local base caminho combinado parte prefixo=""
   base=$(normalize_path "$1")
   caminho=$(normalize_path "$2")
   [[ -z "$base" || -z "$caminho" ]] && return 0
+  # Caminho absoluto estilo Unix (começa com "/", sem letra de
+  # unidade) -- a divisão por "/" logo abaixo produz um primeiro campo
+  # vazio (antes da primeira barra), descartado pelo case
+  # ""|"."; sem guardar esse prefixo à parte, o resultado saía sempre
+  # relativo (sem a barra inicial), quebrando toda comparação ou
+  # checagem de arquivo feita depois contra um caminho absoluto de
+  # verdade. Caminho estilo Windows ("H:/...") não tem esse problema
+  # -- a letra de unidade já é um campo não vazio por si só.
+  [[ "$base" == /* ]] && prefixo="/"
   combinado="${base}/${caminho}"
   local pilha=()
   local IFS='/'
@@ -432,7 +437,7 @@ resolve_path_string() {
       *) pilha+=("$parte") ;;
     esac
   done
-  echo "${pilha[*]}"
+  echo "${prefixo}${pilha[*]}"
 }
 
 # Caminho completo de cada arquivo citado como link markdown no trecho
@@ -442,10 +447,10 @@ resolve_path_string() {
 # mesmo nome em pastas diferentes, e usar só o nome faria ler um deles
 # contar, por engano, como se todos tivessem sido lidos.
 mandatory_reading_doc_paths() {
-  local claude_md dir_base caminho
-  claude_md=$(mandatory_reading_claude_md_path)
-  [[ -f "$claude_md" ]] || return 0
-  dir_base=$(dirname "$(normalize_path "$claude_md")")
+  local arquivo dir_base caminho
+  arquivo=$(instructions_file_path)
+  [[ -n "$arquivo" ]] || return 0
+  dir_base=$(dirname "$(normalize_path "$arquivo")")
   mandatory_reading_section | grep -oE '\]\(<?[^)>]+>?\)' | sed -E 's/^\]\(<?//; s/>?\)$//' | while IFS= read -r caminho; do
     resolve_path_string "$dir_base" "$caminho"
   done
@@ -488,19 +493,38 @@ has_emoji() {
   LC_ALL=C.UTF-8 grep -qP "$EMOJI_PATTERN"
 }
 
+# Esquema de dado embutido (bloco ```yaml/```json cercado) carregando
+# campo fora do contrato de dado puro -- parametrizado pelo chamador
+# ($1, regex ERE dos nomes de campo proibidos para aquele projeto; ver
+# peça 5, superfície "esquema-embutido", em lib/convencao.sh), nunca
+# fixo em "description|example". Texto de entrada via stdin, mesma
+# convenção de has_emoji.
 schema_block_impure() {
-  awk '
+  local campos_proibidos="$1"
+  awk -v campos="$campos_proibidos" '
     /^```(yaml|json)[[:space:]]*$/ { infence=1; buf=""; next }
     /^```[[:space:]]*$/ {
       if (infence) {
         if ((buf ~ /required/ || buf ~ /properties/) && buf ~ /type/) {
-          if (buf ~ /description/ || buf ~ /example/) { print "HIT"; exit }
+          if (buf ~ campos) { print "HIT"; exit }
         }
       }
       infence=0; next
     }
     infence { buf = buf $0 "\n" }
   ' | grep -q HIT
+}
+
+# Linha de lista longa sem link markdown -- forma de texto fixa,
+# mecânica, sem parâmetro de projeto (mesma categoria de has_emoji):
+# bullet ("^- ") sem "](" e com mais de 200 caracteres. Generalizada
+# pra qualquer texto recebido em $1 -- não mais hardcoded a um caminho
+# de arquivo específico; ver peça 3 (so-ponteiro=sim) em
+# lib/convencao.sh, que decide A QUAL artefato esta checagem se
+# aplica.
+linha_ponteiro_violada() {
+  local texto="$1"
+  echo "$texto" | grep -E '^- ' | grep -Ev '\]\(' | awk 'length > 200' | grep -q .
 }
 
 log_override() {

@@ -19,6 +19,7 @@
 # nunca fica "pendurada" indefinidamente.
 
 source "$(dirname "$0")/lib/common.sh"
+source "$(dirname "$0")/lib/convencao.sh"
 read_input
 
 PROMPT=$(field '.prompt')
@@ -98,32 +99,29 @@ fi
 # Confirmação pontual pra cada ponto de checagem que só um humano pode
 # resolver (nunca eu sozinho, nunca a resposta anterior de outra
 # sessão) -- mais estreita que AUTORIZO-TRAVA (resolve só aquele ponto
-# específico, nunca libera o resto do gancho). Tabela, não um "if" por
-# frase: um ponto de checagem novo (ver pre_edit_safety.sh,
-# pre_commit_hygiene.sh) só precisa de uma linha nova aqui, nunca de
-# copiar este bloco inteiro de novo. Mesma regra de não ficar
-# "pendurada": todo arquivo listado é limpo a cada mensagem nova,
-# escrito só quando a frase exata aparece NESTA mensagem sua.
+# específico, nunca libera o resto do gancho). Fonte dos pares não é
+# mais uma tabela fixa escrita à mão aqui dentro -- vem de
+# portoes_frases_declaradas (peça 7, lib/convencao.sh), que lê cada
+# "portao:" declarado no arquivo de instruções do projeto hospedeiro
+# (pergunta/confirmacao livres, escolhidas pelo projeto, nunca por
+# este módulo). Consequência direta e obrigatória de peça 7: sem esta
+# troca, nenhuma frase de confirmação declarada por um projeto
+# hospedeiro jamais teria onde ser gravada. Mesmo corpo de laço de
+# antes, mesma regra de não ficar "pendurada": todo arquivo listado é
+# limpo a cada mensagem nova, escrito só quando a frase exata aparece
+# NESTA mensagem sua.
 #
-# Achado ao vivo nesta rodada: a vírgula literal, dentro da frase
-# exigida (ex.: "commit revisado, confirmado"), é fácil de esquecer ao
-# digitar de cabeça -- uma tentativa real, faltando só essa vírgula
-# ("commit revisado confirmado"), não bateu com a comparação exata
-# (grep -qi de string literal) e não destravou nada, sem nenhum aviso
-# de "quase bateu, faltou a vírgula". Mesma família de problema do
-# achado sobre AUTORIZO-TRAVA (checagem rígida demais pra pequena
-# variação de digitação). Corrigido: a vírgula de cada frase vira
-# opcional na comparação (`,?` numa expressão regular, no lugar da
-# string literal) -- continua exigindo o resto das palavras, na ordem,
-# só a pontuação entre elas fica tolerante.
-CONFIRMATION_PHRASES=(
-  "nada a registrar, confirmado|no-finding"
-  "sem alternativas reais, confirmado|no-adr"
-  "tom impessoal confirmado, sem violacao|tom-impessoal"
-  "sem duplicacao de conteudo, confirmado|sem-duplicacao"
-  "commit revisado, confirmado|commit-revisado"
-)
-for par in "${CONFIRMATION_PHRASES[@]}"; do
+# Achado ao vivo (rodada anterior): a vírgula literal, dentro de uma
+# frase exigida (ex.: "commit revisado, confirmado"), é fácil de
+# esquecer ao digitar de cabeça -- uma tentativa real, faltando só essa
+# vírgula, não batia com a comparação exata (grep -qi de string
+# literal) e não destravava nada, sem nenhum aviso de "quase bateu,
+# faltou a vírgula". Corrigido, e preservado aqui: a vírgula de cada
+# frase vira opcional na comparação (`,?` numa expressão regular, no
+# lugar da string literal) -- continua exigindo o resto das palavras,
+# na ordem, só a pontuação entre elas fica tolerante.
+while IFS= read -r par; do
+  [[ -z "$par" ]] && continue
   frase="${par%%|*}"
   nome="${par##*|}"
   arquivo="${CONFIRM_DIR}/${nome}"
@@ -134,7 +132,7 @@ for par in "${CONFIRMATION_PHRASES[@]}"; do
   else
     : > "$arquivo"
   fi
-done
+done < <(portoes_frases_declaradas)
 
 # Toda marca de "já perguntei isso, esperando resposta" (ver
 # question_already_asked/mark_question_asked, lib/common.sh) é apagada

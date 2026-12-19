@@ -4,8 +4,8 @@
 |---|---|
 | Módulo | Conformidade |
 | Documento | Findings |
-| Versão | 0.18.0 |
-| Data | 10-09-2026 |
+| Versão | 0.19.0 |
+| Data | 19-12-2026 |
 | Licença | Todos os direitos reservados — ver [LICENSE](../LICENSE) |
 
 > Achados confirmados (por leitura de código, teste ao vivo, ou os dois)
@@ -775,6 +775,38 @@ que deve valer sem exceção nenhuma, inclusive dentro deste módulo. A
 isenção passa a valer só pra exigência de leitura obrigatória do
 projeto hospedeiro, nunca pra regra geral de frescor.
 
+### 2026-12-19-chave-de-frescor-por-basename-vazava-entre-escopos-diferentes
+
+**Confirmado por:** leitura de código.
+
+*Em resumo:* a chave usada pra registrar "este arquivo foi lido por
+completo" guardava só o nome do arquivo (`basename`), sem a pasta --
+dois arquivos de mesmo nome, em escopos (pastas) diferentes do mesmo
+projeto hospedeiro, "emprestavam" frescor um pro outro: ler um contava,
+por engano, como se o outro também tivesse acabado de ser lido.
+
+*Em detalhe técnico:* achado ao desenhar a chave de dependência entre
+artefatos (peça 2, `artefato_pai_nao_fresco`, `lib/convencao.sh`), que
+precisa resolver, por template de caminho, qual arquivo concreto conta
+como "o pai" de cada escopo -- duas instâncias do mesmo template (ex.:
+dois módulos diferentes, cada um com um artefato de mesmo nome de
+arquivo) resolvem pra caminhos concretos distintos, mas a chave de
+frescor por `basename`, já existente antes desta rodada, não distingue
+os dois. Corrigido em duas pontas: `post_read_track.sh` para de gravar
+a chave `leitura.$(path_key "$(basename ...)")`/
+`leitura_bytes.$(path_key "$(basename ...)")` -- as duas linhas por
+`basename` removidas, nenhum leitor interno dependia delas sozinho; só
+a chave por caminho completo (absoluto, já existente, usada pela
+releitura do próprio arquivo editado) sobrevive, mais uma segunda
+chave nova, pelo caminho relativo à raiz do projeto/worktree (o mesmo
+formato que todo template de artefato usa pra resolver caminho
+concreto) -- sem essa segunda chave, `artefato_pai_nao_fresco` nunca
+encontraria a leitura de um documento-pai resolvido por template. A
+checagem de citação solta por nome de arquivo (item 4 antigo de
+`pre_edit_safety.sh`, que também comparava só por nome) deixa de
+existir como mecanismo universal na mesma rodada -- ver
+[decisions/0040](<../decisions/0040-motor-de-artefatos-com-template-de-caminho-e-dependencia.md>).
+
 ## Controle de versão
 
 | Versão | Data | Alteração | Origem da alteração |
@@ -793,3 +825,4 @@ projeto hospedeiro, nunca pra regra geral de frescor.
 | 0.10.0 | 29-08-2026 | Achado novo registrado: frases de confirmação exigiam pontuação exata (vírgula), sem aviso de quase-acerto quando faltava. | Correção de falsos bloqueios reportados de outra sessão + pedido de janela de frescor maior |
 | 0.11.0 | 29-08-2026 | Achado novo registrado: `scripts/hooks/pre-commit` nunca detectava subida de versão de verdade em documento só com a tabela "Controle de versão", sem tabela de cabeçalho. | Resolução de [decisions/0019](<../decisions/0019-deteccao-de-versao-subida-em-documento-so-com-changelog.md>) |
 | 0.12.0 | 04-09-2026 | Achado novo registrado: worktree nova nunca via `.claude/agents`, `.claude/hooks` nem `modulos/conformidade`, por ficarem fora do controle de versão. | Resolução de [decisions/0021](<../decisions/0021-atalho-de-pasta-liga-material-local-em-toda-worktree.md>) |
+| 0.19.0 | 19-12-2026 | Achado novo registrado: chave de frescor por `basename` vazava entre escopos diferentes com arquivo de mesmo nome -- corrigida junto com o motor de artefatos (peça 2). | Resolução de [decisions/0040](<../decisions/0040-motor-de-artefatos-com-template-de-caminho-e-dependencia.md>) |

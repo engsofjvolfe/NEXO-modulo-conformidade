@@ -4,8 +4,8 @@
 |---|---|
 | Módulo | Conformidade |
 | Documento | Concept |
-| Versão | 0.5.0 |
-| Data | 10-09-2026 |
+| Versão | 0.6.0 |
+| Data | 19-12-2026 |
 | Licença | Todos os direitos reservados — ver [LICENSE](../LICENSE) |
 
 > Descreve o desenho pretendido do módulo — o que ele deve ser e como
@@ -79,6 +79,25 @@ Fora do escopo: o conteúdo das regras em si — isso é sempre decisão de
 quem escreve o `CLAUDE.md`, nunca deste módulo; e os pontos sem
 solução técnica possível, listados em
 [Limites reconhecidos](#limites-reconhecidos) abaixo.
+
+**Zero opinião de projeto dentro do código do módulo.** Nenhum gancho
+conhece nome de pasta, nome de documento, quantidade ou ordem de
+artefato, frase proibida, ou exemplo de projeto algum — todo esse dado
+é sempre declarado pelo projeto hospedeiro, nunca escrito dentro deste
+módulo. Sete peças genéricas cobrem qualquer convenção desse tipo:
+artefato com template de caminho e dependência; ponteiro-só-aponta;
+último-da-sequência de um escopo; padrão exigido ou proibido num
+recorte de texto; sincronia de estado entre dois artefatos; portão de
+julgamento com pergunta e frase de confirmação livres; e a descoberta
+do próprio arquivo de instruções do projeto hospedeiro, sem adivinhar
+nome de arquivo. Cada peça nasce de um ponto que antes tinha o dado do
+projeto escrito direto no código deste módulo — sintaxe completa,
+exemplos de uso e o mapeamento item a item com o código anterior em
+`COMO-USAR.md` e nas ADRs correspondentes (decisions/0039 a 0049).
+Projeto hospedeiro sem nenhuma declaração: só a checagem mecânica sem
+nenhum parâmetro de projeto (nunca usar emoji) continua ativa — pureza
+de esquema, leitura obrigatória, e as sete peças, cada uma, só exigem
+algo quando o próprio projeto declara (ver `COMO-USAR.md`).
 
 ## Fluxo
 
@@ -163,3 +182,4 @@ ao vivo, fora do modo automático, em [tasks.md](tasks.md).
 | 0.3.0 | 28-08-2026 | Limites reconhecidos, terceiro ponto reescrito: formato de resposta de todo gancho `agent`/`prompt` corrigido (era o formato de um gancho comum, por engano); dois ganchos `agent` removidos por completo; acrescentado o limite de acesso a ferramenta depender do modo automático da sessão, confirmado ao vivo. | Resolução de [decisions/0014](<../decisions/0014-remocao-dos-ganchos-tipo-agent-substituidos-por-script-mais-confirmacao.md>) |
 | 0.4.0 | 29-08-2026 | Escopo acrescido: revisão de PR por julgamento, feita por assistentes chamados manualmente. | Resolução de [decisions/0020](<../decisions/0020-revisao-de-pr-por-assistentes-chamados-manualmente.md>) |
 | 0.5.0 | 10-09-2026 | Escopo descreve o checklist de cobertura como prática recomendada de cada projeto hospedeiro, nunca arquivo distribuído com este módulo. | Resolução de [decisions/0034](<../decisions/0034-copia-de-settings-json-sincronizada-no-inicio-de-cada-sessao.md>) |
+| 0.6.0 | 19-12-2026 | Escopo acrescido: sete peças genéricas de convenção de projeto (artefato, ponteiro-só-aponta, último-da-sequência, padrão exigido ou proibido, sincronia de estado, portão de julgamento, descoberta do arquivo de instruções) -- o módulo deixa de conhecer nome de pasta, documento, quantidade, ordem ou frase de projeto algum. | Resolução de [decisions/0039](<../decisions/0039-marcador-dedicado-descobre-arquivo-de-instrucoes-do-hospedeiro.md>) a [decisions/0049](<../decisions/0049-commit-msg-nativo-generalizado-exceto-estrutura-de-bullets.md>) |

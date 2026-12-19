@@ -4,8 +4,8 @@
 |---|---|
 | Módulo | Conformidade |
 | Documento | Architecture |
-| Versão | 0.10.0 |
-| Data | 18-12-2026 |
+| Versão | 0.11.0 |
+| Data | 19-12-2026 |
 | Licença | Todos os direitos reservados — ver [LICENSE](../LICENSE) |
 
 > Descreve como o módulo é construído por dentro — layout de arquivos,
@@ -102,6 +102,29 @@ checklist, do lado de fora (ver
   ações" -- mantido incrementalmente, pra checagens não precisarem
   reler o diário completo a cada chamada; o diário completo continua
   existindo do lado, como prova bruta).
+- `.claude/hooks/lib/convencao.sh` -- sete peças genéricas de
+  convenção de projeto: descoberta do arquivo de instruções do
+  projeto hospedeiro (sem adivinhar nome de arquivo), artefato com
+  template de caminho e dependência, ponteiro-só-aponta, último-da-
+  sequência de um escopo, padrão exigido ou proibido num recorte de
+  texto, sincronia de estado entre dois artefatos, portão de
+  julgamento com pergunta e frase de confirmação livres. Toda
+  declaração mora no arquivo de instruções do projeto hospedeiro
+  (localizado por `instructions_file_path`), dentro de um bloco
+  marcado por par de comentário HTML -- um bloco por peça; o módulo
+  nunca conhece nome de pasta, documento, quantidade, ordem ou frase
+  de projeto algum. Consumido por `pre_edit_safety.sh`,
+  `pre_commit_hygiene.sh`, `post_edit_track.sh`, `post_read_track.sh`,
+  `pre_preview_check.sh`, `post_preview_track.sh` e
+  `user_prompt_submit.sh` -- todo script que chama qualquer função
+  deste arquivo dá `source` nos dois (`lib/common.sh` e
+  `lib/convencao.sh`). `scripts/hooks/commit-msg` lê a mesma
+  declaração de peça 5 (`padrao:`) com parser próprio, em POSIX/bash
+  puro, sem dar `source` nos dois arquivos acima (dependem de `jq`, que
+  este hook nativo do git não garante disponível). Sintaxe completa de
+  cada peça e o mapeamento item a item com o código anterior: ver
+  `COMO-USAR.md` e [decisions/0039](<../decisions/0039-marcador-dedicado-descobre-arquivo-de-instrucoes-do-hospedeiro.md>)
+  a [decisions/0049](<../decisions/0049-commit-msg-nativo-generalizado-exceto-estrutura-de-bullets.md>).
 - `scripts/hooks/` -- hooks nativos do git (`commit-msg`, `pre-push`,
   `pre-rebase`, ao lado do `pre-commit` já existente antes deste
   sistema) -- rodam pra qualquer ferramenta, não só o Claude Code.
@@ -146,3 +169,4 @@ checklist, do lado de fora (ver
 | 0.8.0 | 10-09-2026 | Acrescentados `session_start_sync_modulo.sh` e `scripts/instalar.sh` à lista; nota sobre `.claude/settings.json`, `.claude/skills/revisar-pr`, `.github/pull_request_template.md`, `.vale.ini`/`.vale/styles` e `scripts/` serem cópia física separada (não atalho de pasta) sincronizada automaticamente; nota sobre a isenção de leitura obrigatória pro `CLAUDE.md`/transcrição em `pre_mandatory_reading_guard.sh`. | Resolução de [decisions/0034](<../decisions/0034-copia-de-settings-json-sincronizada-no-inicio-de-cada-sessao.md>) e [decisions/0035](<../decisions/0035-leitura-obrigatoria-libera-claude-md-e-transcricao-sempre.md>) |
 | 0.9.0 | 10-09-2026 | Nota sobre a localização de instalação ser livre, sem caminho fixo, gravada em `.claude/conformidade-caminho`. | Resolução de [decisions/0036](<../decisions/0036-localizacao-de-instalacao-livre-marcador-substitui-caminho-fixo.md>) |
 | 0.10.0 | 18-12-2026 | `.claude/hooks`/`.claude/agents` deixam de ser atalho de pasta, passam a cópia simples (ver decisions/0038, que substitui decisions/0025); `scripts/instalar.sh` atualizado nesse mesmo sentido; acrescentada a exceção `AUTORIZO-SOBRESCREVER-DEVELOP-OU-MAIN` em `pre_git_rules.sh`/`user_prompt_submit.sh` (decisions/0037). | Resolução de [decisions/0037](<../decisions/0037-excecao-para-sobrescrever-develop-ou-main.md>) e [decisions/0038](<../decisions/0038-copia-substitui-atalho-de-pasta-para-hooks-e-agents.md>) |
+| 0.11.0 | 19-12-2026 | Acrescentado `.claude/hooks/lib/convencao.sh` (sete peças genéricas de convenção de projeto) à lista de arquivos. | Resolução de [decisions/0039](<../decisions/0039-marcador-dedicado-descobre-arquivo-de-instrucoes-do-hospedeiro.md>) a [decisions/0049](<../decisions/0049-commit-msg-nativo-generalizado-exceto-estrutura-de-bullets.md>) |

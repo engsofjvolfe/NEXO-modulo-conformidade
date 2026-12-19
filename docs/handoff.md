@@ -4,8 +4,8 @@
 |---|---|
 | Módulo | Conformidade |
 | Documento | Handoff |
-| Versão | 0.27.0 |
-| Data | 18-12-2026 |
+| Versão | 0.28.0 |
+| Data | 19-12-2026 |
 | Licença | Todos os direitos reservados — ver [LICENSE](../LICENSE) |
 
 > Resumo curto de "onde este módulo está" e "o que fazer a seguir" nele.
@@ -177,6 +177,49 @@
 - [decisions/0038-copia-substitui-atalho-de-pasta-para-hooks-e-agents.md](<../decisions/0038-copia-substitui-atalho-de-pasta-para-hooks-e-agents.md>) —
   `.claude/hooks`/`.claude/agents` voltam a ser cópia simples, nunca
   mais atalho de pasta.
+- `.claude/hooks/lib/convencao.sh` (novo) — sete peças genéricas de
+  convenção de projeto, ver
+  [decisions/0039](<../decisions/0039-marcador-dedicado-descobre-arquivo-de-instrucoes-do-hospedeiro.md>)
+  a
+  [decisions/0049](<../decisions/0049-commit-msg-nativo-generalizado-exceto-estrutura-de-bullets.md>),
+  e a sintaxe de cada peça em [`COMO-USAR.md`](<../COMO-USAR.md>).
+- [decisions/0039-marcador-dedicado-descobre-arquivo-de-instrucoes-do-hospedeiro.md](<../decisions/0039-marcador-dedicado-descobre-arquivo-de-instrucoes-do-hospedeiro.md>) —
+  marcador dedicado substitui adivinhação de nome pro arquivo de
+  instruções do projeto hospedeiro.
+- [decisions/0040-motor-de-artefatos-com-template-de-caminho-e-dependencia.md](<../decisions/0040-motor-de-artefatos-com-template-de-caminho-e-dependencia.md>) —
+  cascata fixa concept→architecture→schemas→código vira artefato
+  declarável, com template de caminho e `depende-de=`.
+- [decisions/0041-comando-vira-artefato-sem-escopo-fecha-auto-portao-do-preview.md](<../decisions/0041-comando-vira-artefato-sem-escopo-fecha-auto-portao-do-preview.md>) —
+  comando de teste isolado vira artefato sem escopo, fechando o
+  auto-portão que faltava em `post_preview_track.sh`.
+- [decisions/0042-ponteiro-so-aponta-declaravel-com-estrita-opcional.md](<../decisions/0042-ponteiro-so-aponta-declaravel-com-estrita-opcional.md>) —
+  `so-ponteiro=sim` generaliza a regra "handoff.md só aponta".
+- [decisions/0043-ultimo-do-escopo-generaliza-handoff-sempre-por-ultimo.md](<../decisions/0043-ultimo-do-escopo-generaliza-handoff-sempre-por-ultimo.md>) —
+  `ultimo-do-escopo=sim` generaliza "handoff.md é sempre o último".
+- [decisions/0044-padrao-exigido-ou-proibido-substitui-listas-fixas.md](<../decisions/0044-padrao-exigido-ou-proibido-substitui-listas-fixas.md>) —
+  trailer/esquema/licença/narrativa viram uma única declaração
+  (`padrao:`), lida nos dois momentos (edição, commit) pela mesma
+  função.
+- [decisions/0045-sincronia-de-estado-generaliza-tasks-e-modulos-readme.md](<../decisions/0045-sincronia-de-estado-generaliza-tasks-e-modulos-readme.md>) —
+  `sincronia:` generaliza as duas sincronias hoje hardcoded
+  (módulo novo, pendência raiz).
+- [decisions/0046-portao-de-julgamento-declaravel-substitui-tabela-fixa-de-confirmacao.md](<../decisions/0046-portao-de-julgamento-declaravel-substitui-tabela-fixa-de-confirmacao.md>) —
+  `portao:` e a generalização de `CONFIRMATION_PHRASES` em
+  `user_prompt_submit.sh`.
+- [decisions/0047-esquema-puro-e-padrao-proibido-nao-propriedade-nova.md](<../decisions/0047-esquema-puro-e-padrao-proibido-nao-propriedade-nova.md>) —
+  pureza de esquema é declaração de `padrao:`, não propriedade nova do
+  artefato.
+- [decisions/0048-antes-e-depois-fica-fora-desta-rodada.md](<../decisions/0048-antes-e-depois-fica-fora-desta-rodada.md>) —
+  checagem de histórico de versionamento fica fora desta rodada, sem
+  mudança.
+- [decisions/0049-commit-msg-nativo-generalizado-exceto-estrutura-de-bullets.md](<../decisions/0049-commit-msg-nativo-generalizado-exceto-estrutura-de-bullets.md>) —
+  `scripts/hooks/commit-msg` lê a mesma declaração de `padrao:`, com
+  parser POSIX próprio.
+- [findings.md](findings.md) — achado novo: chave de frescor por
+  `basename` vazava entre escopos diferentes, corrigida junto com o
+  motor de artefatos.
+- [pitfalls.md](pitfalls.md) — armadilha nova: divisão por `/` em bash
+  descarta o campo vazio antes da primeira barra.
 - [tasks.md, Em aberto](<tasks.md#em-aberto>) — pendências abertas,
   todas com data explícita, nunca "hoje" ou "esta sessão".
 
@@ -226,3 +269,4 @@ controle de versão; ver
 | 0.25.0 | 10-09-2026 | Linha nova sobre o relato de `pre_git_rules.sh` finalmente reproduzido ao vivo. | Fechamento de pendência aberta desde 29-08-2026 |
 | 0.26.0 | 16-09-2026 | Nenhum ponteiro novo (`tasks.md` já citado). Commit de recuperação (`recuperacao-10-09-2026`) emendado com a reconstrução de 10 a 16-09-2026, antes solta sem commit. | Achado durante correção dos ganchos de PR/commit do projeto hospedeiro NEXO |
 | 0.27.0 | 18-12-2026 | Acrescentados ponteiros para decisions/0037 e 0038. | Resolução de [decisions/0037](<../decisions/0037-excecao-para-sobrescrever-develop-ou-main.md>) e [decisions/0038](<../decisions/0038-copia-substitui-atalho-de-pasta-para-hooks-e-agents.md>) |
+| 0.28.0 | 19-12-2026 | Acrescentados ponteiros para `lib/convencao.sh`, decisions/0039 a 0049, e os achados/armadilhas novos de findings.md/pitfalls.md. | Implementação das sete peças genéricas de convenção de projeto |
