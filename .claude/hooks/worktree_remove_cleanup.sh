@@ -10,8 +10,9 @@
 # mostrando que o caminho "ferramenta interna" às vezes NÃO dispara
 # este evento. Por isso ele entra como reforço extra -- a checagem
 # de verdade, que cobre o caminho manual, é a que já está dentro de
-# pre_git_rules.sh. Este hook garante o mesmo cuidado (gradlew --stop)
-# também no dia em que o fluxo passar a usar --worktree de verdade.
+# dispatch_pretooluse.sh, seção 3b (antigo pre_git_rules.sh). Este
+# hook garante o mesmo cuidado (gradlew --stop) também no dia em que o
+# fluxo passar a usar --worktree de verdade.
 
 source "$(dirname "$0")/lib/common.sh"
 read_input

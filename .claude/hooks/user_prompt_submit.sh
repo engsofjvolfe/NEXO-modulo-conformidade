@@ -7,9 +7,10 @@
 # conversa inteira à procura da frase por conta própria (impreciso,
 # podia pegar uma autorização de mensagens atrás por engano):
 # "AUTORIZO-TRAVA:" (bypass geral, qualquer gancho), "nada a
-# registrar, confirmado" (item 13 de pre_edit_safety.sh, só esse
-# item), "sem alternativas reais, confirmado" (itens 14/15 do mesmo
-# script, só esses), e a marca de "pergunta já feita" (ver mais
+# registrar, confirmado" (item 13 do antigo pre_edit_safety.sh, hoje
+# dispatch_pretooluse.sh, seção 2, só esse item), "sem alternativas
+# reais, confirmado" (itens 14/15 da mesma seção, só esses), e a
+# marca de "pergunta já feita" (ver mais
 # abaixo). Autorização geral rejeita o caso em que o texto depois de
 # "AUTORIZO-TRAVA:" é só o placeholder do exemplo ("<motivo>", sem
 # nada real escrito) -- ver comentário mais abaixo.
@@ -71,8 +72,9 @@ else
 fi
 
 # Exceção própria, separada de AUTORIZO-TRAVA de propósito --
-# pre_git_rules.sh, pontos 1 e 1b (reescrever histórico ou commitar
-# direto em develop/main) nunca aceitam AUTORIZO-TRAVA: é a ação mais
+# dispatch_pretooluse.sh, seção 3b (antigo pre_git_rules.sh), pontos 1
+# e 1b (reescrever histórico ou commitar direto em develop/main) nunca
+# aceitam AUTORIZO-TRAVA: é a ação mais
 # difícil de desfazer deste projeto (reescrever/commitar direto nas
 # duas branches compartilhadas), grave demais pra destravar com a
 # mesma frase genérica usada o tempo todo pra heurística de rotina.

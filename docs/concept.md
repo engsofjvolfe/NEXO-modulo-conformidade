@@ -4,7 +4,7 @@
 |---|---|
 | Módulo | Conformidade |
 | Documento | Concept |
-| Versão | 0.6.0 |
+| Versão | 0.7.0 |
 | Data | 19-12-2026 |
 | Licença | Todos os direitos reservados — ver [LICENSE](../LICENSE) |
 
@@ -150,8 +150,8 @@ ferramenta resolve.
 `CLAUDE.md`, seção "Como rodar o preview isolado", não define nenhum
 sinal observável de sucesso (nem código de saída, nem arquivo de log,
 nem suíte de teste) -- sem essa definição, não existe evidência pra
-nenhum gancho capturar. `post_preview_track.sh` registra só que o
-ambiente subiu e desceu (sinal fraco); o revisor de commit pergunta
+nenhum gancho capturar. O registro automático de preview só grava que
+o ambiente subiu e desceu (sinal fraco); o revisor de commit pergunta
 explicitamente se foi testado de novo após mudança de código, em vez
 de presumir. No dia em que essa seção do `CLAUDE.md` definir um sinal
 concreto, essa checagem vira mecânica.
@@ -183,3 +183,4 @@ ao vivo, fora do modo automático, em [tasks.md](tasks.md).
 | 0.4.0 | 29-08-2026 | Escopo acrescido: revisão de PR por julgamento, feita por assistentes chamados manualmente. | Resolução de [decisions/0020](<../decisions/0020-revisao-de-pr-por-assistentes-chamados-manualmente.md>) |
 | 0.5.0 | 10-09-2026 | Escopo descreve o checklist de cobertura como prática recomendada de cada projeto hospedeiro, nunca arquivo distribuído com este módulo. | Resolução de [decisions/0034](<../decisions/0034-copia-de-settings-json-sincronizada-no-inicio-de-cada-sessao.md>) |
 | 0.6.0 | 19-12-2026 | Escopo acrescido: sete peças genéricas de convenção de projeto (artefato, ponteiro-só-aponta, último-da-sequência, padrão exigido ou proibido, sincronia de estado, portão de julgamento, descoberta do arquivo de instruções) -- o módulo deixa de conhecer nome de pasta, documento, quantidade, ordem ou frase de projeto algum. | Resolução de [decisions/0039](<../decisions/0039-marcador-dedicado-descobre-arquivo-de-instrucoes-do-hospedeiro.md>) a [decisions/0049](<../decisions/0049-commit-msg-nativo-generalizado-exceto-estrutura-de-bullets.md>) |
+| 0.7.0 | 19-12-2026 | Limites reconhecidos: referência a um script específico trocada pela descrição do papel (independente de quantos arquivos ou qual despachante o implementa). | Resolução de [decisions/0050](<../decisions/0050-despachante-unico-por-evento-substitui-script-por-responsabilidade.md>) |

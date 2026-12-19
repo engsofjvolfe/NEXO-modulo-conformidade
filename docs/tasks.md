@@ -4,7 +4,7 @@
 |---|---|
 | Módulo | Conformidade |
 | Documento | Tasks |
-| Versão | 0.27.0 |
+| Versão | 0.28.0 |
 | Data | 19-12-2026 |
 | Licença | Todos os direitos reservados — ver [LICENSE](../LICENSE) |
 
@@ -35,14 +35,15 @@
 - [ ] **Confirmar ao vivo, numa sessão nova, as sete peças genéricas de
       convenção de projeto acrescentadas em 19-12-2026.**
 
-      *Resumo simples:* `lib/convencao.sh` (novo) e os sete hooks que
-      passam a consumi-lo (`pre_edit_safety.sh`, `pre_commit_hygiene.sh`,
-      `post_edit_track.sh`, `post_read_track.sh`, `pre_preview_check.sh`,
-      `post_preview_track.sh`, `user_prompt_submit.sh`, mais
-      `scripts/hooks/commit-msg`, com parser POSIX próprio) foram
-      conferidos só por sintaxe (`bash -n`) e por teste isolado (funções
-      chamadas direto, fora do fluxo real de um gancho, contra um
-      arquivo de instruções sintético) -- nenhum deles foi visto
+      *Resumo simples:* `lib/convencao.sh` (novo) e os arquivos que
+      passam a consumi-lo (`dispatch_pretooluse.sh`,
+      `dispatch_posttooluse.sh`, `user_prompt_submit.sh`, mais
+      `scripts/hooks/commit-msg`, com parser POSIX próprio -- os dois
+      despachantes substituem os sete hooks originais desta rodada,
+      ver [decisions/0050](<../decisions/0050-despachante-unico-por-evento-substitui-script-por-responsabilidade.md>))
+      foram conferidos só por sintaxe (`bash -n`) e por teste isolado
+      (funções chamadas direto, fora do fluxo real de um gancho, contra
+      um arquivo de instruções sintético) -- nenhum deles foi visto
       bloqueando/liberando de verdade, dentro do fluxo real de uma
       ferramenta, numa sessão nova que já carregue os arquivos
       corrigidos desde o início (mesma limitação de sempre, ver
@@ -55,8 +56,9 @@
       Confirmar, num projeto hospedeiro de teste com `.claude/instrucoes-caminho`
       e os quatro blocos (`artefatos`, `padroes`, `sincronia-estado`,
       `portoes-julgamento`) declarados de verdade: (1) peça 1 --
-      `pre_mandatory_reading_guard.sh` e `pre_commit_hygiene.sh` item 9
-      resolvem o arquivo de instruções pelo marcador, sem adivinhação;
+      `dispatch_pretooluse.sh` (seção 1) e `dispatch_pretooluse.sh`
+      (seção 3, item 9) resolvem o arquivo de instruções pelo marcador,
+      sem adivinhação;
       (2) peça 2 -- edição de um artefato com `depende-de=` sem leitura
       fresca do pai bloqueia, com leitura fresca libera; artefato
       catálogo (`/**`) e artefato tipo `comando=` casam certo; (3) peça
@@ -72,6 +74,27 @@
       `user_prompt_submit.sh` de verdade. Risco documentado em cada ADR,
       não uma garantia nova: template malformado (`{escopo}` ausente ou
       duplicado) não é validado -- tende a não casar nada, sem aviso.
+
+- [ ] **Confirmar ao vivo, numa sessão nova, os dois despachantes
+      (`dispatch_pretooluse.sh`, `dispatch_posttooluse.sh`)
+      acrescentados em 19-12-2026.**
+
+      *Resumo simples:* mesma pendência acima, agora também cobrindo o
+      fato de que `.claude/settings.json` passou a apontar só pros dois
+      despachantes (matcher `"*"`, um por evento) em vez de doze
+      scripts por responsabilidade -- conferido só por sintaxe
+      (`bash -n`) e por teste de integração fora do fluxo real de um
+      gancho (JSON fabricado, chamada direta via `bash`), nunca dentro
+      do fluxo real de uma ferramenta. Risco próprio desta mudança,
+      além do de peça 1-7: cada seção dentro de um despachante roda
+      numa subshell `( ... )`, com o código de saída conferido logo
+      depois (`EC=$?; [[ $EC -ne 0 ]] && exit $EC`) -- confirmar ao
+      vivo que uma seção que bloqueia (`block()`, saída 2) realmente
+      impede as seções seguintes de rodar, e que o Claude Code recebe
+      o código de saída 2 (não 0) quando isso acontece.
+
+      *Detalhe técnico:* ver
+      [decisions/0050](<../decisions/0050-despachante-unico-por-evento-substitui-script-por-responsabilidade.md>).
 
 - [ ] **Decidir se `.claude/agents/*.md` e o prompt do gancho `agent`
       (`.claude/settings.json`, eventos `PreToolUse`/`Stop`) entram, em
@@ -537,3 +560,4 @@
 | 0.25.0 | 16-09-2026 | Pendência nova acrescentada. | Recuperação de conteúdo do módulo |
 | 0.26.0 | 18-12-2026 | Pendência nova acrescentada: confirmação ao vivo dos mecanismos de 18-12-2026 (decisions/0037, decisions/0038). | Resolução de [decisions/0037](<../decisions/0037-excecao-para-sobrescrever-develop-ou-main.md>) e [decisions/0038](<../decisions/0038-copia-substitui-atalho-de-pasta-para-hooks-e-agents.md>) |
 | 0.27.0 | 19-12-2026 | Duas pendências novas acrescentadas: confirmação ao vivo das sete peças genéricas de convenção de projeto (decisions/0039 a 0049); decisão futura sobre `.claude/agents/*.md`/prompt de gancho `agent` continuarem hardcoded, fora de escopo desta rodada. | Implementação das sete peças genéricas de convenção de projeto |
+| 0.28.0 | 19-12-2026 | Pendência de confirmação ao vivo das sete peças atualizada (nomes de arquivo trocados pelos dois despachantes); pendência nova acrescentada: confirmação ao vivo dos dois despachantes (decisions/0050). | Resolução de [decisions/0050](<../decisions/0050-despachante-unico-por-evento-substitui-script-por-responsabilidade.md>) |

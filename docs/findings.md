@@ -4,7 +4,7 @@
 |---|---|
 | Módulo | Conformidade |
 | Documento | Findings |
-| Versão | 0.19.0 |
+| Versão | 0.20.0 |
 | Data | 19-12-2026 |
 | Licença | Todos os direitos reservados — ver [LICENSE](../LICENSE) |
 
@@ -807,6 +807,37 @@ checagem de citação solta por nome de arquivo (item 4 antigo de
 existir como mecanismo universal na mesma rodada -- ver
 [decisions/0040](<../decisions/0040-motor-de-artefatos-com-template-de-caminho-e-dependencia.md>).
 
+### 2026-12-19-portao-geral-de-autorizo-trava-pulava-checagens-absolutas-na-edicao
+
+**Confirmado por:** teste integrado (duas estruturas de projeto hospedeiro distintas).
+
+*Em resumo:* na segurança de edição (`Write`/`Edit`), a checagem geral
+de `AUTORIZO-TRAVA` (um `exit 0` só, no topo da seção) saía antes mesmo
+de chegar nas checagens marcadas "sem exceção, não é autorizável" --
+emoji, padrão com `absoluto=sim`, e ponteiro-só-aponta em modo
+bloqueio. Qualquer `AUTORIZO-TRAVA` ativo bloqueava TUDO nessa seção,
+inclusive o que nunca deveria ser liberável.
+
+*Em detalhe técnico:* bug pré-existente, não introduzido por esta
+rodada -- confirmado presente no `pre_edit_safety.sh` já commitado (a
+mesma ordem de checagens, com o mesmo `exit 0` cedo demais). A seção
+equivalente de higiene de commit (`pre_commit_hygiene.sh`, hoje seção
+3 de `dispatch_pretooluse.sh`) sempre teve a ordem certa -- checagens
+absolutas (padrão, emoji) antes do `exit 0` geral -- confirmando que a
+seção de edição divergia por engano, não por design. Revelado só agora
+porque o teste integrado que exercitaria isso (duas estruturas de
+projeto fabricadas, chamando os ganchos reais com JSON de entrada
+real) nunca tinha rodado de ponta a ponta antes desta rodada -- tinha
+um bug de harness separado (variáveis exportadas dentro de uma função
+chamada via `$(...)`, perdidas ao sair da subshell) que mascarava
+qualquer asserção real. Em `dispatch_pretooluse.sh`, os itens 9
+(emoji), 10/11 (padrão) e 17 (ponteiro-só-aponta) rodam antes do
+`exit 0` geral, de propósito -- nenhum pode depender de uma trava
+geral que, quando ativa, pularia tudo que vem depois dela. O modo
+"julgamento" do item 17 (que defere a um portão, overridable) checa
+`is_authorized` explicitamente, por não poder depender de posição
+relativa a um `exit 0` geral que agora vem depois dos itens absolutos.
+
 ## Controle de versão
 
 | Versão | Data | Alteração | Origem da alteração |
@@ -826,3 +857,4 @@ existir como mecanismo universal na mesma rodada -- ver
 | 0.11.0 | 29-08-2026 | Achado novo registrado: `scripts/hooks/pre-commit` nunca detectava subida de versão de verdade em documento só com a tabela "Controle de versão", sem tabela de cabeçalho. | Resolução de [decisions/0019](<../decisions/0019-deteccao-de-versao-subida-em-documento-so-com-changelog.md>) |
 | 0.12.0 | 04-09-2026 | Achado novo registrado: worktree nova nunca via `.claude/agents`, `.claude/hooks` nem `modulos/conformidade`, por ficarem fora do controle de versão. | Resolução de [decisions/0021](<../decisions/0021-atalho-de-pasta-liga-material-local-em-toda-worktree.md>) |
 | 0.19.0 | 19-12-2026 | Achado novo registrado: chave de frescor por `basename` vazava entre escopos diferentes com arquivo de mesmo nome -- corrigida junto com o motor de artefatos (peça 2). | Resolução de [decisions/0040](<../decisions/0040-motor-de-artefatos-com-template-de-caminho-e-dependencia.md>) |
+| 0.20.0 | 19-12-2026 | Achado novo registrado: portão geral de `AUTORIZO-TRAVA`, na segurança de edição, pulava checagens marcadas "sem exceção" (emoji, padrão absoluto, ponteiro-só-aponta em modo bloqueio) -- revelado pelo primeiro teste integrado de ponta a ponta contra os dois despachantes. | Resolução de [decisions/0050](<../decisions/0050-despachante-unico-por-evento-substitui-script-por-responsabilidade.md>) |

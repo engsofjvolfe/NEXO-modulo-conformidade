@@ -4,7 +4,7 @@
 |---|---|
 | Módulo | Conformidade |
 | Documento | Handoff |
-| Versão | 0.28.0 |
+| Versão | 0.29.0 |
 | Data | 19-12-2026 |
 | Licença | Todos os direitos reservados — ver [LICENSE](../LICENSE) |
 
@@ -220,6 +220,15 @@
   motor de artefatos.
 - [pitfalls.md](pitfalls.md) — armadilha nova: divisão por `/` em bash
   descarta o campo vazio antes da primeira barra.
+- [decisions/0050-despachante-unico-por-evento-substitui-script-por-responsabilidade.md](<../decisions/0050-despachante-unico-por-evento-substitui-script-por-responsabilidade.md>) —
+  doze scripts por responsabilidade dos eventos `PreToolUse`/
+  `PostToolUse` viram dois despachantes únicos
+  (`dispatch_pretooluse.sh`, `dispatch_posttooluse.sh`).
+- [findings.md](findings.md) — achado novo: portão geral de
+  `AUTORIZO-TRAVA`, na segurança de edição, pulava checagens marcadas
+  "sem exceção" -- revelado pelo primeiro teste integrado de ponta a
+  ponta contra os dois despachantes (duas estruturas de projeto
+  hospedeiro distintas, dezoito asserções, todas passando).
 - [tasks.md, Em aberto](<tasks.md#em-aberto>) — pendências abertas,
   todas com data explícita, nunca "hoje" ou "esta sessão".
 
@@ -270,3 +279,4 @@ controle de versão; ver
 | 0.26.0 | 16-09-2026 | Nenhum ponteiro novo (`tasks.md` já citado). Commit de recuperação (`recuperacao-10-09-2026`) emendado com a reconstrução de 10 a 16-09-2026, antes solta sem commit. | Achado durante correção dos ganchos de PR/commit do projeto hospedeiro NEXO |
 | 0.27.0 | 18-12-2026 | Acrescentados ponteiros para decisions/0037 e 0038. | Resolução de [decisions/0037](<../decisions/0037-excecao-para-sobrescrever-develop-ou-main.md>) e [decisions/0038](<../decisions/0038-copia-substitui-atalho-de-pasta-para-hooks-e-agents.md>) |
 | 0.28.0 | 19-12-2026 | Acrescentados ponteiros para `lib/convencao.sh`, decisions/0039 a 0049, e os achados/armadilhas novos de findings.md/pitfalls.md. | Implementação das sete peças genéricas de convenção de projeto |
+| 0.29.0 | 19-12-2026 | Acrescentado ponteiro para decisions/0050 e o achado novo de findings.md. | Resolução de [decisions/0050](<../decisions/0050-despachante-unico-por-evento-substitui-script-por-responsabilidade.md>) |

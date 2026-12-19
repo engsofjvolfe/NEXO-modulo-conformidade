@@ -28,8 +28,9 @@
 # dar source em lib/common.sh/lib/convencao.sh (que dependem dos dois,
 # e assumem o ambiente do Claude Code, não o de um gancho de git puro)
 # -- duplicação de runtime aceita, a declaração em si nunca duplica,
-# só o código que a lê. Mesma declaração que pre_commit_hygiene.sh lê
-# do lado Claude Code, superfície "commit-mensagem".
+# só o código que a lê. Mesma declaração que dispatch_pretooluse.sh
+# (seção 3, antigo pre_commit_hygiene.sh) lê do lado Claude Code,
+# superfície "commit-mensagem".
 #
 # Detecção de commit de merge e exigência de bullet no corpo ficam
 # fora da generalização de peça 5: a primeira é formato universal do
@@ -122,9 +123,9 @@ checar_padroes_proibidos "$MSG" "commit-mensagem"
 
 # Prefixo tipo "docs:"/"fix:" e caminho de arquivo antes de
 # dois-pontos -- superficie=commit-titulo, subsuperfície que só existe
-# neste runtime nativo (pre_commit_hygiene.sh, do lado Claude Code, já
-# cobre o conteúdo equivalente via commit-mensagem, texto inteiro do
-# comando -m/heredoc).
+# neste runtime nativo (dispatch_pretooluse.sh, seção 3, do lado
+# Claude Code, já cobre o conteúdo equivalente via commit-mensagem,
+# texto inteiro do comando -m/heredoc).
 checar_padroes_proibidos "$TITLE" "commit-titulo"
 
 # Commit de merge (título "Merge branch..."/"Merge pull request #N

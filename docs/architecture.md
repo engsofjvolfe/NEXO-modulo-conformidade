@@ -4,7 +4,7 @@
 |---|---|
 | Módulo | Conformidade |
 | Documento | Architecture |
-| Versão | 0.11.0 |
+| Versão | 0.12.0 |
 | Data | 19-12-2026 |
 | Licença | Todos os direitos reservados — ver [LICENSE](../LICENSE) |
 
@@ -53,16 +53,20 @@ checklist, do lado de fora (ver
   `session_start_sync_modulo.sh` a cada início de sessão, nunca à mão
   -- ver
   [decisions/0034](<../decisions/0034-copia-de-settings-json-sincronizada-no-inicio-de-cada-sessao.md>).
-  `pre_mandatory_reading_guard.sh` libera a leitura do `CLAUDE.md` e da
-  transcrição da sessão sempre, mesmo com leitura obrigatória pendente
-  -- ver
+  `dispatch_pretooluse.sh` (seção 1) libera a leitura do `CLAUDE.md` e
+  da transcrição da sessão sempre, mesmo com leitura obrigatória
+  pendente -- ver
   [decisions/0035](<../decisions/0035-leitura-obrigatoria-libera-claude-md-e-transcricao-sempre.md>).
   A localização onde este projeto foi copiado, dentro do projeto
   hospedeiro, é livre (nenhum caminho fixo exigido) -- gravada por
   `scripts/instalar.sh` em `.claude/conformidade-caminho`, arquivo que
   `session_start_sync_modulo.sh` lê pra saber de onde sincronizar -- ver
   [decisions/0036](<../decisions/0036-localizacao-de-instalacao-livre-marcador-substitui-caminho-fixo.md>).
-- `.claude/hooks/*.sh` -- um script por responsabilidade:
+- `.claude/hooks/*.sh` -- um script por responsabilidade, exceto os
+  eventos `PreToolUse`/`PostToolUse` (ver os dois despachantes abaixo,
+  únicos arquivos destes dois eventos ligados em
+  `.claude/settings.json` -- ver
+  [decisions/0050](<../decisions/0050-despachante-unico-por-evento-substitui-script-por-responsabilidade.md>)):
   `user_prompt_submit.sh` (`AUTORIZO-TRAVA`, e a exceção própria e mais
   estreita `AUTORIZO-SOBRESCREVER-DEVELOP-OU-MAIN` -- ver
   [decisions/0037](<../decisions/0037-excecao-para-sobrescrever-develop-ou-main.md>)),
@@ -74,27 +78,34 @@ checklist, do lado de fora (ver
   hospedeiro quando os dois divergem),
   `session_start_import_check.sh`
   (confere se os dezesseis documentos de importação automática do
-  `CLAUDE.md` existem de verdade), `pre_mandatory_reading_guard.sh`,
-  `pre_edit_safety.sh`, `pre_commit_hygiene.sh`, `pre_git_rules.sh`
-  (inclui os dois pontos que só aceitam
-  `AUTORIZO-SOBRESCREVER-DEVELOP-OU-MAIN`, nunca `AUTORIZO-TRAVA` --
-  reescrever histórico ou commitar direto em `develop`/`main`),
-  `pre_preview_check.sh` (documentação antes do teste no preview,
-  substitui gancho `agent` removido -- ver
-  [decisions/0014](<../decisions/0014-remocao-dos-ganchos-tipo-agent-substituidos-por-script-mais-confirmacao.md>)),
-  `pre_search_guard.sh` (guarda de busca ampla genérica, por formato de
-  chamada -- qualquer ferramenta com `tool_input.command` -- não por
-  nome de ferramenta), `pre_pr_description_check.sh` (confere se o
-  corpo do PR segue o modelo oficial -- ver
-  [decisions/0022](<../decisions/0022-checagem-do-corpo-do-pr-contra-o-modelo-oficial.md>)),
-  `post_edit_track.sh`, `post_read_track.sh`,
-  `post_preview_track.sh`, `post_merge_reminder.sh`,
+  `CLAUDE.md` existem de verdade),
   `stop_fact_check.sh`, `worktree_remove_cleanup.sh`, `statusline.sh`,
-  `pre_pr_review_check.sh` (confere se a revisão de PR está em dia --
-  ver [decisions/0031](<../decisions/0031-revisao-de-pr-fica-desatualizada-e-fato-mecanico.md>)),
   `worktree_create_setup.sh` (liga pastas locais numa worktree nova,
   no próprio evento de criação -- ver
   [decisions/0032](<../decisions/0032-worktree-nova-liga-pastas-locais-por-atalho.md>)).
+- `.claude/hooks/dispatch_pretooluse.sh` -- único arquivo ligado ao
+  evento `PreToolUse` (matcher `"*"`, exceto os blocos `AskUserQuestion`
+  e `Write|Edit` tipo `agent`, que continuam separados -- fora de
+  escopo da peça 5/julgamento). Cobre, em seções isoladas por subshell:
+  leitura manual obrigatória, guarda de busca ampla genérica (por
+  formato de chamada -- qualquer ferramenta com `tool_input.command`,
+  não por nome de ferramenta), segurança de edição (`Write`/`Edit`),
+  higiene de commit, regras de git/gh (inclui os dois pontos que só
+  aceitam `AUTORIZO-SOBRESCREVER-DEVELOP-OU-MAIN`, nunca
+  `AUTORIZO-TRAVA` -- reescrever histórico ou commitar direto em
+  `develop`/`main`), revisão de PR (confere se `/revisar-pr` está em
+  dia -- ver
+  [decisions/0031](<../decisions/0031-revisao-de-pr-fica-desatualizada-e-fato-mecanico.md>)),
+  descrição de PR (confere se o corpo segue o modelo oficial -- ver
+  [decisions/0022](<../decisions/0022-checagem-do-corpo-do-pr-contra-o-modelo-oficial.md>)),
+  e checagem de preview (documentação antes do teste no preview,
+  substitui gancho `agent` removido -- ver
+  [decisions/0014](<../decisions/0014-remocao-dos-ganchos-tipo-agent-substituidos-por-script-mais-confirmacao.md>)).
+- `.claude/hooks/dispatch_posttooluse.sh` -- único arquivo ligado ao
+  evento `PostToolUse` (matcher `"*"`). Cobre, em seções isoladas por
+  subshell: rastro de edição (`Write`/`Edit`), rastro de leitura
+  (`Read`), log de preview e lembrete de pós-merge (`Bash`, cada um
+  com o próprio auto-portão).
 - `.claude/hooks/lib/common.sh` -- funções compartilhadas (leitura do
   JSON de entrada, `AUTORIZO-TRAVA`, normalização de caminho, detecção
   de emoji e de esquema impuro, e a ficha/síntese: um resumo compacto
@@ -113,12 +124,10 @@ checklist, do lado de fora (ver
   (localizado por `instructions_file_path`), dentro de um bloco
   marcado por par de comentário HTML -- um bloco por peça; o módulo
   nunca conhece nome de pasta, documento, quantidade, ordem ou frase
-  de projeto algum. Consumido por `pre_edit_safety.sh`,
-  `pre_commit_hygiene.sh`, `post_edit_track.sh`, `post_read_track.sh`,
-  `pre_preview_check.sh`, `post_preview_track.sh` e
-  `user_prompt_submit.sh` -- todo script que chama qualquer função
-  deste arquivo dá `source` nos dois (`lib/common.sh` e
-  `lib/convencao.sh`). `scripts/hooks/commit-msg` lê a mesma
+  de projeto algum. Consumido por `dispatch_pretooluse.sh`,
+  `dispatch_posttooluse.sh` e `user_prompt_submit.sh` -- todo script
+  que chama qualquer função deste arquivo dá `source` nos dois
+  (`lib/common.sh` e `lib/convencao.sh`). `scripts/hooks/commit-msg` lê a mesma
   declaração de peça 5 (`padrao:`) com parser próprio, em POSIX/bash
   puro, sem dar `source` nos dois arquivos acima (dependem de `jq`, que
   este hook nativo do git não garante disponível). Sintaxe completa de
@@ -170,3 +179,4 @@ checklist, do lado de fora (ver
 | 0.9.0 | 10-09-2026 | Nota sobre a localização de instalação ser livre, sem caminho fixo, gravada em `.claude/conformidade-caminho`. | Resolução de [decisions/0036](<../decisions/0036-localizacao-de-instalacao-livre-marcador-substitui-caminho-fixo.md>) |
 | 0.10.0 | 18-12-2026 | `.claude/hooks`/`.claude/agents` deixam de ser atalho de pasta, passam a cópia simples (ver decisions/0038, que substitui decisions/0025); `scripts/instalar.sh` atualizado nesse mesmo sentido; acrescentada a exceção `AUTORIZO-SOBRESCREVER-DEVELOP-OU-MAIN` em `pre_git_rules.sh`/`user_prompt_submit.sh` (decisions/0037). | Resolução de [decisions/0037](<../decisions/0037-excecao-para-sobrescrever-develop-ou-main.md>) e [decisions/0038](<../decisions/0038-copia-substitui-atalho-de-pasta-para-hooks-e-agents.md>) |
 | 0.11.0 | 19-12-2026 | Acrescentado `.claude/hooks/lib/convencao.sh` (sete peças genéricas de convenção de projeto) à lista de arquivos. | Resolução de [decisions/0039](<../decisions/0039-marcador-dedicado-descobre-arquivo-de-instrucoes-do-hospedeiro.md>) a [decisions/0049](<../decisions/0049-commit-msg-nativo-generalizado-exceto-estrutura-de-bullets.md>) |
+| 0.12.0 | 19-12-2026 | Doze scripts por responsabilidade dos eventos `PreToolUse`/`PostToolUse` substituídos por dois despachantes únicos (`dispatch_pretooluse.sh`, `dispatch_posttooluse.sh`); lista de arquivos e "Consumido por" de `lib/convencao.sh` atualizadas. | Resolução de [decisions/0050](<../decisions/0050-despachante-unico-por-evento-substitui-script-por-responsabilidade.md>) |

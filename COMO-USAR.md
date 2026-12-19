@@ -130,10 +130,10 @@ sem declaração, nenhuma delas exige nada.
   -- nesse caso, versione a pasta normalmente e ignore só o arquivo
   específico que foi copiado.
 
-- **Modelo de corpo de PR.** `pre_pr_description_check.sh` confere se
-  o texto de `gh pr create --body "..."` contém as quatro seções que
-  este módulo espera. Se o projeto usa outro modelo, edite os quatro
-  títulos procurados dentro desse script.
+- **Modelo de corpo de PR.** `dispatch_pretooluse.sh` (seção 3c)
+  confere se o texto de `gh pr create --body "..."` contém as quatro
+  seções que este módulo espera. Se o projeto usa outro modelo, edite
+  os quatro títulos procurados dentro dessa seção.
 
 ## Sete peças genéricas de convenção de projeto
 
