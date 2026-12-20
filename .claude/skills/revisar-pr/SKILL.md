@@ -17,7 +17,10 @@ Quando este comando for chamado:
 3. Chame, na MESMA mensagem, em paralelo, os quatro assistentes de
    revisão de PR, cada um recebendo explicitamente a branch de
    integração resolvida no passo 1 e o intervalo de mudanças do passo
-   2: `revisor-referencias-cruzadas`, `revisor-testes`,
+   2: `revisor-referencias-cruzadas` (pedindo, também explicitamente, o
+   alcance "repositório inteiro" -- esse assistente também é chamado,
+   noutro momento, com o alcance "módulo atual", e nunca decide
+   sozinho qual dos dois usar), `revisor-testes`,
    `revisor-visao-de-conjunto`, `revisor-valores-fixos`.
 4. Espere o resultado dos quatro. Apresente pra quem pediu a revisão,
    agrupado por assistente, exatamente o que cada um devolveu -- sem

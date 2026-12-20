@@ -343,8 +343,12 @@ fi
 # 18) Conteudo repetido entre documentos do mesmo escopo -- segunda
 # opiniao de verdade, chamada como subagente (ferramenta Agent comum,
 # nunca gancho "agent" nativo -- esse perde acesso a ferramenta no modo
-# automatico, achado ao vivo). Sem prova fresca (registro gravado so
-# pelo subagente revisor-conteudo-duplicado, mais novo que a ultima
+# automatico, achado ao vivo). Mesmo assistente que faz a checagem de
+# referencia cruzada do /revisar-pr (revisor-referencias-cruzadas),
+# chamado aqui com alcance "modulo atual" em vez de "repositorio
+# inteiro" -- um so arquivo de agente, nunca dois que podem divergir
+# (ver decisions/0057, nota de acompanhamento). Sem prova fresca
+# (registro gravado so por esse subagente, mais novo que a ultima
 # edicao deste escopo), bloqueia e instrui a chamar o subagente.
 if [[ -n "$NEW_FRAGMENT" && -n "$ARTEFATO_ID" ]] && ! is_authorized; then
   ULTIMA_EDICAO_ESCOPO=""
@@ -365,7 +369,7 @@ if [[ -n "$NEW_FRAGMENT" && -n "$ARTEFATO_ID" ]] && ! is_authorized; then
       ULTIMA_REVISAO_ESCOPO=$(grep -F " ${ARTEFATO_ESCOPO}" "$CONTEUDO_REPETIDO_LOG" | tail -n 1 | awk '{print $1}')
     fi
     if [[ -z "$ULTIMA_REVISAO_ESCOPO" || "$ULTIMA_REVISAO_ESCOPO" < "$ULTIMA_EDICAO_ESCOPO" ]]; then
-      block "conteúdo repetido" "nenhuma checagem de conteúdo repetido, mais nova que a última edição do escopo '$ARTEFATO_ESCOPO', registrada em $CONTEUDO_REPETIDO_LOG. Chame agora o subagente 'revisor-conteudo-duplicado' (ferramenta Agent) pra este escopo -- ele grava a prova sozinho ao terminar. Se não houver nada a checar, use AUTORIZO-TRAVA: <motivo>."
+      block "conteúdo repetido" "nenhuma checagem de conteúdo repetido, mais nova que a última edição do escopo '$ARTEFATO_ESCOPO', registrada em $CONTEUDO_REPETIDO_LOG. Chame agora o subagente 'revisor-referencias-cruzadas' (ferramenta Agent), pedindo o alcance 'módulo atual' pra este escopo -- ele grava a prova sozinho ao terminar. Se não houver nada a checar, use AUTORIZO-TRAVA: <motivo>."
     fi
   fi
 fi

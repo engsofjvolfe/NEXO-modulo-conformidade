@@ -190,11 +190,14 @@ checklist, do lado de fora (ver
   `auditor-final.md` (chamado por `stop_auditor_final_check.sh` quando
   falta prova fresca) relê o arquivo de instruções do projeto do zero,
   lendo o transcript em pedaços quando ele for grande demais pra uma
-  chamada só de Read. `revisor-conteudo-duplicado.md` (chamado por
+  chamada só de Read. `revisor-referencias-cruzadas.md` passa a cobrir
+  dois alcances, no mesmo arquivo de agente (nunca dois arquivos que
+  podem divergir -- ver decisions/0057, nota de acompanhamento):
+  "repositório inteiro" (uso original, pelo `/revisar-pr`, contra
+  referência faltando entre módulos) e "módulo atual" (chamado por
   `dispatch_pretooluse.sh` quando falta prova fresca pro escopo
-  editado) confere duplicação de conteúdo só dentro do MESMO escopo da
-  edição atual -- mais estreito que `revisor-referencias-cruzadas.md`,
-  que cobre o PR inteiro contra o repositório todo. Todos os sete,
+  editado, contra duplicação de conteúdo dentro do MESMO escopo).
+  Todos os seis,
   descobrem a convenção declarada do projeto hospedeiro via
   `lib/convencao.sh` (Bash) em vez de nome fixo -- a branch de
   integração usada nos quatro revisores de PR é resolvida por

@@ -104,3 +104,19 @@ rodada anterior).
   diferentes (duplicação dentro do mesmo escopo vs. relação faltando
   entre módulos distintos); risco de um dia divergirem na forma de
   reportar, aceito por ora, sem ADR própria pra unificação.
+
+## Nota de acompanhamento, 20-12-2026
+
+*Em resumo:* o risco de divergência registrado acima foi corrigido --
+os dois assistentes viram um só.
+
+*Em detalhe técnico:* `revisor-conteudo-duplicado.md` apagado;
+`revisor-referencias-cruzadas.md` passa a cobrir os dois alcances
+("repositório inteiro", comportamento original sem mudança; "módulo
+atual", o que antes era o assistente separado), escolhidos por quem
+chama -- mesma definição, mesma lista de passos de descoberta da
+convenção, nunca duas que podem se afastar uma da outra com o tempo.
+`dispatch_pretooluse.sh` e `docs/architecture.md` atualizados pro nome
+único; a linha do changelog de `architecture.md` que citava o
+assistente antigo (versão 0.15.0) não foi reescrita -- descreve
+corretamente o que existia naquele momento.

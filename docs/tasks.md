@@ -125,7 +125,7 @@
       resolução de branch de integração) foi testada isolada -- direto,
       fora do fluxo real de um gancho ou de uma chamada de assistente,
       contra uma cópia de teste de um projeto hospedeiro real. Nenhum
-      dos sete assistentes, nem os dois ganchos `command` novos
+      dos seis assistentes, nem os dois ganchos `command` novos
       (`stop_auditor_final_check.sh`,
       checagem de conteúdo repetido dentro de `dispatch_pretooluse.sh`),
       foi visto rodando de verdade dentro do fluxo real (mesma
@@ -134,9 +134,10 @@
 
       *Detalhe técnico:* confirmar, numa sessão nova, dentro de um
       projeto hospedeiro real com artefatos/sincronias declarados: (1)
-      editar um artefato declarado SEM registro fresco de
-      `revisor-conteudo-duplicado` bloqueia, citando o escopo certo, e
-      chamar o subagente de verdade (ferramenta Agent) grava a prova,
+      editar um artefato declarado SEM registro fresco de checagem de
+      conteúdo repetido bloqueia, citando o escopo certo, e chamar
+      `revisor-referencias-cruzadas` (alcance "módulo atual") de
+      verdade (ferramenta Agent) grava a prova,
       liberando a próxima tentativa; (2) terminar a resposta, com
       edição real na sessão e sem registro fresco de `auditor-final`,
       bloqueia, e chamar o subagente libera; (3) os quatro revisores de
