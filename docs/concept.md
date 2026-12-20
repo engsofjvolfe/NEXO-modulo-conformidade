@@ -4,7 +4,7 @@
 |---|---|
 | Módulo | Conformidade |
 | Documento | Concept |
-| Versão | 0.8.0 |
+| Versão | 0.9.0 |
 | Data | 19-12-2026 |
 | Licença | Todos os direitos reservados — ver [LICENSE](../LICENSE) |
 
@@ -39,17 +39,19 @@
 ## Escopo
 
 *Em resumo:* este módulo é o mecanismo que transforma as regras do
-`CLAUDE.md` do projeto em travas de verdade — coisas que impedem uma
-ação errada de acontecer, em vez de instruções que dependem só de
-serem lembradas numa sessão longa. Não decide quais são as regras
-(isso é sempre o `CLAUDE.md`) — decide como cada regra já escrita lá é
-aplicada de verdade.
+arquivo de instruções do projeto hospedeiro em travas de verdade —
+coisas que impedem uma ação errada de acontecer, em vez de instruções
+que dependem só de serem lembradas numa sessão longa. Não decide
+quais são as regras (isso é sempre desse arquivo) — decide como cada
+regra já escrita lá é aplicada de verdade. Esse arquivo pode ter
+qualquer nome ou caminho -- descoberto por marcador dedicado (peça 1),
+nunca adivinhado.
 
 *Em detalhe técnico:* a fonte normativa deste módulo é o próprio
-`CLAUDE.md` (raiz do repositório), direto -- sem um manual separado
-descrevendo o sistema por cima dele: cada gancho, em
+arquivo de instruções do projeto hospedeiro, direto -- sem um manual
+separado descrevendo o sistema por cima dele: cada gancho, em
 `.claude/hooks/*.sh` e `.claude/settings.json`, cita no próprio
-comentário qual regra exata do `CLAUDE.md` ele aplica -- essa citação,
+comentário qual regra exata desse arquivo ele aplica -- essa citação,
 junto ao código que a aplica, é a documentação de verdade. Manter as
 duas coisas juntas, no mesmo arquivo, evita o risco já confirmado uma
 vez neste módulo: um documento que descreve o sistema pode ficar
@@ -84,20 +86,22 @@ solução técnica possível, listados em
 conhece nome de pasta, nome de documento, quantidade ou ordem de
 artefato, frase proibida, ou exemplo de projeto algum — todo esse dado
 é sempre declarado pelo projeto hospedeiro, nunca escrito dentro deste
-módulo. Sete peças genéricas cobrem qualquer convenção desse tipo:
+módulo. Nove peças genéricas cobrem qualquer convenção desse tipo:
 artefato com template de caminho e dependência; ponteiro-só-aponta;
 último-da-sequência de um escopo; padrão exigido ou proibido num
 recorte de texto; sincronia de estado entre dois artefatos; portão de
-julgamento com pergunta e frase de confirmação livres; e a descoberta
-do próprio arquivo de instruções do projeto hospedeiro, sem adivinhar
-nome de arquivo. Cada peça nasce de um ponto que antes tinha o dado do
-projeto escrito direto no código deste módulo — sintaxe completa,
-exemplos de uso e o mapeamento item a item com o código anterior em
-`COMO-USAR.md` e nas ADRs correspondentes (decisions/0039 a 0049).
-Projeto hospedeiro sem nenhuma declaração: só a checagem mecânica sem
-nenhum parâmetro de projeto (nunca usar emoji) continua ativa — pureza
-de esquema, leitura obrigatória, e as sete peças, cada uma, só exigem
-algo quando o próprio projeto declara (ver `COMO-USAR.md`). O mesmo
+julgamento com pergunta e frase de confirmação livres; branch
+protegida, por papel; pendência resolvida que vira ponteiro; e a
+descoberta do próprio arquivo de instruções do projeto hospedeiro, sem
+adivinhar nome de arquivo. Cada peça nasce de um ponto que antes tinha
+o dado do projeto escrito direto no código deste módulo — sintaxe
+completa, exemplos de uso e o mapeamento item a item com o código
+anterior em `COMO-USAR.md` e nas ADRs correspondentes (decisions/0039
+a 0049, 0052 a 0054). Projeto hospedeiro sem nenhuma declaração: só a
+checagem mecânica sem nenhum parâmetro de projeto (nunca usar emoji)
+continua ativa — pureza de esquema, leitura obrigatória, e as nove
+peças, cada uma, só exigem algo quando o próprio projeto declara (ver
+`COMO-USAR.md`). O mesmo
 princípio vale pros quatro ganchos tipo `agent` e pelos assistentes em
 `.claude/agents/` (quatro revisores de PR, `fiscal-claude-md`): cada um
 descobre a convenção declarada chamando `lib/convencao.sh` por Bash em
@@ -113,7 +117,7 @@ no próprio prompt (ver decisions/0051).
 
 | Assunto | Onde está |
 |---|---|
-| Cada gancho do Claude Code (o que faz, qual regra do `CLAUDE.md` aplica) | `.claude/hooks/*.sh`, comentário no topo de cada arquivo |
+| Cada gancho do Claude Code (o que faz, qual regra do arquivo de instruções aplica) | `.claude/hooks/*.sh`, comentário no topo de cada arquivo |
 | Funções compartilhadas (leitura de JSON, `AUTORIZO-TRAVA`, normalização de caminho) | `.claude/hooks/lib/common.sh` |
 | Qual gancho liga a qual evento do Claude Code | `.claude/settings.json` |
 | Hooks nativos do git (rodam fora do Claude Code, pra qualquer ferramenta) | `scripts/hooks/*` |
@@ -122,20 +126,24 @@ no próprio prompt (ver decisions/0051).
 | Armadilhas de ferramenta/ambiente já encontradas | [`pitfalls.md`](pitfalls.md) |
 
 Qualquer mudança de comportamento deste módulo começa relendo o
-`CLAUDE.md`, nunca um resumo dele -- `concept.md` só existe pra dar a
-este módulo o ponto de entrada que todo módulo tem (ver
+arquivo de instruções do projeto hospedeiro, nunca um resumo dele --
+`concept.md` só existe pra dar a este módulo o ponto de entrada que
+todo módulo tem (ver
 [Convenções, Como navegar](<../CONVENCOES.md#como-navegar>)). Divergência entre o código
-deste módulo e o que o `CLAUDE.md` decide vira achado em
+deste módulo e o que esse arquivo decide vira achado em
 `findings.md`, resolvida corrigindo o gancho, nunca reescrevendo o
-`CLAUDE.md` pra bater com o que o gancho já faz.
+arquivo de instruções pra bater com o que o gancho já faz.
 
 ## Limites reconhecidos
 
-*Em resumo:* três pontos ficam sem garantia técnica plena, cada um por
-um motivo específico — dois sem solução possível (provar entendimento
-genuíno; confirmar que um teste manual, o preview isolado, funcionou
-de verdade), um terceiro que depende de uma configuração da sessão que
-este módulo não controla: os quatro ganchos decididos por IA que ainda
+*Em resumo:* quatro pontos ficam sem garantia técnica plena, cada um
+por um motivo específico — dois sem solução possível (provar
+entendimento genuíno; confirmar que um teste manual, o preview
+isolado, funcionou de verdade), um terceiro que depende de uma
+configuração da sessão que este módulo não controla, um quarto que
+depende de entender semântica de código (se uma escolha real entre
+alternativas aconteceu), nunca só fato mecânico: os quatro ganchos
+decididos por IA que ainda
 existem (revisão de edição de documento, duas checagens do fim da
 resposta, checagem de idioma/emoji) só têm acesso real a ferramenta
 quando a sessão principal não está no modo automático (a configuração
@@ -151,15 +159,30 @@ arquivo antes de editar -- mas não dá pra garantir que quem leu
 entendeu de verdade o que leu. Limite epistêmico, não algo que uma
 ferramenta resolve.
 
-**Confirmar que o teste no preview funcionou de verdade.** O
-`CLAUDE.md`, seção "Como rodar o preview isolado", não define nenhum
-sinal observável de sucesso (nem código de saída, nem arquivo de log,
-nem suíte de teste) -- sem essa definição, não existe evidência pra
-nenhum gancho capturar. O registro automático de preview só grava que
-o ambiente subiu e desceu (sinal fraco); o revisor de commit pergunta
+**Confirmar que o teste no preview funcionou de verdade.** Quando o
+arquivo de instruções do projeto hospedeiro não define nenhum sinal
+observável de sucesso pro teste isolado (nem código de saída, nem
+arquivo de log, nem suíte de teste), não existe evidência pra nenhum
+gancho capturar. O registro automático de preview só grava que o
+ambiente subiu e desceu (sinal fraco); o revisor de commit pergunta
 explicitamente se foi testado de novo após mudança de código, em vez
-de presumir. No dia em que essa seção do `CLAUDE.md` definir um sinal
-concreto, essa checagem vira mecânica.
+de presumir. No dia em que o projeto hospedeiro declarar um sinal
+concreto pra isso, essa checagem vira mecânica.
+
+**Escolher entre alternativas reais dentro do código, sem nenhum
+documento editado junto.** O portão de julgamento "escolha sem decisão
+registrada" (peça 7) só dispara quando um artefato de documento é
+editado no mesmo escopo -- não existe forma mecânica de inferir, a
+partir de um diff de código puro, se ele representa uma escolha real
+entre alternativas ou só a implementação direta de algo já decidido
+(distinguir as duas coisas é julgamento, não fato observável). O
+projeto hospedeiro pode mitigar, mecanicamente, a parte observável
+disso -- declarar também um portão por contagem (peça 7, segunda
+forma) sobre o código do módulo, garantindo que a pergunta sempre
+aparece quando código muda, mesmo sem documento tocado junto (ver
+`COMO-USAR.md`, peça 7) -- mas quem responde continua sendo sempre
+humano; o mecanismo nunca decide sozinho se a escolha foi real. Motivo
+completo: [decisions/0054](<../decisions/0054-mitigacao-da-lacuna-entre-portao-de-codigo-e-escolha-real.md>).
 
 **Bloqueio real de gancho `agent`/`prompt` no evento `Stop`, e acesso a
 ferramenta dependente do modo da sessão.** Pesquisa direta na
@@ -190,3 +213,4 @@ ao vivo, fora do modo automático, em [tasks.md](tasks.md).
 | 0.6.0 | 19-12-2026 | Escopo acrescido: sete peças genéricas de convenção de projeto (artefato, ponteiro-só-aponta, último-da-sequência, padrão exigido ou proibido, sincronia de estado, portão de julgamento, descoberta do arquivo de instruções) -- o módulo deixa de conhecer nome de pasta, documento, quantidade, ordem ou frase de projeto algum. | Resolução de [decisions/0039](<../decisions/0039-marcador-dedicado-descobre-arquivo-de-instrucoes-do-hospedeiro.md>) a [decisions/0049](<../decisions/0049-commit-msg-nativo-generalizado-exceto-estrutura-de-bullets.md>) |
 | 0.7.0 | 19-12-2026 | Limites reconhecidos: referência a um script específico trocada pela descrição do papel (independente de quantos arquivos ou qual despachante o implementa). | Resolução de [decisions/0050](<../decisions/0050-despachante-unico-por-evento-substitui-script-por-responsabilidade.md>) |
 | 0.8.0 | 19-12-2026 | Escopo: princípio "zero opinião de projeto" estendido aos quatro ganchos tipo `agent` e aos assistentes em `.claude/agents/`, que passam a descobrir a convenção declarada em tempo de execução. | Resolução de [decisions/0051](<../decisions/0051-ganchos-de-julgamento-e-revisores-de-pr-descobrem-convencao-em-tempo-de-execucao.md>) |
+| 0.9.0 | 19-12-2026 | Escopo: duas peças novas (branch protegida por papel; pendência resolvida vira ponteiro), nove no total -- toda citação restante de `CLAUDE.md`/nome de branch fixo em `concept.md` trocada por referência genérica ao arquivo de instruções do projeto hospedeiro. Limites reconhecidos: quarto ponto acrescentado (escolha real sem documento tocado, mitigada por portão de contagem sobre código, nunca garantida por completo). | Resolução de [decisions/0052](<../decisions/0052-pendencia-resolvida-vira-ponteiro-declaravel.md>) a [decisions/0054](<../decisions/0054-mitigacao-da-lacuna-entre-portao-de-codigo-e-escolha-real.md>) |

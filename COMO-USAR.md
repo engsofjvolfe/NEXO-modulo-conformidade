@@ -1,7 +1,10 @@
 # Como usar este módulo em outro projeto
 
 Guia curto de instalação. Para o que o módulo faz e por que existe,
-ver [README.md](README.md).
+ver [README.md](README.md). Pra configurar sem termo técnico, em
+linguagem simples, ver [GUIA-RAPIDO.md](GUIA-RAPIDO.md) -- este
+documento aqui é a referência técnica completa, com a sintaxe exata de
+cada peça.
 
 ## Pré-requisito
 
@@ -67,7 +70,7 @@ lido de fora, nunca escrito dentro do código deste módulo.
 
 Tudo abaixo é opcional -- sem configurar nada, o módulo só aplica a
 checagem mecânica sem nenhum parâmetro de projeto (nunca usar emoji).
-Pureza de esquema, leitura obrigatória e as sete peças genéricas da
+Pureza de esquema, leitura obrigatória e as nove peças genéricas da
 seção seguinte exigem, cada uma, a própria declaração explícita --
 sem declaração, nenhuma delas exige nada.
 
@@ -135,9 +138,9 @@ sem declaração, nenhuma delas exige nada.
   seções que este módulo espera. Se o projeto usa outro modelo, edite
   os quatro títulos procurados dentro dessa seção.
 
-## Sete peças genéricas de convenção de projeto
+## Nove peças genéricas de convenção de projeto
 
-Além do que a seção anterior cobre, o módulo oferece sete peças
+Além do que a seção anterior cobre, o módulo oferece nove peças
 genéricas -- nenhuma delas conhece nome de pasta, nome de documento,
 quantidade ou ordem de artefato, frase proibida, ou exemplo de projeto
 algum. Toda declaração mora dentro do arquivo de instruções apontado
@@ -244,6 +247,68 @@ portao: <id> gatilho-contagem=<caminho-modelo-com-{escopo}> minimo=<N> pergunta=
   template de algum desses ids de artefato.
 - `pergunta=`/`confirmacao=` -- texto livre do projeto; a frase exata
   de `confirmacao=` é o que destrava o bloqueio, numa mensagem sua.
+- **Lacuna reconhecida, sem solução mecânica plena:** este portão só
+  dispara quando um ARTEFATO É EDITADO (peça 2) -- uma escolha real
+  entre alternativas tomada só dentro do código, sem nenhum documento
+  tocado no mesmo escopo, nunca aciona a pergunta sozinha (não existe
+  forma mecânica de inferir, a partir de um diff de código, se ele
+  representa uma escolha real ou só implementação direta de algo já
+  decidido -- isso é julgamento). Mitigação recomendada: declare
+  também um `portao:` com `gatilho-contagem=` sobre o template de
+  caminho do CÓDIGO do módulo (não de documento), `minimo=1`,
+  perguntando algo como "alguma escolha real entre alternativas
+  aconteceu nesta mudança de código? se sim, existe decisão registrada
+  cobrindo?" -- isso faz a pergunta disparar em todo commit que toque
+  código, mesmo sem nenhum documento tocado junto, sem precisar
+  inferir a resposta sozinho (quem responde continua sendo humano,
+  nunca o mecanismo). Ver `concept.md`, Limites reconhecidos, pro
+  raciocínio completo.
+
+### Peça 8 — branch protegida, por papel
+
+```
+<!-- conformidade-branches-protegidas-inicio -->
+branch-protegida: <nome> [papel=integracao|estavel]
+<!-- conformidade-branches-protegidas-fim -->
+```
+
+- Toda branch protegida (com ou sem papel): nunca reescrita (`rebase`,
+  `commit --amend`, `reset --hard`, `push --force`), nunca recebe
+  commit direto -- só `merge --no-ff`. Vale também fora do Claude Code,
+  nos ganchos nativos do git (`scripts/hooks/pre-push`, `pre-rebase`).
+- `papel=integracao` -- a branch onde todo trabalho de tarefa se
+  acumula. Acrescenta: merge nela sempre usa `--no-ff`; mesclar exige
+  PR já existente (aberto, fechado ou mesclado) com origem na branch
+  trazida; `git worktree add` a partir dela usa `origin/<nome>` em vez
+  da ref local (evita worktree nascer atrasada).
+- `papel=estavel` -- a branch que só recebe da branch de integração,
+  por decisão consciente separada (nunca automática). Acrescenta:
+  nunca é base direta de PR.
+- Sem nenhuma branch declarada, nenhuma dessas checagens aciona nada
+  -- branch de tarefa comum nunca é afetada, com ou sem declaração.
+- A frase que libera reescrever/commitar direto numa branch protegida
+  é sempre `AUTORIZO-SOBRESCREVER-BRANCH-PROTEGIDA: <motivo real>` --
+  nunca `AUTORIZO-TRAVA` (grave demais pra frase genérica); ela em si
+  não cita nome de branch nenhum, igual o resto do módulo.
+
+### Peça 9 — pendência resolvida vira ponteiro
+
+```
+<!-- conformidade-pendencias-resolvidas-inicio -->
+pendencia-resolvida: <id> quando=<id-artefato-de-caminho> marcador="<regex-da-linha-de-item-resolvido>"
+<!-- conformidade-pendencias-resolvidas-fim -->
+```
+
+- `quando=` -- um id já declarado via peça 2 (artefato tipo-caminho --
+  o documento de pendências, de módulo ou de raiz).
+- `marcador=` -- regex que identifica a linha de um item já resolvido
+  (exemplo comum: `^- \[x\]`). Sempre entre aspas se tiver espaço.
+- Tempo de commit: toda linha do artefato que bate com `marcador=` no
+  conteúdo novo (staged) e não existia, idêntica, no conteúdo antigo
+  (HEAD) é um item recém-marcado como resolvido -- essa linha passa
+  pela mesma checagem de forma que a peça 3 já usa: "- " sem link
+  markdown e mais de 200 caracteres é resumo duplicado, não ponteiro
+  curto pra onde a decisão mora de verdade.
 
 ## Prática recomendada, fora do que o módulo checa sozinho
 
@@ -254,12 +319,13 @@ abaixo). Uma prática que ajuda a não perder essa parte de vista:
 manter, no próprio projeto (nunca dentro deste módulo -- ver
 [Instalação](#instalação) acima, nenhum arquivo daqui cita nome de
 projeto nenhum), um documento-checklist cruzando cada regra do arquivo
-de instruções do projeto (`CLAUDE.md`) contra o mecanismo real que a
-aplica (gancho, ou "nenhum -- checagem manual"), servindo de prova de
+de instruções do projeto (o arquivo apontado por
+`.claude/instrucoes-caminho`) contra o mecanismo real que a aplica
+(gancho, ou "nenhum -- checagem manual"), servindo de prova de
 cobertura, não de narrativa. Formato sugerido: uma linha por regra (ou
-faixa de linhas) do `CLAUDE.md`, uma coluna com o script/gancho que a
-aplica, uma coluna "checagem manual" pra regra sem solução automática
-possível.
+faixa de linhas) do arquivo de instruções, uma coluna com o
+script/gancho que a aplica, uma coluna "checagem manual" pra regra sem
+solução automática possível.
 
 ## O que este módulo nunca decide sozinho
 

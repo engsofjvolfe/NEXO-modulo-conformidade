@@ -4,7 +4,7 @@
 |---|---|
 | Módulo | Conformidade |
 | Documento | Tasks |
-| Versão | 0.30.0 |
+| Versão | 0.31.0 |
 | Data | 19-12-2026 |
 | Licença | Todos os direitos reservados — ver [LICENSE](../LICENSE) |
 
@@ -120,67 +120,38 @@
       descobertos, não nome fixo. Ver
       [decisions/0051](<../decisions/0051-ganchos-de-julgamento-e-revisores-de-pr-descobrem-convencao-em-tempo-de-execucao.md>).
 
-- [ ] **Avaliar se o lembrete do evento `SessionStart` (matcher
-      `compact`), em `.claude/settings.json`, deveria parar de citar
-      `CLAUDE.md`, `develop`/`main` e `handoff.md` por nome fixo.**
+- [ ] **Confirmar ao vivo, numa sessão nova, as duas peças novas
+      (branch protegida por papel; pendência resolvida vira ponteiro,
+      decisions/0052 e 0053) e a generalização de nome fixo nos oito
+      arquivos adicionais que elas tocaram (`dispatch_posttooluse.sh`,
+      `user_prompt_submit.sh`, `statusline.sh`, `stop_fact_check.sh`,
+      `worktree_create_setup.sh`, `post_enterworktree_fix.sh`,
+      `scripts/hooks/pre-push`, `scripts/hooks/pre-rebase`).**
 
-      *Resumo simples:* achado durante a generalização dos ganchos
-      `agent` (decisions/0051) -- esse lembrete é um gancho `command`
-      (texto solto, sem acesso a ferramenta), não um prompt de IA, por
-      isso ficou fora daquela rodada. Continua sendo o único lembrete
-      de texto fixo deste módulo com nome de projeto específico.
+      *Resumo simples:* testado isolado, fora do fluxo real de um
+      gancho -- funções chamadas direto contra um repositório Git
+      sintético, e uma chamada real a `dispatch_pretooluse.sh` (JSON
+      fabricado, via `bash`) bloqueando um `git rebase` numa branch
+      protegida com nome agnóstico. Nenhum dos nove arquivos visto
+      rodando dentro do fluxo real de uma ferramenta do Claude Code,
+      nem os dois hooks nativos do git vistos rodando por um `git push`/
+      `git rebase` de verdade (mesma limitação de sempre, ver
+      [pitfalls.md](<pitfalls.md#2026-08-27-configuracao-de-ganchos-nao-recarrega-na-mesma-sessao>)).
 
-      *Detalhe técnico:* um gancho `command` não tem como rodar
-      `source`/chamar função de `lib/convencao.sh` pra montar o próprio
-      texto em tempo de execução -- precisaria de desenho próprio (por
-      exemplo, o texto do lembrete vir de um arquivo lido no disco,
-      preenchido a partir da convenção declarada, em vez de literal no
-      `command`). Sem essa resolução, decidir se vale a pena generalizar
-      um lembrete tão curto, ou se é um caso aceitável de exceção.
-
-- [ ] **Mecanizar a transição de pendência resolvida (`tasks.md`) pra
-      ponteiro de ADR (`decisions/`).**
-
-      *Resumo simples:* nenhuma das sete peças cobre esta transição --
-      hoje ela depende inteiramente de quem edita `tasks.md` lembrar de
-      trocar o item por um ponteiro quando a decisão correspondente é
-      escrita (regra só em prosa, no cabeçalho de `tasks.md` deste
-      próprio módulo: "assim que uma pendência vira decisão de
-      verdade, o item aqui vira só um ponteiro pra ADR"). Nenhum gancho
-      confere isso mecanicamente.
-
-      *Detalhe técnico:* possível mecanismo -- um `padrao:`/portão
-      declarável que compara, no momento do commit, os itens de
-      `tasks.md` (ou do documento de pendências equivalente do projeto
-      hospedeiro) contra os arquivos novos em `decisions/` (ou
-      equivalente) do mesmo commit, perguntando se algum item resolvido
-      deveria ter virado ponteiro. Precisa de desenho próprio -- não é
-      encaixe direto em nenhuma das sete peças existentes (artefato,
-      ponteiro-só-aponta, último-da-sequência, padrão, sincronia,
-      portão, descoberta do arquivo de instruções).
-
-- [ ] **Avaliar a lacuna entre conformidade real e conformidade-proxy
-      nos mecanismos já existentes.**
-
-      *Resumo simples:* alguns mecanismos deste módulo travam uma
-      PROXY da conformidade real, não a decisão em si -- exemplo
-      concreto: o portão de julgamento "achado"/ADR (peça 7) só dispara
-      quando um documento sob o escopo é editado; uma escolha de design
-      real tomada só dentro do código, sem nenhuma edição de documento
-      no mesmo escopo, nunca aciona pergunta nenhuma, mesmo quando essa
-      escolha merecia uma ADR. O mecanismo está certo quanto ao que
-      promete (travar na edição de documento) -- a lacuna é o que ele
-      NÃO promete (travar na escolha em si, não no documento que a
-      registraria).
-
-      *Detalhe técnico:* esta lacuna provavelmente não se fecha com
-      mais uma peça genérica igual às sete existentes -- exigiria
-      algum sinal mecânico de "decisão real tomada" dentro de código
-      (diff de lógica, não de prosa), que nenhum dos sete mecanismos
-      atuais tenta inferir. Levantar, numa rodada futura, quais pontos
-      deste módulo são proxy (travam o artefato que deveria registrar
-      a decisão) vs. quais travam a decisão diretamente, antes de
-      desenhar qualquer mecanismo novo.
+      *Detalhe técnico:* ver
+      [decisions/0052](<../decisions/0052-pendencia-resolvida-vira-ponteiro-declaravel.md>)
+      e
+      [decisions/0053](<../decisions/0053-branch-protegida-por-papel-substitui-nome-fixo.md>).
+      Confirmar, num projeto hospedeiro real com as duas peças
+      declaradas: (1) reescrever/commitar direto numa branch protegida
+      bloqueia de verdade, com a frase `AUTORIZO-SOBRESCREVER-BRANCH-
+      PROTEGIDA` liberando; (2) merge sem `--no-ff`/sem PR na branch de
+      integração bloqueia; (3) PR direto pra branch estável bloqueia;
+      (4) item de pendência marcado resolvido com resumo longo, sem
+      link, bloqueia o commit; (5) o lembrete de pós-compactação
+      (`session_start_reminder_compact.sh`) aparece com o nome real do
+      arquivo de instruções e das branches protegidas do projeto, nunca
+      `CLAUDE.md`/`develop`/`main`.
 
 - [ ] **Confirmar ao vivo, numa sessão nova, os mecanismos
       acrescentados em 18-12-2026.** Ver
@@ -517,6 +488,32 @@
 
 ## Resolvidas
 
+- [x] **Avaliar se o lembrete do evento `SessionStart` (matcher
+      `compact`) deveria parar de citar `CLAUDE.md`, `develop`/`main`
+      e `handoff.md` por nome fixo.** Resolvido -- decisão explícita:
+      nada cita nome nenhum, sem exceção. Virou gancho `command` que
+      monta o lembrete em tempo real a partir do que o projeto declara
+      (peças 1 e 8), em vez de `echo` de texto fixo. A mesma auditoria
+      encontrou e corrigiu oito arquivos adicionais com o mesmo
+      problema. Ver
+      [decisions/0053](<../decisions/0053-branch-protegida-por-papel-substitui-nome-fixo.md>).
+
+- [x] **Mecanizar a transição de pendência resolvida (`tasks.md`) pra
+      ponteiro de ADR (`decisions/`).** Resolvido -- nona peça
+      declarável (`pendencia-resolvida:`), confere no commit se todo
+      item que virou resolvido é ponteiro curto, nunca resumo
+      duplicado. Ver
+      [decisions/0052](<../decisions/0052-pendencia-resolvida-vira-ponteiro-declaravel.md>).
+
+- [x] **Avaliar a lacuna entre conformidade real e conformidade-proxy
+      nos mecanismos já existentes.** Resolvido no sentido de mitigado
+      ao máximo mecanicamente possível, com o limite reconhecido por
+      escrito (mesma categoria dos outros dois limites já aceitos
+      nesses termos) -- confirmado que não dá pra fechar por completo
+      sem inferir semântica de código, o que nenhum mecanismo deste
+      módulo tenta fazer de propósito. Ver
+      [decisions/0054](<../decisions/0054-mitigacao-da-lacuna-entre-portao-de-codigo-e-escolha-real.md>).
+
 - [x] **Decidir se `.claude/agents/*.md` e o prompt do gancho `agent`
       continuam hardcoded ou entram na generalização das sete peças.**
       Resolvido -- decisão explícita: nada fica hardcoded. Os quatro
@@ -631,3 +628,4 @@
 | 0.28.0 | 19-12-2026 | Pendência de confirmação ao vivo das sete peças atualizada (nomes de arquivo trocados pelos dois despachantes); pendência nova acrescentada: confirmação ao vivo dos dois despachantes (decisions/0050). | Resolução de [decisions/0050](<../decisions/0050-despachante-unico-por-evento-substitui-script-por-responsabilidade.md>) |
 | 0.29.0 | 19-12-2026 | Duas pendências novas acrescentadas, fora de escopo de toda esta rodada: mecanizar a transição de pendência resolvida pra ponteiro de ADR; avaliar a lacuna entre conformidade real e conformidade-proxy nos mecanismos já existentes. | Frentes identificadas na auditoria que também deu origem ao contrato de convenção central (decisions/0039 a 0050), deferidas desde o início |
 | 0.30.0 | 19-12-2026 | Pendência de decidir sobre `.claude/agents/*.md`/prompt de gancho `agent` resolvida, movida pra Resolvidas; pendência nova acrescentada: confirmação ao vivo dos quatro ganchos `agent` e cinco assistentes generalizados; pendência nova acrescentada, fora de escopo desta rodada: lembrete do `SessionStart` (`compact`) ainda cita nome fixo de projeto. | Resolução de [decisions/0051](<../decisions/0051-ganchos-de-julgamento-e-revisores-de-pr-descobrem-convencao-em-tempo-de-execucao.md>) |
+| 0.31.0 | 19-12-2026 | Três pendências resolvidas, movidas pra Resolvidas (lembrete do `SessionStart`; mecanizar pendência-vira-ADR; lacuna real-vs-proxy); pendência nova acrescentada: confirmação ao vivo das duas peças novas (branch protegida, pendência resolvida) e dos oito arquivos adicionais corrigidos na mesma auditoria de agnosticismo. | Resolução de [decisions/0052](<../decisions/0052-pendencia-resolvida-vira-ponteiro-declaravel.md>) a [decisions/0054](<../decisions/0054-mitigacao-da-lacuna-entre-portao-de-codigo-e-escolha-real.md>) |

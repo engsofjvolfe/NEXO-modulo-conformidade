@@ -4,8 +4,11 @@
 # Uso pouco comum de um recurso feito pra outra coisa: statusLine
 # existe oficialmente pra mostrar custo/contexto/modelo. Nada impede
 # de usar a mesma barra, sempre visível, sem precisar apertar nada,
-# pra mostrar se as regras do CLAUDE.md estão sendo seguidas AGORA --
-# não só quando algo falha.
+# pra mostrar se as regras do arquivo de instruções do projeto
+# hospedeiro estão sendo seguidas AGORA -- não só quando algo falha.
+
+source "$(dirname "$0")/lib/common.sh"
+source "$(dirname "$0")/lib/convencao.sh"
 
 input=$(cat)
 CWD=$(echo "$input" | jq -r '.workspace.current_dir // .cwd // empty')
@@ -29,7 +32,7 @@ BRANCH=$(git -C "$CWD" branch --show-current 2>/dev/null)
 # Segmento 1: worktree e branch
 if [[ -n "$WORKTREE" ]]; then
   SEG1="${GREEN}worktree: ${WORKTREE}${RESET}"
-elif [[ "$BRANCH" == "develop" || "$BRANCH" == "main" ]]; then
+elif branch_e_protegida "$BRANCH"; then
   SEG1="${RED}FORA de worktree, em ${BRANCH}${RESET}"
 else
   SEG1="${YELLOW}branch: ${BRANCH:-?} (sem worktree nomeada)${RESET}"

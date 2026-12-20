@@ -80,7 +80,7 @@ if [[ "$TOOL_NAME" == "Read" ]]; then
       paths_equal "$REQUESTED_FILE" "$doc" && { IS_MANDATORY_DOC=true; break; }
     done < <(mandatory_reading_doc_paths)
     if ! $IS_MANDATORY_DOC; then
-      block "Bloqueado: leitura manual obrigatória ainda não feita ('$UNREAD_DOC') -- enquanto sobrar documento da lista, só é permitido usar Read nesses documentos, nunca em outro arquivo primeiro (CLAUDE.md exige a leitura deles antes de qualquer outra coisa, sem exceção). Leia '$UNREAD_DOC' antes de ler '$REQUESTED_BASENAME'. LEMBRETE PRA QUEM ESTÁ CONDUZINDO A IA: isso trava de verdade, sem negociação -- a IA deve te contar isso, em poucas palavras, e nunca tentar destravar sozinha. Só você decide se é engano (com AUTORIZO-TRAVA: <motivo>, digitado por você, nunca pela IA)."
+      block "Bloqueado: leitura manual obrigatória ainda não feita ('$UNREAD_DOC') -- enquanto sobrar documento da lista, só é permitido usar Read nesses documentos, nunca em outro arquivo primeiro (o arquivo de instruções do projeto exige a leitura deles antes de qualquer outra coisa, sem exceção). Leia '$UNREAD_DOC' antes de ler '$REQUESTED_BASENAME'. LEMBRETE PRA QUEM ESTÁ CONDUZINDO A IA: isso trava de verdade, sem negociação -- a IA deve te contar isso, em poucas palavras, e nunca tentar destravar sozinha. Só você decide se é engano (com AUTORIZO-TRAVA: <motivo>, digitado por você, nunca pela IA)."
     fi
   fi
 
@@ -96,7 +96,7 @@ if [[ "$TOOL_NAME" == "Read" ]]; then
 fi
 
 if [[ -n "$UNREAD_DOC" ]]; then
-  block "Bloqueado: leitura manual obrigatória ainda não feita ('$UNREAD_DOC') -- CLAUDE.md exige isso antes de qualquer outra coisa, não só antes de código. Leia (via Read) os seis documentos da lista antes de usar '$TOOL_NAME'. LEMBRETE PRA QUEM ESTÁ CONDUZINDO A IA: isso trava de verdade, sem negociação -- a IA deve te contar isso, em poucas palavras, e nunca tentar destravar sozinha. Só você decide se é engano (com AUTORIZO-TRAVA: <motivo>, digitado por você, nunca pela IA)."
+  block "Bloqueado: leitura manual obrigatória ainda não feita ('$UNREAD_DOC') -- o arquivo de instruções do projeto exige isso antes de qualquer outra coisa, não só antes de código. Leia (via Read) os seis documentos da lista antes de usar '$TOOL_NAME'. LEMBRETE PRA QUEM ESTÁ CONDUZINDO A IA: isso trava de verdade, sem negociação -- a IA deve te contar isso, em poucas palavras, e nunca tentar destravar sozinha. Só você decide se é engano (com AUTORIZO-TRAVA: <motivo>, digitado por você, nunca pela IA)."
 fi
 
 exit 0
@@ -119,17 +119,17 @@ fi
 ESCALATE_REASON=""
 
 if echo "$COMMAND" | grep -Eq '(^|[;&|]|\bsudo\s)\s*grep\b' || echo "$COMMAND" | grep -Eiq '\bSelect-String\b'; then
-  ESCALATE_REASON="'grep'/'Select-String' usado como busca de conteúdo (via $TOOL_NAME) -- mesma proibição de Grep/Glob por iniciativa própria (CLAUDE.md, Ferramentas), qualquer que seja a ferramenta usada pra rodar o comando."
+  ESCALATE_REASON="'grep'/'Select-String' usado como busca de conteúdo (via $TOOL_NAME) -- mesma proibição de Grep/Glob por iniciativa própria, declarada no arquivo de instruções do projeto, qualquer que seja a ferramenta usada pra rodar o comando."
 elif echo "$COMMAND" | grep -Eq '(^|[;&|]|\bsudo\s)\s*find\b' || echo "$COMMAND" | grep -Eiq '\bGet-ChildItem\b.*-Recurse\b|\bgci\b.*-Recurse\b|\bdir\b.*(/s\b|-Recurse\b)'; then
-  ESCALATE_REASON="'find'/'Get-ChildItem -Recurse'/'dir /s' usado como busca ampla de arquivo (via $TOOL_NAME) -- mesma proibição de Glob por iniciativa própria (CLAUDE.md, Ferramentas), qualquer que seja a ferramenta."
+  ESCALATE_REASON="'find'/'Get-ChildItem -Recurse'/'dir /s' usado como busca ampla de arquivo (via $TOOL_NAME) -- mesma proibição de Glob por iniciativa própria, declarada no arquivo de instruções do projeto, qualquer que seja a ferramenta."
 elif echo "$COMMAND" | grep -Eq '(^|[;&|]|\bsudo\s)\s*sed\s+-n\b' || echo "$COMMAND" | grep -Eiq '\bGet-Content\b.*-Pattern\b'; then
-  ESCALATE_REASON="'sed -n'/'Get-Content -Pattern' usado como filtro de conteúdo (via $TOOL_NAME) -- mesma proibição de Grep por iniciativa própria (CLAUDE.md, Ferramentas); pra ler um arquivo já conhecido, usar a ferramenta Read."
+  ESCALATE_REASON="'sed -n'/'Get-Content -Pattern' usado como filtro de conteúdo (via $TOOL_NAME) -- mesma proibição de Grep por iniciativa própria, declarada no arquivo de instruções do projeto; pra ler um arquivo já conhecido, usar a ferramenta Read."
 elif echo "$COMMAND" | grep -Eq '(^|[;&|]|\bsudo\s)\s*ls\b' || echo "$COMMAND" | grep -Eiq '(^|;)\s*(Get-ChildItem|gci|dir)\b'; then
   if echo "$COMMAND" | grep -Eq '(^|\s)-[a-zA-Z]*[Rr][a-zA-Z]*(\s|$)' \
      || echo "$COMMAND" | grep -Eiq '\*|\?|\bRecurse\b' \
      || echo "$COMMAND" | grep -Eq '\b(ls|dir|gci|Get-ChildItem)\b[^|;&]*\|' \
      || [[ $(echo "$COMMAND" | grep -oE '\b(ls|dir|gci|Get-ChildItem)\b[^;&|]*' | wc -w) -gt 4 ]]; then
-    ESCALATE_REASON="'ls'/'dir'/'Get-ChildItem' usado de forma ampla (recursivo, com curinga, ou vários caminhos, via $TOOL_NAME) -- mesma proibição de Glob por iniciativa própria (CLAUDE.md, Ferramentas). Listagem simples de uma pasta específica continua liberada."
+    ESCALATE_REASON="'ls'/'dir'/'Get-ChildItem' usado de forma ampla (recursivo, com curinga, ou vários caminhos, via $TOOL_NAME) -- mesma proibição de Glob por iniciativa própria, declarada no arquivo de instruções do projeto. Listagem simples de uma pasta específica continua liberada."
   fi
 fi
 
@@ -469,13 +469,22 @@ while IFS= read -r LINHA_PORTAO; do
   done < <(portao_contagem_excedida "$PORTAO_ID" "$CWD")
 done < <(portoes_linhas)
 
+VIOLACAO_PENDENCIA=$(pendencias_resolvidas_violacoes_commit "$CWD" | head -n 1)
+if [[ -n "$VIOLACAO_PENDENCIA" ]]; then
+  read -r CAMINHO_PEND ID_PEND <<< "$VIOLACAO_PENDENCIA"
+  block "pendência resolvida sem ponteiro" "$CAMINHO_PEND marca um item como resolvido (regra '$ID_PEND', declarada no arquivo de instruções) com um resumo longo, sem link markdown, em vez de só apontar pra onde a decisão mora de verdade. Se isso for engano, use AUTORIZO-TRAVA: <motivo>."
+fi
+
 exit 0
 )
 EC=$?; [[ $EC -ne 0 ]] && exit $EC
 
 # -------------------------------------------------------------------
-# SECAO 3b -- regras de git (develop/main, --no-ff, base do PR, etc.)
-# -- equivalente a pre_git_rules.sh.
+# SECAO 3b -- regras de git (branch protegida/de integração/estável,
+# --no-ff, base do PR, etc.) -- equivalente a pre_git_rules.sh. Nome
+# de branch nunca fixo -- lido de branches_protegidas_linhas/
+# branch_do_papel (peça 8, lib/convencao.sh), declarado no arquivo de
+# instruções do projeto hospedeiro.
 # -------------------------------------------------------------------
 (
 CWD=$(normalize_path "$(field '.cwd')")
@@ -486,40 +495,42 @@ if ! echo "$COMMAND" | grep -Eq '\bgit\b|\bgh\b'; then
 fi
 
 BRANCH=$(git -C "$CWD" branch --show-current 2>/dev/null)
+BRANCH_INTEGRACAO=$(branch_do_papel "integracao")
+BRANCH_ESTAVEL=$(branch_do_papel "estavel")
 
 IS_REWRITE=false
 if echo "$COMMAND" | grep -Eq '\brebase\b|\bcommit[[:space:]]+--amend\b|\breset[[:space:]]+--hard\b|\bpush[[:space:]]+--force\b|[[:space:]]-f([[:space:]]|$)'; then
   IS_REWRITE=true
 fi
 
-if [[ "$BRANCH" == "develop" || "$BRANCH" == "main" ]] && $IS_REWRITE; then
-  if confirmation_confirmed "sobrescrever-develop-main"; then
-    log_override "dispatch_pretooluse:git_rules" "reescrita de histórico em $BRANCH: $(cat "${CONFIRM_DIR}/sobrescrever-develop-main" 2>/dev/null)"
+if branch_e_protegida "$BRANCH" && $IS_REWRITE; then
+  if confirmation_confirmed "sobrescrever-branch-protegida"; then
+    log_override "dispatch_pretooluse:git_rules" "reescrita de histórico em $BRANCH: $(cat "${CONFIRM_DIR}/sobrescrever-branch-protegida" 2>/dev/null)"
   else
-    block "reescrita de histórico" "reescrever histórico não é permitido em develop/main -- AUTORIZO-TRAVA não libera isso, de propósito (risco grande demais pra confirmação genérica de rotina). Só libera com a frase específica, escrita por você: AUTORIZO-SOBRESCREVER-DEVELOP-OU-MAIN: <motivo real>."
+    block "reescrita de histórico" "reescrever histórico não é permitido em '$BRANCH' (branch protegida, declarada no arquivo de instruções) -- AUTORIZO-TRAVA não libera isso, de propósito (risco grande demais pra confirmação genérica de rotina). Só libera com a frase específica, escrita por você: AUTORIZO-SOBRESCREVER-BRANCH-PROTEGIDA: <motivo real>."
   fi
 fi
 
 GIT_DIR=$(git -C "$CWD" rev-parse --git-dir 2>/dev/null)
 MERGE_EM_ANDAMENTO=false
 [[ -n "$GIT_DIR" && -f "$GIT_DIR/MERGE_HEAD" ]] && MERGE_EM_ANDAMENTO=true
-if [[ "$BRANCH" == "develop" || "$BRANCH" == "main" ]] && echo "$COMMAND" | grep -Eq '\bgit[[:space:]]+commit\b' && ! echo "$COMMAND" | grep -Eq '\bgit[[:space:]]+merge\b' && ! $MERGE_EM_ANDAMENTO; then
-  if confirmation_confirmed "sobrescrever-develop-main"; then
-    log_override "dispatch_pretooluse:git_rules" "commit direto em $BRANCH: $(cat "${CONFIRM_DIR}/sobrescrever-develop-main" 2>/dev/null)"
+if branch_e_protegida "$BRANCH" && echo "$COMMAND" | grep -Eq '\bgit[[:space:]]+commit\b' && ! echo "$COMMAND" | grep -Eq '\bgit[[:space:]]+merge\b' && ! $MERGE_EM_ANDAMENTO; then
+  if confirmation_confirmed "sobrescrever-branch-protegida"; then
+    log_override "dispatch_pretooluse:git_rules" "commit direto em $BRANCH: $(cat "${CONFIRM_DIR}/sobrescrever-branch-protegida" 2>/dev/null)"
   else
-    block "commit direto em develop/main" "commit novo direto em $BRANCH não é permitido -- AUTORIZO-TRAVA não libera isso, de propósito. Todo trabalho nasce numa branch de tarefa, numa worktree própria (ver regras gerais do projeto, secao Trabalho em multiplas frentes); $BRANCH só recebe conteúdo por 'git merge --no-ff', nunca por 'git commit' direto. Se for mesmo necessário, só libera com a frase específica, escrita por você: AUTORIZO-SOBRESCREVER-DEVELOP-OU-MAIN: <motivo real>."
+    block "commit direto em branch protegida" "commit novo direto em '$BRANCH' (branch protegida) não é permitido -- AUTORIZO-TRAVA não libera isso, de propósito. Todo trabalho nasce numa branch de tarefa, numa worktree própria (ver regras gerais do projeto, secao Trabalho em multiplas frentes); '$BRANCH' só recebe conteúdo por 'git merge --no-ff', nunca por 'git commit' direto. Se for mesmo necessário, só libera com a frase específica, escrita por você: AUTORIZO-SOBRESCREVER-BRANCH-PROTEGIDA: <motivo real>."
   fi
 fi
 
-if [[ "$BRANCH" == "develop" ]] && echo "$COMMAND" | grep -Eq '\bgit[[:space:]]+merge\b'; then
+if [[ -n "$BRANCH_INTEGRACAO" && "$BRANCH" == "$BRANCH_INTEGRACAO" ]] && echo "$COMMAND" | grep -Eq '\bgit[[:space:]]+merge\b'; then
   if ! echo "$COMMAND" | grep -q -- '--no-ff'; then
-    block "merge sem --no-ff" "merge em develop sempre usa --no-ff. Só adicionar a flag, não precisa de autorização."
+    block "merge sem --no-ff" "merge em '$BRANCH_INTEGRACAO' (branch de integração) sempre usa --no-ff. Só adicionar a flag, não precisa de autorização."
   fi
 fi
 
-if echo "$COMMAND" | grep -Eq '\bgh[[:space:]]+pr[[:space:]]+create\b'; then
-  if echo "$COMMAND" | grep -Eq '\-\-base[[:space:]]+main\b'; then
-    block "PR com base errada" "PR nunca vai direto pra main, sempre pra develop."
+if [[ -n "$BRANCH_ESTAVEL" ]] && echo "$COMMAND" | grep -Eq '\bgh[[:space:]]+pr[[:space:]]+create\b'; then
+  if echo "$COMMAND" | grep -Eq "\\-\\-base[[:space:]]+${BRANCH_ESTAVEL}\\b"; then
+    block "PR com base errada" "PR nunca vai direto pra '$BRANCH_ESTAVEL' (branch estável)${BRANCH_INTEGRACAO:+, sempre pra '$BRANCH_INTEGRACAO'}."
   fi
 fi
 
@@ -548,18 +559,18 @@ if echo "$COMMAND" | grep -Eq '\bgit[[:space:]]+(checkout|switch)\b' && [[ "$CWD
   fi
 fi
 
-if [[ "$BRANCH" == "develop" ]] && echo "$COMMAND" | grep -Eq '\bgit[[:space:]]+merge\b'; then
+if [[ -n "$BRANCH_INTEGRACAO" && "$BRANCH" == "$BRANCH_INTEGRACAO" ]] && echo "$COMMAND" | grep -Eq '\bgit[[:space:]]+merge\b'; then
   MERGE_TARGET=$(echo "$COMMAND" | sed -E 's/.*\bmerge\b//' | tr ' ' '\n' | grep -Ev '^-' | grep -v '^$' | head -n 1)
   if [[ -n "$MERGE_TARGET" ]]; then
     PR_COUNT=$(gh pr list --state all --head "$MERGE_TARGET" --json number 2>/dev/null | jq 'length' 2>/dev/null)
     if [[ "${PR_COUNT:-0}" -eq 0 ]]; then
-      block "merge sem PR" "nenhum PR (aberto, fechado ou mesclado) encontrado com origem no branch '$MERGE_TARGET' -- CLAUDE.md exige PR sempre antes de mesclar em develop, nunca merge direto. Se isso for engano (gh não autenticado, PR criado por outro caminho), use AUTORIZO-TRAVA: <motivo>."
+      block "merge sem PR" "nenhum PR (aberto, fechado ou mesclado) encontrado com origem no branch '$MERGE_TARGET' -- o arquivo de instruções do projeto exige PR sempre antes de mesclar em '$BRANCH_INTEGRACAO', nunca merge direto. Se isso for engano (gh não autenticado, PR criado por outro caminho), use AUTORIZO-TRAVA: <motivo>."
     fi
   fi
 fi
 
-if echo "$COMMAND" | grep -Eq '\bgit[[:space:]]+worktree[[:space:]]+add\b' && echo "$COMMAND" | grep -Eq '(^|[[:space:]])develop([[:space:]]|$)' && ! echo "$COMMAND" | grep -q 'origin/develop'; then
-  block "worktree pode nascer desatualizada" "'git worktree add' com base 'develop' (ref local) pode criar uma worktree atrasada em relação ao remoto -- já aconteceu de verdade (uma worktree nasceu 11 minutos depois de uma mesclagem já aceita no remoto). Rode 'git fetch origin develop' e use 'origin/develop' como base em vez de 'develop'. Se isso for engano (ref local já confirmada fresca agora mesmo), use AUTORIZO-TRAVA: <motivo>."
+if [[ -n "$BRANCH_INTEGRACAO" ]] && echo "$COMMAND" | grep -Eq '\bgit[[:space:]]+worktree[[:space:]]+add\b' && echo "$COMMAND" | grep -Eq "(^|[[:space:]])${BRANCH_INTEGRACAO}([[:space:]]|\$)" && ! echo "$COMMAND" | grep -q "origin/${BRANCH_INTEGRACAO}"; then
+  block "worktree pode nascer desatualizada" "'git worktree add' com base '$BRANCH_INTEGRACAO' (ref local) pode criar uma worktree atrasada em relação ao remoto -- já aconteceu de verdade (uma worktree nasceu 11 minutos depois de uma mesclagem já aceita no remoto). Rode 'git fetch origin $BRANCH_INTEGRACAO' e use 'origin/$BRANCH_INTEGRACAO' como base em vez de '$BRANCH_INTEGRACAO'. Se isso for engano (ref local já confirmada fresca agora mesmo), use AUTORIZO-TRAVA: <motivo>."
 fi
 
 exit 0
@@ -643,7 +654,7 @@ for MOD_NOME in $MODULOS_COM_CODIGO; do
   CONCEPT_TOCADO=false; [[ -n "$(synthesis_age "edicao.${MOD_NOME}.concept")" ]] && CONCEPT_TOCADO=true
   ARCH_TOCADO=false; [[ -n "$(synthesis_age "edicao.${MOD_NOME}.architecture")" ]] && ARCH_TOCADO=true
   if ! $CONCEPT_TOCADO && ! $ARCH_TOCADO; then
-    block "documentação antes do teste" "modulos/${MOD_NOME} tem código alterado nesta sessão, mas nem o documento de conceito nem o de arquitetura desse módulo foram tocados -- CLAUDE.md, Passo 3: documentação vem antes do teste. Se a mudança realmente não precisa de documentação nova, use AUTORIZO-TRAVA: <motivo>; senão, escreva a documentação antes de testar."
+    block "documentação antes do teste" "modulos/${MOD_NOME} tem código alterado nesta sessão, mas nem o documento de conceito nem o de arquitetura desse módulo foram tocados -- o arquivo de instruções do projeto já determina que documentação vem antes do teste. Se a mudança realmente não precisa de documentação nova, use AUTORIZO-TRAVA: <motivo>; senão, escreva a documentação antes de testar."
   fi
 done
 

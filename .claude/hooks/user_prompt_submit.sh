@@ -73,29 +73,32 @@ fi
 
 # Exceção própria, separada de AUTORIZO-TRAVA de propósito --
 # dispatch_pretooluse.sh, seção 3b (antigo pre_git_rules.sh), pontos 1
-# e 1b (reescrever histórico ou commitar direto em develop/main) nunca
-# aceitam AUTORIZO-TRAVA: é a ação mais
-# difícil de desfazer deste projeto (reescrever/commitar direto nas
-# duas branches compartilhadas), grave demais pra destravar com a
-# mesma frase genérica usada o tempo todo pra heurística de rotina.
-# Frase própria, mais longa, mesma proteção contra abuso já usada em
+# e 1b (reescrever histórico ou commitar direto numa branch protegida,
+# peça 8 de lib/convencao.sh) nunca aceitam AUTORIZO-TRAVA: é a ação
+# mais difícil de desfazer deste projeto (reescrever/commitar direto
+# em branch compartilhada), grave demais pra destravar com a mesma
+# frase genérica usada o tempo todo pra heurística de rotina. Frase
+# própria, mais longa, mesma proteção contra abuso já usada em
 # AUTORIZO-TRAVA (placeholder "<motivo>" ou reticências sem conteúdo
 # real no início não contam). Escreve numa confirmação pontual
 # (CONFIRM_DIR), nunca no AUTH_FILE geral -- destrava só esses dois
-# pontos específicos, nada mais do resto dos ganchos.
-if echo "$PROMPT" | grep -q "AUTORIZO-SOBRESCREVER-DEVELOP-OU-MAIN:"; then
-  MOTIVO_DM=$(echo "$PROMPT" | grep -o "AUTORIZO-SOBRESCREVER-DEVELOP-OU-MAIN:.\{1,300\}" | head -n 1)
-  RAZAO_DM=$(echo "$MOTIVO_DM" | sed -E 's/^AUTORIZO-SOBRESCREVER-DEVELOP-OU-MAIN:[[:space:]]*//')
+# pontos específicos, nada mais do resto dos ganchos. Frase em si não
+# cita nome de branch nenhum (nunca "develop"/"main") -- o nome real,
+# declarado no arquivo de instruções, só aparece na mensagem de
+# bloqueio, nunca na frase que destrava.
+if echo "$PROMPT" | grep -q "AUTORIZO-SOBRESCREVER-BRANCH-PROTEGIDA:"; then
+  MOTIVO_DM=$(echo "$PROMPT" | grep -o "AUTORIZO-SOBRESCREVER-BRANCH-PROTEGIDA:.\{1,300\}" | head -n 1)
+  RAZAO_DM=$(echo "$MOTIVO_DM" | sed -E 's/^AUTORIZO-SOBRESCREVER-BRANCH-PROTEGIDA:[[:space:]]*//')
   if echo "$RAZAO_DM" | grep -qiE '^<[[:space:]]*motivo[[:space:]]*>' || echo "$RAZAO_DM" | grep -qE '^\.{2,}'; then
-    : > "${CONFIRM_DIR}/sobrescrever-develop-main"
-    log_override "user_prompt_submit" "IGNORADO -- sem motivo real escrito (sobrescrever develop/main): $MOTIVO_DM"
+    : > "${CONFIRM_DIR}/sobrescrever-branch-protegida"
+    log_override "user_prompt_submit" "IGNORADO -- sem motivo real escrito (sobrescrever branch protegida): $MOTIVO_DM"
   else
-    echo "$MOTIVO_DM" > "${CONFIRM_DIR}/sobrescrever-develop-main"
-    log_override "user_prompt_submit" "SOBRESCREVER DEVELOP/MAIN: $MOTIVO_DM"
-    echo "Autorização registrada para ESTA mensagem (reescrever histórico ou commitar direto em develop/main): $MOTIVO_DM"
+    echo "$MOTIVO_DM" > "${CONFIRM_DIR}/sobrescrever-branch-protegida"
+    log_override "user_prompt_submit" "SOBRESCREVER BRANCH PROTEGIDA: $MOTIVO_DM"
+    echo "Autorização registrada para ESTA mensagem (reescrever histórico ou commitar direto em branch protegida): $MOTIVO_DM"
   fi
 else
-  : > "${CONFIRM_DIR}/sobrescrever-develop-main"
+  : > "${CONFIRM_DIR}/sobrescrever-branch-protegida"
 fi
 
 # Confirmação pontual pra cada ponto de checagem que só um humano pode

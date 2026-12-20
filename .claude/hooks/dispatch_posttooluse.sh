@@ -88,12 +88,15 @@ exit 0
 
 (
 COMMAND=$(field '.tool_input.command')
+BRANCH_INTEGRACAO=$(branch_do_papel "integracao")
 
-if echo "$COMMAND" | grep -Eq '\bgit[[:space:]]+push\b.*\b(develop|main)\b' || echo "$COMMAND" | grep -Eq '\bgh[[:space:]]+pr[[:space:]]+merge\b'; then
-  jq -n '{
+PUSH_BATE=false
+[[ -n "$BRANCH_INTEGRACAO" ]] && echo "$COMMAND" | grep -Eq "\\bgit[[:space:]]+push\\b.*\\b${BRANCH_INTEGRACAO}\\b" && PUSH_BATE=true
+if $PUSH_BATE || echo "$COMMAND" | grep -Eq '\bgh[[:space:]]+pr[[:space:]]+merge\b'; then
+  jq -n --arg branch "${BRANCH_INTEGRACAO:-a branch de integracao}" '{
     hookSpecificOutput: {
       hookEventName: "PostToolUse",
-      additionalContext: "Lembrete do CLAUDE.md (secao \"Depois de mesclar: e a producao?\"): manter esta pasta sempre puxada com git pull origin develop depois de um merge -- nunca presumir que ja esta atualizada, e mesclar em develop nao coloca nada no ar sozinho."
+      additionalContext: ("Lembrete do arquivo de instrucoes do projeto (secao sobre o que acontece depois de mesclar): manter esta pasta sempre puxada com git pull origin " + $branch + " depois de um merge -- nunca presumir que ja esta atualizada, e mesclar nela nao coloca nada no ar sozinho.")
     }
   }'
 fi

@@ -8,14 +8,23 @@
 # pular com --no-verify). Ainda é um hook local: dá pra contornar
 # trocando core.hooksPath ou apagando o arquivo. A garantia de
 # verdade, que ninguém localmente derruba sozinho, é a proteção de
-# branch do GitHub (ver MANUAL.md, seção Instalação, passo 4, e
-# configurar-protecao-branch.sh).
+# branch do GitHub (ver README/guia de instalação, passo de
+# configuração de proteção, e configurar-protecao-branch.sh). Nome de
+# branch protegida nunca fixo aqui -- lido do arquivo de instruções do
+# projeto hospedeiro (peça 8, lib/convencao.sh).
+
+CLAUDE_PROJECT_DIR=$(git rev-parse --show-toplevel 2>/dev/null)
+HOOKS_DIR="$(dirname "$0")/../../.claude/hooks"
+if [[ -f "$HOOKS_DIR/lib/common.sh" && -f "$HOOKS_DIR/lib/convencao.sh" ]]; then
+  source "$HOOKS_DIR/lib/common.sh"
+  source "$HOOKS_DIR/lib/convencao.sh"
+fi
 
 UPSTREAM="$1"
 BRANCH="${2:-$(git branch --show-current)}"
 
-if [[ "$BRANCH" == "develop" || "$BRANCH" == "main" ]]; then
-  echo "Rebase rejeitado: develop e main nunca são reescritas, sem exceção." >&2
+if type branch_e_protegida >/dev/null 2>&1 && branch_e_protegida "$BRANCH"; then
+  echo "Rebase rejeitado: '$BRANCH' é branch protegida, nunca reescrita, sem exceção." >&2
   exit 1
 fi
 

@@ -4,7 +4,7 @@
 |---|---|
 | Módulo | Conformidade |
 | Documento | Findings |
-| Versão | 0.21.0 |
+| Versão | 0.22.0 |
 | Data | 19-12-2026 |
 | Licença | Todos os direitos reservados — ver [LICENSE](../LICENSE) |
 
@@ -859,6 +859,39 @@ já registrado nas decisões deste módulo"), já que servem só de
 justificativa pro formato de resposta exigido, nunca de instrução pro
 gancho navegar até lá.
 
+### 2026-12-19-hardcode-de-develop-main-ia-muito-alem-do-lembrete-de-sessionstart
+
+**Confirmado por:** leitura de código.
+
+*Em resumo:* o achado que motivou a pendência original (lembrete do
+evento `SessionStart` citando `develop`/`main`/`CLAUDE.md` por nome
+fixo) era só a ponta visível -- grep completo por `\bdevelop\b`/
+`\bmain\b`/`CLAUDE\.md` em todo `.claude/hooks/*.sh`,
+`.claude/settings.json` e `scripts/hooks/*` encontrou o mesmo problema
+em mais oito arquivos: `dispatch_pretooluse.sh` (seção 3b inteira --
+regras de git), `dispatch_posttooluse.sh` (lembrete de pós-merge),
+`user_prompt_submit.sh` (a própria frase de autorização,
+`AUTORIZO-SOBRESCREVER-DEVELOP-OU-MAIN`), `statusline.sh`,
+`stop_fact_check.sh`, `worktree_create_setup.sh`,
+`post_enterworktree_fix.sh`, e os dois hooks nativos do git
+`scripts/hooks/pre-push`/`pre-rebase`. `concept.md` e `COMO-USAR.md`
+(este próprio módulo, não um arquivo de projeto hospedeiro) também
+citavam `CLAUDE.md` como exemplo do arquivo de instruções, em vários
+pontos da prosa.
+
+*Em detalhe técnico:* corrigido junto com
+[decisions/0053](<../decisions/0053-branch-protegida-por-papel-substitui-nome-fixo.md>)
+-- nova peça (`branch-protegida:`, por papel) substitui todo nome
+fixo encontrado. Pontos que ficaram de fora, de propósito, por serem
+comentário explicando histórico/contexto (nunca comportamento nem
+mensagem voltada a quem usa o módulo): `FRASES-DE-CONFIRMACAO.md`
+ainda cita `pre_git_rules.sh` por nome em duas linhas da tabela (esse
+arquivo não existe mais desde decisions/0050, virou seção de
+`dispatch_pretooluse.sh`) -- staleness pré-existente, não introduzida
+nem corrigida nesta rodada, fora do escopo de agnosticismo de nome de
+projeto (é sobre nome de ARQUIVO DO PRÓPRIO MÓDULO desatualizado, não
+sobre nome de projeto hospedeiro).
+
 ## Controle de versão
 
 | Versão | Data | Alteração | Origem da alteração |
@@ -880,3 +913,4 @@ gancho navegar até lá.
 | 0.19.0 | 19-12-2026 | Achado novo registrado: chave de frescor por `basename` vazava entre escopos diferentes com arquivo de mesmo nome -- corrigida junto com o motor de artefatos (peça 2). | Resolução de [decisions/0040](<../decisions/0040-motor-de-artefatos-com-template-de-caminho-e-dependencia.md>) |
 | 0.20.0 | 19-12-2026 | Achado novo registrado: portão geral de `AUTORIZO-TRAVA`, na segurança de edição, pulava checagens marcadas "sem exceção" (emoji, padrão absoluto, ponteiro-só-aponta em modo bloqueio) -- revelado pelo primeiro teste integrado de ponta a ponta contra os dois despachantes. | Resolução de [decisions/0050](<../decisions/0050-despachante-unico-por-evento-substitui-script-por-responsabilidade.md>) |
 | 0.21.0 | 19-12-2026 | Achado novo registrado: os quatro ganchos `agent` citavam caminho fixo de instalação do próprio módulo (`modulos/conformidade/`), incompatível com decisions/0036. | Resolução de [decisions/0051](<../decisions/0051-ganchos-de-julgamento-e-revisores-de-pr-descobrem-convencao-em-tempo-de-execucao.md>) |
+| 0.22.0 | 19-12-2026 | Achado novo registrado: hardcode de `develop`/`main`/`CLAUDE.md` ia muito além do lembrete de `SessionStart` -- mais oito arquivos afetados. | Resolução de [decisions/0053](<../decisions/0053-branch-protegida-por-papel-substitui-nome-fixo.md>) |

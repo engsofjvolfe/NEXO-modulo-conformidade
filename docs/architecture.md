@@ -4,7 +4,7 @@
 |---|---|
 | Módulo | Conformidade |
 | Documento | Architecture |
-| Versão | 0.13.0 |
+| Versão | 0.14.0 |
 | Data | 19-12-2026 |
 | Licença | Todos os direitos reservados — ver [LICENSE](../LICENSE) |
 
@@ -121,23 +121,31 @@ checklist, do lado de fora (ver
   ações" -- mantido incrementalmente, pra checagens não precisarem
   reler o diário completo a cada chamada; o diário completo continua
   existindo do lado, como prova bruta).
-- `.claude/hooks/lib/convencao.sh` -- sete peças genéricas de
+- `.claude/hooks/lib/convencao.sh` -- nove peças genéricas de
   convenção de projeto: descoberta do arquivo de instruções do
   projeto hospedeiro (sem adivinhar nome de arquivo), artefato com
   template de caminho e dependência, ponteiro-só-aponta, último-da-
   sequência de um escopo, padrão exigido ou proibido num recorte de
   texto, sincronia de estado entre dois artefatos, portão de
-  julgamento com pergunta e frase de confirmação livres. Toda
+  julgamento com pergunta e frase de confirmação livres, branch
+  protegida por papel, e pendência resolvida que vira ponteiro. Toda
   declaração mora no arquivo de instruções do projeto hospedeiro
   (localizado por `instructions_file_path`), dentro de um bloco
   marcado por par de comentário HTML -- um bloco por peça; o módulo
-  nunca conhece nome de pasta, documento, quantidade, ordem ou frase
-  de projeto algum. Consumido por `dispatch_pretooluse.sh`,
-  `dispatch_posttooluse.sh` e `user_prompt_submit.sh` -- todo script
-  que chama qualquer função deste arquivo dá `source` nos dois
-  (`lib/common.sh` e `lib/convencao.sh`). `scripts/hooks/commit-msg` lê a mesma
-  declaração de peça 5 (`padrao:`) com parser próprio, em POSIX/bash
-  puro, sem dar `source` nos dois arquivos acima (dependem de `jq`, que
+  nunca conhece nome de pasta, documento, quantidade, ordem, frase ou
+  branch de projeto algum. Consumido por `dispatch_pretooluse.sh`,
+  `dispatch_posttooluse.sh`, `user_prompt_submit.sh`,
+  `statusline.sh`, `stop_fact_check.sh`, `worktree_create_setup.sh` e
+  `post_enterworktree_fix.sh` -- todo script que chama qualquer
+  função deste arquivo dá `source` nos dois (`lib/common.sh` e
+  `lib/convencao.sh`). `scripts/hooks/pre-push` e `pre-rebase`
+  (hooks nativos do git, fora do Claude Code) também dão `source`
+  nos dois, só pra checar branch protegida (peça 8) -- sem chamar
+  `read_input`/`field`, que dependem de `jq` e de entrada JSON que
+  esses dois hooks nativos nunca recebem. `scripts/hooks/commit-msg`
+  lê a mesma declaração de peça 5 (`padrao:`) com parser próprio, em
+  POSIX/bash puro, sem dar `source` nos dois arquivos acima (dependem
+  de `jq`, que
   este hook nativo do git não garante disponível). Sintaxe completa de
   cada peça e o mapeamento item a item com o código anterior: ver
   `COMO-USAR.md` e [decisions/0039](<../decisions/0039-marcador-dedicado-descobre-arquivo-de-instrucoes-do-hospedeiro.md>)
@@ -194,3 +202,4 @@ checklist, do lado de fora (ver
 | 0.11.0 | 19-12-2026 | Acrescentado `.claude/hooks/lib/convencao.sh` (sete peças genéricas de convenção de projeto) à lista de arquivos. | Resolução de [decisions/0039](<../decisions/0039-marcador-dedicado-descobre-arquivo-de-instrucoes-do-hospedeiro.md>) a [decisions/0049](<../decisions/0049-commit-msg-nativo-generalizado-exceto-estrutura-de-bullets.md>) |
 | 0.12.0 | 19-12-2026 | Doze scripts por responsabilidade dos eventos `PreToolUse`/`PostToolUse` substituídos por dois despachantes únicos (`dispatch_pretooluse.sh`, `dispatch_posttooluse.sh`); lista de arquivos e "Consumido por" de `lib/convencao.sh` atualizadas. | Resolução de [decisions/0050](<../decisions/0050-despachante-unico-por-evento-substitui-script-por-responsabilidade.md>) |
 | 0.13.0 | 19-12-2026 | Os quatro ganchos `agent` e os cinco assistentes em `.claude/agents/` passam a descobrir a convenção declarada via `lib/convencao.sh` (Bash) em tempo de execução, em vez de nome de pasta/documento/branch fixo no prompt. | Resolução de [decisions/0051](<../decisions/0051-ganchos-de-julgamento-e-revisores-de-pr-descobrem-convencao-em-tempo-de-execucao.md>) |
+| 0.14.0 | 19-12-2026 | Duas peças novas em `lib/convencao.sh` (branch protegida por papel; pendência resolvida vira ponteiro), nove no total; `statusline.sh`, `stop_fact_check.sh`, `worktree_create_setup.sh`, `post_enterworktree_fix.sh` e os hooks nativos `scripts/hooks/pre-push`/`pre-rebase` passam a consumi-las, em vez de nome de branch fixo. | Resolução de [decisions/0052](<../decisions/0052-pendencia-resolvida-vira-ponteiro-declaravel.md>) a [decisions/0054](<../decisions/0054-mitigacao-da-lacuna-entre-portao-de-codigo-e-escolha-real.md>) |

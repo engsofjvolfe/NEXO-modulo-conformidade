@@ -21,6 +21,7 @@
 # nunca descarta trabalho.
 
 source "$(dirname "$0")/lib/common.sh"
+source "$(dirname "$0")/lib/convencao.sh"
 read_input
 
 WT_NAME=$(field '.tool_input.name')
@@ -29,27 +30,30 @@ WT_NAME=$(field '.tool_input.name')
 WT_PATH="${CLAUDE_PROJECT_DIR}/.claude/worktrees/${WT_NAME}"
 [[ -d "$WT_PATH" ]] || exit 0
 
-git -C "$CLAUDE_PROJECT_DIR" fetch origin develop >/dev/null 2>&1
-REAL_TIP=$(git -C "$CLAUDE_PROJECT_DIR" rev-parse origin/develop 2>/dev/null)
-WT_HEAD=$(git -C "$WT_PATH" rev-parse HEAD 2>/dev/null)
-
 ensure_worktree_links "$WT_PATH"
+
+BRANCH_INTEGRACAO=$(branch_do_papel "integracao")
+[[ -z "$BRANCH_INTEGRACAO" ]] && exit 0
+
+git -C "$CLAUDE_PROJECT_DIR" fetch origin "$BRANCH_INTEGRACAO" >/dev/null 2>&1
+REAL_TIP=$(git -C "$CLAUDE_PROJECT_DIR" rev-parse "origin/${BRANCH_INTEGRACAO}" 2>/dev/null)
+WT_HEAD=$(git -C "$WT_PATH" rev-parse HEAD 2>/dev/null)
 
 [[ -z "$REAL_TIP" || -z "$WT_HEAD" || "$WT_HEAD" == "$REAL_TIP" ]] && exit 0
 
 if git -C "$WT_PATH" merge-base --is-ancestor "$WT_HEAD" "$REAL_TIP" 2>/dev/null; then
   git -C "$WT_PATH" reset --hard "$REAL_TIP" >/dev/null 2>&1
-  jq -n --arg tip "$REAL_TIP" '{
+  jq -n --arg tip "$REAL_TIP" --arg branch "$BRANCH_INTEGRACAO" '{
     hookSpecificOutput: {
       hookEventName: "PostToolUse",
-      additionalContext: ("Achado mecanico (post_enterworktree_fix.sh): esta worktree nasceu fora da ponta real de origin/develop -- o gancho WorktreeCreate nao foi chamado desta vez. Corrigida sozinha, resetada para " + $tip + ". Nenhuma acao manual necessaria.")
+      additionalContext: ("Achado mecanico (post_enterworktree_fix.sh): esta worktree nasceu fora da ponta real de origin/" + $branch + " -- o gancho WorktreeCreate nao foi chamado desta vez. Corrigida sozinha, resetada para " + $tip + ". Nenhuma acao manual necessaria.")
     }
   }'
 else
-  jq -n --arg tip "$REAL_TIP" --arg head "$WT_HEAD" '{
+  jq -n --arg tip "$REAL_TIP" --arg head "$WT_HEAD" --arg branch "$BRANCH_INTEGRACAO" '{
     hookSpecificOutput: {
       hookEventName: "PostToolUse",
-      additionalContext: ("ATENCAO (post_enterworktree_fix.sh): esta worktree esta desatualizada em relacao a origin/develop (" + $head + " vs " + $tip + ") e ja tem commit proprio -- NAO corrigida sozinha, pra nao descartar trabalho. Avaliar manualmente (git rebase/merge contra origin/develop) antes de continuar.")
+      additionalContext: ("ATENCAO (post_enterworktree_fix.sh): esta worktree esta desatualizada em relacao a origin/" + $branch + " (" + $head + " vs " + $tip + ") e ja tem commit proprio -- NAO corrigida sozinha, pra nao descartar trabalho. Avaliar manualmente (git rebase/merge contra origin/" + $branch + ") antes de continuar.")
     }
   }'
 fi

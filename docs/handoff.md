@@ -4,7 +4,7 @@
 |---|---|
 | Módulo | Conformidade |
 | Documento | Handoff |
-| Versão | 0.31.0 |
+| Versão | 0.32.0 |
 | Data | 19-12-2026 |
 | Licença | Todos os direitos reservados — ver [LICENSE](../LICENSE) |
 
@@ -236,6 +236,21 @@
 - [findings.md](findings.md) — achado novo: os quatro ganchos `agent`
   citavam caminho fixo de instalação do próprio módulo, incompatível
   com decisions/0036.
+- [decisions/0052-pendencia-resolvida-vira-ponteiro-declaravel.md](<../decisions/0052-pendencia-resolvida-vira-ponteiro-declaravel.md>) —
+  nona peça genérica: pendência resolvida sem ponteiro curto bloqueia
+  o commit.
+- [decisions/0053-branch-protegida-por-papel-substitui-nome-fixo.md](<../decisions/0053-branch-protegida-por-papel-substitui-nome-fixo.md>) —
+  oitava peça genérica (branch protegida por papel) substitui
+  `develop`/`main` em nove arquivos adicionais.
+- [findings.md](findings.md) — achado novo: hardcode de
+  `develop`/`main`/`CLAUDE.md` ia muito além do lembrete de
+  `SessionStart` que motivou a pendência original.
+- [decisions/0054-mitigacao-da-lacuna-entre-portao-de-codigo-e-escolha-real.md](<../decisions/0054-mitigacao-da-lacuna-entre-portao-de-codigo-e-escolha-real.md>) —
+  lacuna conformidade-real vs. proxy mitigada ao máximo mecanicamente
+  possível, limite reconhecido por escrito em `concept.md`.
+- [GUIA-RAPIDO.md](<../GUIA-RAPIDO.md>) — guia de configuração em
+  linguagem simples, sem termo técnico, pra qualquer pessoa ou agente
+  configurar o módulo sozinho.
 - [tasks.md, Em aberto](<tasks.md#em-aberto>) — pendências abertas,
   todas com data explícita, nunca "hoje" ou "esta sessão".
 
@@ -248,14 +263,15 @@ controle de versão; ver
 ## Próximo passo
 
 - [tasks.md, Em aberto](<tasks.md#em-aberto>) — pendências abertas,
-  incluindo confirmação ao vivo, numa sessão nova, das sete peças
-  genéricas, dos dois despachantes, e dos quatro ganchos `agent`/cinco
-  assistentes (todos de 19-12-2026); mais duas frentes ainda deferidas,
-  nenhuma tocada: mecanizar a transição de pendência resolvida pra
-  ponteiro de ADR; avaliar a lacuna entre conformidade real e
-  conformidade-proxy. Pendência nova, fora de escopo de toda esta
-  rodada: lembrete do `SessionStart` (`compact`) ainda cita nome fixo
-  de projeto.
+  todas de confirmação ao vivo numa sessão nova (nove peças genéricas,
+  dois despachantes, quatro ganchos `agent`/cinco assistentes, branch
+  protegida, pendência resolvida) -- nenhuma frente de desenho segue
+  deferida: as três pendências estruturais desta rodada (hardcode no
+  lembrete de `SessionStart` e mais oito arquivos; pendência-vira-ADR;
+  lacuna real-vs-proxy) foram todas resolvidas, ver decisions/0052 a
+  0054. Quem for configurar um projeto hospedeiro pela primeira vez
+  começa por [GUIA-RAPIDO.md](<../GUIA-RAPIDO.md>), não por
+  `COMO-USAR.md` (referência técnica completa).
 
 ## Controle de versão
 
@@ -293,3 +309,4 @@ controle de versão; ver
 | 0.29.0 | 19-12-2026 | Acrescentado ponteiro para decisions/0050 e o achado novo de findings.md. | Resolução de [decisions/0050](<../decisions/0050-despachante-unico-por-evento-substitui-script-por-responsabilidade.md>) |
 | 0.30.0 | 19-12-2026 | Próximo passo reescrito pra citar as três frentes deferidas desde o início desta generalização (hardcode de `.claude/agents`, transição de pendência pra ADR, lacuna real-vs-proxy), em vez de pendências antigas já resolvidas. | Registro das duas pendências novas em `tasks.md` |
 | 0.31.0 | 19-12-2026 | Acrescentado ponteiro para decisions/0051 e o achado novo de findings.md; próximo passo atualizado. | Resolução de [decisions/0051](<../decisions/0051-ganchos-de-julgamento-e-revisores-de-pr-descobrem-convencao-em-tempo-de-execucao.md>) |
+| 0.32.0 | 19-12-2026 | Acrescentados ponteiros para decisions/0052 a 0054, os dois achados novos de findings.md e `GUIA-RAPIDO.md`; próximo passo reescrito -- nenhuma frente estrutural segue deferida. | Resolução de [decisions/0052](<../decisions/0052-pendencia-resolvida-vira-ponteiro-declaravel.md>) a [decisions/0054](<../decisions/0054-mitigacao-da-lacuna-entre-portao-de-codigo-e-escolha-real.md>) |

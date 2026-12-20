@@ -639,3 +639,111 @@ portoes_frases_declaradas() {
     [[ -n "$frase" ]] && echo "${frase}|portao.${id}"
   done < <(portoes_linhas)
 }
+
+# --- Peça 8 -- branch protegida, por papel --------------------------
+#
+# Bloco: <!-- conformidade-branches-protegidas-inicio --> / -fim -->.
+#
+# branch-protegida: <nome> [papel=integracao|estavel]
+#
+# Toda branch protegida (com ou sem papel): nunca reescrita (rebase,
+# commit --amend, reset --hard, push --force), nunca recebe commit
+# direto -- só merge --no-ff. papel=integracao acrescenta: merge nela
+# sempre usa --no-ff, exige PR já existente com origem na branch
+# mesclada, worktree nova a partir dela usa "origin/<nome>" em vez da
+# ref local (evita nascer atrasada). papel=estavel acrescenta: nunca é
+# base direta de PR (só recebe conteúdo da branch de integração, por
+# decisão separada, fora do que este módulo mecaniza). Papel ausente =
+# branch protegida sem nenhum desses dois reforços extras.
+
+branches_protegidas_linhas() {
+  instructions_section "branches-protegidas"
+}
+
+branch_protegida_nome() {
+  convencao_primeiro_token "$1"
+}
+
+branch_protegida_linha_por_nome() {
+  local nome="$1" linha
+  while IFS= read -r linha; do
+    [[ -z "$linha" ]] && continue
+    [[ "$(branch_protegida_nome "$linha")" == "$nome" ]] && { echo "$linha"; return 0; }
+  done < <(branches_protegidas_linhas)
+}
+
+branch_e_protegida() {
+  local nome="$1"
+  [[ -n "$(branch_protegida_linha_por_nome "$nome")" ]]
+}
+
+# Lista (uma por linha) de todo nome de branch protegida declarado --
+# usado só pra exibir num lembrete, nunca pra decidir bloqueio (isso é
+# sempre branch_e_protegida, contra UM nome por vez).
+branches_protegidas_nomes() {
+  local linha
+  while IFS= read -r linha; do
+    [[ -z "$linha" ]] && continue
+    branch_protegida_nome "$linha"
+  done < <(branches_protegidas_linhas)
+}
+
+# Nome da branch declarada com o papel pedido -- vazio se nenhuma
+# branch tiver esse papel (mecanismo que depende dele simplesmente não
+# aciona nada).
+branch_do_papel() {
+  local papel="$1" linha
+  while IFS= read -r linha; do
+    [[ -z "$linha" ]] && continue
+    [[ "$(convencao_campo "$linha" "papel")" == "$papel" ]] && { branch_protegida_nome "$linha"; return 0; }
+  done < <(branches_protegidas_linhas)
+}
+
+# --- Peça 9 -- pendência resolvida vira ponteiro ----------------------
+#
+# Bloco: <!-- conformidade-pendencias-resolvidas-inicio --> / -fim -->.
+#
+# pendencia-resolvida: <id> quando=<id-artefato-de-caminho> marcador=<regex-da-linha-de-item-resolvido>
+#
+# quando= referencia um id já declarado via peça 2 (artefato tipo-
+# caminho, nunca tipo-comando -- documento de pendências, de módulo ou
+# de raiz). Tempo de commit: para cada arquivo staged que bate com o
+# template de quando=, compara o conteúdo antigo (HEAD) com o novo
+# (staged); toda linha do novo que bate com marcador= e não existia,
+# idêntica, no antigo, é um item recém-marcado como resolvido -- essa
+# linha passa pela mesma checagem de forma que a peça 3 já usa
+# (linha_ponteiro_violada, lib/common.sh): "- " sem link markdown e
+# mais de 200 caracteres é resumo duplicado, não ponteiro curto.
+
+pendencias_resolvidas_linhas() {
+  instructions_section "pendencias-resolvidas"
+}
+
+# Stdout, uma violação por linha: "<caminho> <id> <linha-violadora>".
+pendencias_resolvidas_violacoes_commit() {
+  local cwd="$1"
+  local linha id quando_id marcador artefato_linha modelo regex caminho texto_antigo texto_novo linha_nova
+  while IFS= read -r linha; do
+    [[ -z "$linha" ]] && continue
+    id=$(convencao_primeiro_token "$linha")
+    quando_id=$(convencao_campo "$linha" "quando")
+    marcador=$(convencao_campo "$linha" "marcador")
+    [[ -z "$quando_id" || -z "$marcador" ]] && continue
+    artefato_linha=$(artefato_linha_por_id "$quando_id")
+    modelo=$(artefato_campo "$artefato_linha" "caminho")
+    [[ -z "$modelo" ]] && continue
+    regex=$(artefato_regex_caminho "$modelo")
+    [[ -z "$regex" ]] && continue
+    while IFS= read -r caminho; do
+      [[ -z "$caminho" ]] && continue
+      [[ "$caminho" =~ $regex ]] || continue
+      texto_antigo=$(git -C "$cwd" show "HEAD:$caminho" 2>/dev/null)
+      texto_novo=$(git -C "$cwd" show ":$caminho" 2>/dev/null)
+      while IFS= read -r linha_nova; do
+        [[ -z "$linha_nova" ]] && continue
+        echo "$texto_antigo" | grep -Fxq -- "$linha_nova" && continue
+        linha_ponteiro_violada "$linha_nova" && echo "$caminho $id $linha_nova"
+      done < <(echo "$texto_novo" | grep -E -- "$marcador")
+    done < <(git -C "$cwd" diff --cached --name-only 2>/dev/null)
+  done < <(pendencias_resolvidas_linhas)
+}

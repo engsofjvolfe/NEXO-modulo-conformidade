@@ -4,23 +4,32 @@
 # scripts-hooks/commit-msg. Nunca mudar core.hooksPath.)
 #
 # Roda antes de qualquer push sair da máquina, de qualquer ferramenta.
-# Bloqueia force-push em develop/main. Pode ser pulado com
-# git push --no-verify -- a garantia que ninguém pula sozinho é a
-# proteção de branch do GitHub (ver MANUAL.md, seção Instalação,
-# passo 4, e configurar-protecao-branch.sh).
+# Bloqueia force-push em branch protegida (peça 8, lib/convencao.sh --
+# nome nunca fixo aqui, lido do arquivo de instruções do projeto
+# hospedeiro). Pode ser pulado com git push --no-verify -- a garantia
+# que ninguém pula sozinho é a proteção de branch do GitHub (ver
+# README/guia de instalação, passo de configuração de proteção, e
+# configurar-protecao-branch.sh).
+
+CLAUDE_PROJECT_DIR=$(git rev-parse --show-toplevel 2>/dev/null)
+HOOKS_DIR="$(dirname "$0")/../../.claude/hooks"
+if [[ -f "$HOOKS_DIR/lib/common.sh" && -f "$HOOKS_DIR/lib/convencao.sh" ]]; then
+  source "$HOOKS_DIR/lib/common.sh"
+  source "$HOOKS_DIR/lib/convencao.sh"
+fi
 
 remote="$1"
 url="$2"
 
 while read -r local_ref local_sha remote_ref remote_sha; do
   BRANCH=$(echo "$remote_ref" | sed 's#refs/heads/##')
-  if [[ "$BRANCH" == "develop" || "$BRANCH" == "main" ]]; then
+  if type branch_e_protegida >/dev/null 2>&1 && branch_e_protegida "$BRANCH"; then
     # Push normal (fast-forward) sempre passa; só barra quando o
     # histórico remoto não é ancestral do que está sendo enviado,
     # ou seja, quando seria necessário sobrescrever.
     if [[ "$remote_sha" != "0000000000000000000000000000000000000000" ]]; then
       if ! git merge-base --is-ancestor "$remote_sha" "$local_sha" 2>/dev/null; then
-        echo "Push rejeitado: isso reescreveria o histórico de $BRANCH. Nunca permitido, sem exceção." >&2
+        echo "Push rejeitado: isso reescreveria o histórico de $BRANCH (branch protegida). Nunca permitido, sem exceção." >&2
         exit 1
       fi
     fi

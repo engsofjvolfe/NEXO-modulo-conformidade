@@ -38,7 +38,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "echo 'Lembrete pos-compactacao: releia o CLAUDE.md e a lista de leitura obrigatoria. Nunca reescrever historico de develop/main -- sem excecao. handoff.md e sempre o ultimo arquivo tocado. Todo trabalho acontece dentro de uma worktree. Nunca usar a pergunta de multipla escolha. Respostas sempre em portugues, sem termo tecnico sem explicar. Julgamento nunca e decidido sozinho -- vira pergunta pro usuario.'"
+            "command": "bash ${CLAUDE_PROJECT_DIR}/.claude/hooks/session_start_reminder_compact.sh"
           }
         ]
       },
