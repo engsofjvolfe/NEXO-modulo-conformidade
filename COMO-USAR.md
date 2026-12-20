@@ -159,7 +159,7 @@ todas as outras seis.
 
 ```
 <!-- conformidade-artefatos-inicio -->
-artefato: <id> caminho=<caminho-modelo-com-{escopo}> [depende-de=<id>[,<id>...]] [so-ponteiro=sim [so-ponteiro-estrita=bloqueio]] [ultimo-do-escopo=sim]
+artefato: <id> caminho=<caminho-modelo-com-{escopo}> [depende-de=<id>[,<id>...]] [depende-de-escrita=<id>[,<id>...]] [so-ponteiro=sim [so-ponteiro-estrita=bloqueio]] [ultimo-do-escopo=sim]
 artefato: <id> comando=<regex-do-comando> [depende-de=<id>[,<id>...]]
 <!-- conformidade-artefatos-fim -->
 ```
@@ -174,6 +174,11 @@ artefato: <id> comando=<regex-do-comando> [depende-de=<id>[,<id>...]]
   isolado).
 - `depende-de=` -- lista de outro(s) `<id>` que precisam de leitura
   fresca antes de editar este artefato.
+- `depende-de-escrita=` -- mais forte que `depende-de=`: exige que o
+  pai tenha sido de fato ESCRITO (Write/Edit bem-sucedido) nesta
+  sessão, não só lido -- pro caso em que a etapa anterior precisa ser
+  efetivamente feita, não só revisitada. Os dois campos convivem, em
+  ids diferentes da mesma declaração; nenhum substitui o outro.
 - `so-ponteiro=sim` -- ver peça 3. `ultimo-do-escopo=sim` -- ver peça
   4.
 - Casamento usa ordem de declaração, primeiro-que-bate-vence --

@@ -90,6 +90,16 @@ Isso diz: "existe um `resumo.md` e um `codigo.md`, dentro de uma pasta
 de projeto; o `codigo.md` depende do `resumo.md` já ter sido lido de
 fresco antes."
 
+**E se eu quiser exigir que o arquivo anterior tenha sido de verdade
+ESCRITO, não só lido?** Troque `depende-de=` por `depende-de-escrita=`:
+
+```
+artefato: codigo caminho=projetos/{nome}/codigo.md depende-de-escrita=resumo
+```
+
+Isso diz: "o `codigo.md` só pode ser escrito depois do `resumo.md` ter
+sido de fato editado nesta mesma sessão -- só ler ele não basta."
+
 ### 3. "Este arquivo só pode apontar pra outro lugar, nunca repetir o conteúdo"
 
 Serve pra: evitar que um arquivo-resumo vire, sem querer, uma cópia

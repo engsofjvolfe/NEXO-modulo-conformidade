@@ -4,7 +4,7 @@
 |---|---|
 | Módulo | Conformidade |
 | Documento | Architecture |
-| Versão | 0.14.0 |
+| Versão | 0.15.0 |
 | Data | 19-12-2026 |
 | Licença | Todos os direitos reservados — ver [LICENSE](../LICENSE) |
 
@@ -84,31 +84,34 @@ checklist, do lado de fora (ver
   no próprio evento de criação -- ver
   [decisions/0032](<../decisions/0032-worktree-nova-liga-pastas-locais-por-atalho.md>)).
 - `.claude/hooks/dispatch_pretooluse.sh` -- único arquivo ligado ao
-  evento `PreToolUse` (matcher `"*"`, exceto os blocos `AskUserQuestion`
-  e `Write|Edit` tipo `agent`, que continuam separados -- fora de
-  escopo da peça 5/julgamento). Cobre, em seções isoladas por subshell:
-  leitura manual obrigatória, guarda de busca ampla genérica (por
-  formato de chamada -- qualquer ferramenta com `tool_input.command`,
-  não por nome de ferramenta), segurança de edição (`Write`/`Edit`),
-  higiene de commit, regras de git/gh (inclui os dois pontos que só
-  aceitam `AUTORIZO-SOBRESCREVER-DEVELOP-OU-MAIN`, nunca
-  `AUTORIZO-TRAVA` -- reescrever histórico ou commitar direto em
-  `develop`/`main`), revisão de PR (confere se `/revisar-pr` está em
-  dia -- ver
+  evento `PreToolUse` (matcher `"*"`, exceto só o bloco
+  `AskUserQuestion`, que nega sempre, sem lógica própria). Bloco
+  `Write|Edit` deixou de ter gancho nativo `agent` separado --
+  nenhum gancho nativo `"type": "agent"` sobra no módulo, ver
+  [decisions/0057](<../decisions/0057-ganchos-de-julgamento-restantes-chamam-subagente-real.md>).
+  Cobre, em seções isoladas por subshell: leitura manual obrigatória,
+  guarda de busca ampla genérica (por formato de chamada -- qualquer
+  ferramenta com `tool_input.command`, não por nome de ferramenta),
+  segurança de edição (`Write`/`Edit`, peças 2 a 7, incluindo
+  `depende-de-escrita=` e conteúdo repetido entre documentos do mesmo
+  escopo -- os dois exigem prova fresca de verificação mecânica ou de
+  subagente real, nunca gancho nativo), higiene de commit, regras de
+  git/gh (inclui os dois pontos que só aceitam
+  `AUTORIZO-SOBRESCREVER-BRANCH-PROTEGIDA`, nunca `AUTORIZO-TRAVA` --
+  reescrever histórico ou commitar direto numa branch protegida),
+  revisão de PR (confere se `/revisar-pr` está em dia -- ver
   [decisions/0031](<../decisions/0031-revisao-de-pr-fica-desatualizada-e-fato-mecanico.md>)),
   descrição de PR (confere se o corpo segue o modelo oficial -- ver
   [decisions/0022](<../decisions/0022-checagem-do-corpo-do-pr-contra-o-modelo-oficial.md>)),
   e checagem de preview (documentação antes do teste no preview,
   substitui gancho `agent` removido -- ver
   [decisions/0014](<../decisions/0014-remocao-dos-ganchos-tipo-agent-substituidos-por-script-mais-confirmacao.md>)).
-- Os quatro ganchos `agent` (bloco `Write|Edit` do `PreToolUse`, e os
-  três do evento `Stop`), ligados direto em `.claude/settings.json`
-  (prompt embutido, não arquivo separado) -- descobrem a convenção
-  declarada do projeto hospedeiro em tempo de execução, rodando `source`
-  em `lib/common.sh`/`lib/convencao.sh` via Bash e chamando
-  `artefatos_linhas`/`sincronias_linhas`, em vez de citar nome de pasta,
-  documento ou branch no próprio prompt -- ver
-  [decisions/0051](<../decisions/0051-ganchos-de-julgamento-e-revisores-de-pr-descobrem-convencao-em-tempo-de-execucao.md>).
+- `.claude/hooks/stop_auditor_final_check.sh` -- único gancho `agent`
+  restante que o módulo ainda precisava foi convertido pra script
+  comum: confere se existe registro fresco, gravado só pelo subagente
+  `auditor-final`, mais novo que a última edição da sessão -- sem isso,
+  bloqueia e instrui a chamar o subagente (ferramenta Agent comum,
+  nunca gancho nativo) -- ver decisions/0057.
 - `.claude/hooks/dispatch_posttooluse.sh` -- único arquivo ligado ao
   evento `PostToolUse` (matcher `"*"`). Cobre, em seções isoladas por
   subshell: rastro de edição (`Write`/`Edit`), rastro de leitura
@@ -124,11 +127,15 @@ checklist, do lado de fora (ver
 - `.claude/hooks/lib/convencao.sh` -- nove peças genéricas de
   convenção de projeto: descoberta do arquivo de instruções do
   projeto hospedeiro (sem adivinhar nome de arquivo), artefato com
-  template de caminho e dependência, ponteiro-só-aponta, último-da-
-  sequência de um escopo, padrão exigido ou proibido num recorte de
-  texto, sincronia de estado entre dois artefatos, portão de
-  julgamento com pergunta e frase de confirmação livres, branch
-  protegida por papel, e pendência resolvida que vira ponteiro. Toda
+  template de caminho e dependência de leitura (`depende-de=`) ou de
+  escrita de verdade (`depende-de-escrita=` -- exige o pai ter sido
+  editado nesta sessão, não só lido, ver
+  [decisions/0055](<../decisions/0055-dependencia-de-escrita-distingue-de-dependencia-de-leitura.md>)),
+  ponteiro-só-aponta, último-da-sequência de um escopo, padrão exigido
+  ou proibido num recorte de texto, sincronia de estado entre dois
+  artefatos, portão de julgamento com pergunta e frase de confirmação
+  livres, branch protegida por papel, e pendência resolvida que vira
+  ponteiro. Toda
   declaração mora no arquivo de instruções do projeto hospedeiro
   (localizado por `instructions_file_path`), dentro de um bloco
   marcado por par de comentário HTML -- um bloco por peça; o módulo
@@ -170,18 +177,29 @@ checklist, do lado de fora (ver
   tomadas antes deste módulo existir como módulo — ver
   [`tasks.md`](tasks.md).
 - `.claude/agents/` -- um assistente por assunto que depende de
-  julgamento, chamado manualmente (ver
-  [decisions/0020](<../decisions/0020-revisao-de-pr-por-assistentes-chamados-manualmente.md>)):
+  julgamento, chamado manualmente ou por um gancho `command` que exige
+  prova fresca de execução (ver
+  [decisions/0020](<../decisions/0020-revisao-de-pr-por-assistentes-chamados-manualmente.md>)
+  e
+  [decisions/0057](<../decisions/0057-ganchos-de-julgamento-restantes-chamam-subagente-real.md>)):
   `revisor-referencias-cruzadas.md`, `revisor-testes.md`,
   `revisor-visao-de-conjunto.md`, `revisor-valores-fixos.md` -- o que
   cada um olha está descrito no próprio arquivo dele, fonte única.
   `fiscal-claude-md.md`, já existente antes desta rodada, cobre outro
-  papel (retrato do meio de uma tarefa, não revisão de PR). Todos os
-  cinco, assim como os ganchos `agent` acima, descobrem a convenção
-  declarada do projeto hospedeiro via `lib/convencao.sh` (Bash) em vez
-  de nome fixo -- a branch de integração usada nos quatro revisores de
-  PR é resolvida por `git symbolic-ref --short refs/remotes/origin/HEAD`,
-  nunca assumida -- ver decisions/0051.
+  papel (retrato do meio de uma tarefa, não revisão de PR).
+  `auditor-final.md` (chamado por `stop_auditor_final_check.sh` quando
+  falta prova fresca) relê o arquivo de instruções do projeto do zero,
+  lendo o transcript em pedaços quando ele for grande demais pra uma
+  chamada só de Read. `revisor-conteudo-duplicado.md` (chamado por
+  `dispatch_pretooluse.sh` quando falta prova fresca pro escopo
+  editado) confere duplicação de conteúdo só dentro do MESMO escopo da
+  edição atual -- mais estreito que `revisor-referencias-cruzadas.md`,
+  que cobre o PR inteiro contra o repositório todo. Todos os sete,
+  descobrem a convenção declarada do projeto hospedeiro via
+  `lib/convencao.sh` (Bash) em vez de nome fixo -- a branch de
+  integração usada nos quatro revisores de PR é resolvida por
+  `git symbolic-ref --short refs/remotes/origin/HEAD`, nunca assumida
+  -- ver decisions/0051.
 - `.claude/skills/revisar-pr/` -- comando que chama os quatro
   revisores acima de uma vez, em paralelo. Cada um também pode ser
   chamado sozinho, pelo nome, numa conversa normal.
@@ -202,4 +220,5 @@ checklist, do lado de fora (ver
 | 0.11.0 | 19-12-2026 | Acrescentado `.claude/hooks/lib/convencao.sh` (sete peças genéricas de convenção de projeto) à lista de arquivos. | Resolução de [decisions/0039](<../decisions/0039-marcador-dedicado-descobre-arquivo-de-instrucoes-do-hospedeiro.md>) a [decisions/0049](<../decisions/0049-commit-msg-nativo-generalizado-exceto-estrutura-de-bullets.md>) |
 | 0.12.0 | 19-12-2026 | Doze scripts por responsabilidade dos eventos `PreToolUse`/`PostToolUse` substituídos por dois despachantes únicos (`dispatch_pretooluse.sh`, `dispatch_posttooluse.sh`); lista de arquivos e "Consumido por" de `lib/convencao.sh` atualizadas. | Resolução de [decisions/0050](<../decisions/0050-despachante-unico-por-evento-substitui-script-por-responsabilidade.md>) |
 | 0.13.0 | 19-12-2026 | Os quatro ganchos `agent` e os cinco assistentes em `.claude/agents/` passam a descobrir a convenção declarada via `lib/convencao.sh` (Bash) em tempo de execução, em vez de nome de pasta/documento/branch fixo no prompt. | Resolução de [decisions/0051](<../decisions/0051-ganchos-de-julgamento-e-revisores-de-pr-descobrem-convencao-em-tempo-de-execucao.md>) |
+| 0.15.0 | 19-12-2026 | Nenhum gancho nativo `"type": "agent"` sobra no módulo -- os dois papéis restantes (auditor final; conteúdo repetido) passam a exigir subagente real, acionado por gancho `command` que confere prova fresca em disco; dois assistentes novos (`auditor-final.md`, `revisor-conteudo-duplicado.md`); dois ganchos de julgamento inúteis removidos (checador geral do `Stop`, termo técnico); peça 2 ganha `depende-de-escrita=`. | Resolução de [decisions/0055](<../decisions/0055-dependencia-de-escrita-distingue-de-dependencia-de-leitura.md>) a [decisions/0057](<../decisions/0057-ganchos-de-julgamento-restantes-chamam-subagente-real.md>) |
 | 0.14.0 | 19-12-2026 | Duas peças novas em `lib/convencao.sh` (branch protegida por papel; pendência resolvida vira ponteiro), nove no total; `statusline.sh`, `stop_fact_check.sh`, `worktree_create_setup.sh`, `post_enterworktree_fix.sh` e os hooks nativos `scripts/hooks/pre-push`/`pre-rebase` passam a consumi-las, em vez de nome de branch fixo. | Resolução de [decisions/0052](<../decisions/0052-pendencia-resolvida-vira-ponteiro-declaravel.md>) a [decisions/0054](<../decisions/0054-mitigacao-da-lacuna-entre-portao-de-codigo-e-escolha-real.md>) |

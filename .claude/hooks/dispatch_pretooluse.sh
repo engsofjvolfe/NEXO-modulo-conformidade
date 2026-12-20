@@ -278,6 +278,19 @@ if [[ -n "$FILE_PATH" ]]; then
   fi
 fi
 
+# 5b) Dependencia que exige ESCRITA do pai, nao so leitura (peca 2,
+# depende-de-escrita=) -- mecanico, nunca pergunta a uma IA se a
+# escrita "era necessaria": so confere se o pai foi de fato editado
+# nesta sessao, neste escopo. Quem decide liberar sem editar o pai e
+# sempre a pessoa, via AUTORIZO-TRAVA.
+if [[ -n "$FILE_PATH" ]]; then
+  PAI_NAO_ESCRITO=$(artefato_pai_nao_escrito "$REL_PATH")
+  if [[ -n "$PAI_NAO_ESCRITO" ]]; then
+    read -r PAI_ESCRITA_ID PAI_ESCRITA_CAMINHO <<< "$PAI_NAO_ESCRITO"
+    block "ordem de escrita" "editando $FILE_PATH, que depende de '$PAI_ESCRITA_ID' ($PAI_ESCRITA_CAMINHO, declarado via depende-de-escrita= no arquivo de instruções) ter sido ESCRITO nesta sessão -- só leitura não basta aqui. Escreva $PAI_ESCRITA_CAMINHO antes, ou, se nada precisava mudar nele desta vez, use AUTORIZO-TRAVA: <motivo>."
+  fi
+fi
+
 # 6) Ultimo-do-escopo (peca 4).
 if [[ -n "$FILE_PATH" ]]; then
   ULTIMO_VIOLADO=$(artefato_ultimo_do_escopo_violado "$REL_PATH")
@@ -325,6 +338,36 @@ if [[ -n "$FILE_PATH" ]]; then
     CONFIRMACAO=$(portao_campo "$PORTAO_LINHA" "confirmacao")
     block "portão '$PORTAO_ID'" "${PERGUNTA:-confirme antes de continuar.} Se estiver tudo certo, responda com a frase exata '$CONFIRMACAO'; se isso for engano, use AUTORIZO-TRAVA: <motivo>."
   done < <(portao_casar_arquivo "$REL_PATH")
+fi
+
+# 18) Conteudo repetido entre documentos do mesmo escopo -- segunda
+# opiniao de verdade, chamada como subagente (ferramenta Agent comum,
+# nunca gancho "agent" nativo -- esse perde acesso a ferramenta no modo
+# automatico, achado ao vivo). Sem prova fresca (registro gravado so
+# pelo subagente revisor-conteudo-duplicado, mais novo que a ultima
+# edicao deste escopo), bloqueia e instrui a chamar o subagente.
+if [[ -n "$NEW_FRAGMENT" && -n "$ARTEFATO_ID" ]] && ! is_authorized; then
+  ULTIMA_EDICAO_ESCOPO=""
+  if [[ -s "$EDIT_LOG" ]]; then
+    while IFS= read -r LINHA_LOG; do
+      [[ -z "$LINHA_LOG" ]] && continue
+      TS_LOG=$(echo "$LINHA_LOG" | awk '{print $1}')
+      CAMINHO_LOG=$(echo "$LINHA_LOG" | cut -d' ' -f2-)
+      MATCH_LOG=$(artefato_casar_caminho "$CAMINHO_LOG")
+      [[ -z "$MATCH_LOG" ]] && continue
+      read -r _ ESCOPO_LOG <<< "$MATCH_LOG"
+      [[ "$ESCOPO_LOG" == "$ARTEFATO_ESCOPO" ]] && ULTIMA_EDICAO_ESCOPO="$TS_LOG"
+    done < "$EDIT_LOG"
+  fi
+  if [[ -n "$ULTIMA_EDICAO_ESCOPO" ]]; then
+    ULTIMA_REVISAO_ESCOPO=""
+    if [[ -s "$CONTEUDO_REPETIDO_LOG" ]]; then
+      ULTIMA_REVISAO_ESCOPO=$(grep -F " ${ARTEFATO_ESCOPO}" "$CONTEUDO_REPETIDO_LOG" | tail -n 1 | awk '{print $1}')
+    fi
+    if [[ -z "$ULTIMA_REVISAO_ESCOPO" || "$ULTIMA_REVISAO_ESCOPO" < "$ULTIMA_EDICAO_ESCOPO" ]]; then
+      block "conteúdo repetido" "nenhuma checagem de conteúdo repetido, mais nova que a última edição do escopo '$ARTEFATO_ESCOPO', registrada em $CONTEUDO_REPETIDO_LOG. Chame agora o subagente 'revisor-conteudo-duplicado' (ferramenta Agent) pra este escopo -- ele grava a prova sozinho ao terminar. Se não houver nada a checar, use AUTORIZO-TRAVA: <motivo>."
+    fi
+  fi
 fi
 
 exit 0
@@ -415,6 +458,11 @@ for f in $STAGED_FILES; do
   if [[ -n "$PAI_NAO_FRESCO" ]]; then
     read -r PAI_ID PAI_CAMINHO <<< "$PAI_NAO_FRESCO"
     block "ordem de escrita" "$f depende de '$PAI_ID' ($PAI_CAMINHO, declarado via depende-de= no arquivo de instruções), sem leitura fresca dele nesta sessão. Se isso for engano, use AUTORIZO-TRAVA: <motivo>."
+  fi
+  PAI_NAO_ESCRITO=$(artefato_pai_nao_escrito "$f")
+  if [[ -n "$PAI_NAO_ESCRITO" ]]; then
+    read -r PAI_ESCRITA_ID PAI_ESCRITA_CAMINHO <<< "$PAI_NAO_ESCRITO"
+    block "ordem de escrita" "$f depende de '$PAI_ESCRITA_ID' ($PAI_ESCRITA_CAMINHO, declarado via depende-de-escrita= no arquivo de instruções) ter sido escrito nesta sessão -- só leitura não basta aqui. Se nada precisava mudar nele, use AUTORIZO-TRAVA: <motivo>."
   fi
 done
 

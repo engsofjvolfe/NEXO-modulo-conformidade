@@ -4,7 +4,7 @@
 |---|---|
 | Módulo | Conformidade |
 | Documento | Concept |
-| Versão | 0.9.0 |
+| Versão | 0.10.0 |
 | Data | 19-12-2026 |
 | Licença | Todos os direitos reservados — ver [LICENSE](../LICENSE) |
 
@@ -136,23 +136,21 @@ arquivo de instruções pra bater com o que o gancho já faz.
 
 ## Limites reconhecidos
 
-*Em resumo:* quatro pontos ficam sem garantia técnica plena, cada um
-por um motivo específico — dois sem solução possível (provar
-entendimento genuíno; confirmar que um teste manual, o preview
-isolado, funcionou de verdade), um terceiro que depende de uma
-configuração da sessão que este módulo não controla, um quarto que
-depende de entender semântica de código (se uma escolha real entre
-alternativas aconteceu), nunca só fato mecânico: os quatro ganchos
-decididos por IA que ainda
-existem (revisão de edição de documento, duas checagens do fim da
-resposta, checagem de idioma/emoji) só têm acesso real a ferramenta
-quando a sessão principal não está no modo automático (a configuração
-do próprio Claude Code que decide sozinha, sem perguntar, se cada ação
-pode rodar) — confirmado ao vivo mais de uma vez. Motivo completo,
-incluindo os dois ganchos removidos por completo (revisão de commit,
-revisão de início do teste no preview) e a correção do formato de
-resposta dos quatro que restam, em
-[decisions/0014](<../decisions/0014-remocao-dos-ganchos-tipo-agent-substituidos-por-script-mais-confirmacao.md>).
+*Em resumo:* três pontos ficam sem garantia técnica plena, cada um por
+um motivo específico — dois sem solução possível (provar entendimento
+genuíno; confirmar que um teste manual, o preview isolado, funcionou
+de verdade), um terceiro que depende de entender semântica de código
+(se uma escolha real entre alternativas aconteceu), nunca só fato
+mecânico. Um quarto ponto, antes registrado aqui (acesso a ferramenta
+de gancho `agent` dependente do modo automático da sessão), deixou de
+ser um limite deste módulo: nenhum gancho nativo `"type": "agent"`
+sobra nele -- os dois papéis que ainda dependiam de segunda opinião de
+IA (auditor final; conteúdo repetido entre documentos) passam a exigir
+um SUBAGENTE de verdade (ferramenta Agent comum, nunca gancho nativo),
+chamado por um script comum que só confere, mecanicamente, se existe
+prova fresca em disco -- nunca afetado pelo modo automático da sessão,
+porque nunca dispara a sub-sessão que perdia acesso. Motivo completo:
+[decisions/0057](<../decisions/0057-ganchos-de-julgamento-restantes-chamam-subagente-real.md>).
 
 **Provar entendimento genuíno.** Dá pra forçar a ação -- reler o
 arquivo antes de editar -- mas não dá pra garantir que quem leu
@@ -184,23 +182,6 @@ aparece quando código muda, mesmo sem documento tocado junto (ver
 humano; o mecanismo nunca decide sozinho se a escolha foi real. Motivo
 completo: [decisions/0054](<../decisions/0054-mitigacao-da-lacuna-entre-portao-de-codigo-e-escolha-real.md>).
 
-**Bloqueio real de gancho `agent`/`prompt` no evento `Stop`, e acesso a
-ferramenta dependente do modo da sessão.** Pesquisa direta na
-documentação oficial do Claude Code confirma o formato de resposta
-certo pra gancho `agent`/`prompt` em qualquer evento (`{"ok": true}`
-ou `{"ok": false, "reason": "..."}`, nunca o formato de um gancho
-`command`, defeito já corrigido em todos -- ver
-[decisions/0014](<../decisions/0014-remocao-dos-ganchos-tipo-agent-substituidos-por-script-mais-confirmacao.md>)),
-mas continua marcando o bloqueio de verdade no evento `Stop` como
-experimental, sem exemplo confirmado. Some-se a isso um segundo
-limite, confirmado ao vivo: mesmo com o formato certo, um gancho
-`agent` só tem acesso real a ferramenta quando a sessão principal não
-está no modo automático -- com o modo automático ligado, a checagem
-roda sem conseguir ler nada, na prática decorativa. A garantia real,
-no evento `Stop`, independente de modo, é só `stop_fact_check.sh`
-(gancho comum, sem IA, `exit 2` confirmado). Pendência de confirmação
-ao vivo, fora do modo automático, em [tasks.md](tasks.md).
-
 ## Controle de versão
 
 | Versão | Data | Alteração | Origem da alteração |
@@ -214,3 +195,4 @@ ao vivo, fora do modo automático, em [tasks.md](tasks.md).
 | 0.7.0 | 19-12-2026 | Limites reconhecidos: referência a um script específico trocada pela descrição do papel (independente de quantos arquivos ou qual despachante o implementa). | Resolução de [decisions/0050](<../decisions/0050-despachante-unico-por-evento-substitui-script-por-responsabilidade.md>) |
 | 0.8.0 | 19-12-2026 | Escopo: princípio "zero opinião de projeto" estendido aos quatro ganchos tipo `agent` e aos assistentes em `.claude/agents/`, que passam a descobrir a convenção declarada em tempo de execução. | Resolução de [decisions/0051](<../decisions/0051-ganchos-de-julgamento-e-revisores-de-pr-descobrem-convencao-em-tempo-de-execucao.md>) |
 | 0.9.0 | 19-12-2026 | Escopo: duas peças novas (branch protegida por papel; pendência resolvida vira ponteiro), nove no total -- toda citação restante de `CLAUDE.md`/nome de branch fixo em `concept.md` trocada por referência genérica ao arquivo de instruções do projeto hospedeiro. Limites reconhecidos: quarto ponto acrescentado (escolha real sem documento tocado, mitigada por portão de contagem sobre código, nunca garantida por completo). | Resolução de [decisions/0052](<../decisions/0052-pendencia-resolvida-vira-ponteiro-declaravel.md>) a [decisions/0054](<../decisions/0054-mitigacao-da-lacuna-entre-portao-de-codigo-e-escolha-real.md>) |
+| 0.10.0 | 19-12-2026 | Limites reconhecidos: limite de acesso a ferramenta no modo automático deixa de existir -- nenhum gancho nativo `agent` sobra no módulo; os dois papéis que ainda dependiam de segunda opinião de IA passam a chamar subagente real, nunca gancho nativo. Dois ganchos de julgamento (checador geral do `Stop`; termo técnico) removidos por inutilidade confirmada pelo condutor. Peça 2 ganha `depende-de-escrita=`, distinta de `depende-de=` (leitura). | Resolução de [decisions/0055](<../decisions/0055-dependencia-de-escrita-distingue-de-dependencia-de-leitura.md>) a [decisions/0057](<../decisions/0057-ganchos-de-julgamento-restantes-chamam-subagente-real.md>) |

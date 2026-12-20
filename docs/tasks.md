@@ -4,7 +4,7 @@
 |---|---|
 | Módulo | Conformidade |
 | Documento | Tasks |
-| Versão | 0.31.0 |
+| Versão | 0.32.0 |
 | Data | 19-12-2026 |
 | Licença | Todos os direitos reservados — ver [LICENSE](../LICENSE) |
 
@@ -31,6 +31,21 @@
 - [Controle de versão](#controle-de-versão)
 
 ## Em aberto
+
+- [ ] **Confirmar ao vivo, numa sessão nova, `depende-de-escrita=`
+      (peça 2) e a chamada real de subagente via `AUTORIZO-TRAVA`
+      (decisions/0055, 0057).**
+
+      *Resumo simples:* testado isolado -- direto na função
+      `artefato_pai_nao_escrito`, com estado de edição fabricado na
+      ficha da sessão, nunca dentro do fluxo real de uma ferramenta.
+
+      *Detalhe técnico:* confirmar, numa sessão nova, com
+      `depende-de-escrita=` declarado: (1) editar o filho sem o pai ter
+      sido escrito (só lido, ou nem isso) bloqueia, citando o id certo;
+      (2) escrever o pai primeiro libera a edição do filho; (3)
+      `AUTORIZO-TRAVA: <motivo>` libera sem escrever, quando não havia
+      nada a registrar naquela etapa.
 
 - [ ] **Confirmar ao vivo, numa sessão nova, as sete peças genéricas de
       convenção de projeto acrescentadas em 19-12-2026.**
@@ -96,29 +111,42 @@
       *Detalhe técnico:* ver
       [decisions/0050](<../decisions/0050-despachante-unico-por-evento-substitui-script-por-responsabilidade.md>).
 
-- [ ] **Confirmar ao vivo, numa sessão nova, os quatro ganchos `agent`
-      e os cinco assistentes de `.claude/agents/` generalizados em
-      19-12-2026 (decisions/0051).**
+- [ ] **Confirmar ao vivo, numa sessão nova, os assistentes de
+      `.claude/agents/` generalizados em 19-12-2026 (decisions/0051), e
+      os dois ganchos `command` que agora exigem subagente real em vez
+      de gancho nativo (decisions/0057).**
 
-      *Resumo simples:* a descoberta de convenção (`artefatos_linhas`,
-      `sincronias_linhas`, resolução de branch de integração) foi
-      testada isolada -- direto, fora do fluxo real de um gancho ou de
-      uma chamada de assistente, contra uma cópia de teste de um
-      projeto hospedeiro real. Nenhum dos quatro ganchos `agent` nem os
-      cinco assistentes foi visto decidindo de verdade dentro do fluxo
-      real (mesma limitação de sempre, ver
+      *Resumo simples:* os quatro ganchos `agent` nativos citados na
+      versão original desta pendência não existem mais -- removidos ou
+      convertidos em decisions/0056/0057, depois de um bloqueio real,
+      sem saída, confirmado ao vivo pelo condutor (ver
+      [pitfalls.md](<pitfalls.md#2026-12-19-gancho-agent-trava-sozinho-quando-transcript-fica-grande-demais>)).
+      A descoberta de convenção (`artefatos_linhas`, `sincronias_linhas`,
+      resolução de branch de integração) foi testada isolada -- direto,
+      fora do fluxo real de um gancho ou de uma chamada de assistente,
+      contra uma cópia de teste de um projeto hospedeiro real. Nenhum
+      dos sete assistentes, nem os dois ganchos `command` novos
+      (`stop_auditor_final_check.sh`,
+      checagem de conteúdo repetido dentro de `dispatch_pretooluse.sh`),
+      foi visto rodando de verdade dentro do fluxo real (mesma
+      limitação de sempre, ver
       [pitfalls.md](<pitfalls.md#2026-08-27-configuracao-de-ganchos-nao-recarrega-na-mesma-sessao>)).
 
       *Detalhe técnico:* confirmar, numa sessão nova, dentro de um
       projeto hospedeiro real com artefatos/sincronias declarados: (1)
-      o bloco `Write|Edit` resolve id/escopo certo a partir do
-      `file_path` de verdade, e os julgamentos A/B/C disparam só
-      quando a convenção descoberta indicar; (2) os quatro revisores de
+      editar um artefato declarado SEM registro fresco de
+      `revisor-conteudo-duplicado` bloqueia, citando o escopo certo, e
+      chamar o subagente de verdade (ferramenta Agent) grava a prova,
+      liberando a próxima tentativa; (2) terminar a resposta, com
+      edição real na sessão e sem registro fresco de `auditor-final`,
+      bloqueia, e chamar o subagente libera; (3) os quatro revisores de
       PR e o skill `/revisar-pr` resolvem a branch de integração via
-      `git symbolic-ref`, sem assumir `develop`/`main`; (3)
+      `git symbolic-ref`, sem assumir `develop`/`main`; (4)
       `fiscal-claude-md` monta o retrato de progresso citando os ids
       descobertos, não nome fixo. Ver
-      [decisions/0051](<../decisions/0051-ganchos-de-julgamento-e-revisores-de-pr-descobrem-convencao-em-tempo-de-execucao.md>).
+      [decisions/0051](<../decisions/0051-ganchos-de-julgamento-e-revisores-de-pr-descobrem-convencao-em-tempo-de-execucao.md>)
+      e
+      [decisions/0057](<../decisions/0057-ganchos-de-julgamento-restantes-chamam-subagente-real.md>).
 
 - [ ] **Confirmar ao vivo, numa sessão nova, as duas peças novas
       (branch protegida por papel; pendência resolvida vira ponteiro,
@@ -218,28 +246,6 @@
       verdade (decisions/0003); (4) o gancho de `Stop` pergunta sobre
       instrução do usuário esquecida quando existir uma de verdade
       (decisions/0004).
-
-- [ ] **Confirmar ao vivo, com o modo automático da sessão desligado
-      (desligamento feito em 28-08-2026), que os quatro ganchos
-      decididos por IA que ainda existem (revisão de edição de
-      documento, duas checagens do fim da resposta, checagem de
-      idioma/emoji) conseguem usar ferramenta de verdade.**
-
-      *Resumo simples:* mesmo com o formato de resposta corrigido, os
-      quatro continuaram sem conseguir ler nada enquanto o modo
-      automático estava ligado -- confirmado ao vivo mais de uma vez,
-      em 28-08-2026. O modo automático foi desligado no fim daquele
-      dia, mas a confirmação de que isso resolve o problema de verdade
-      ainda não aconteceu.
-
-      *Detalhe técnico:* ver
-      [decisions/0014](<../decisions/0014-remocao-dos-ganchos-tipo-agent-substituidos-por-script-mais-confirmacao.md>)
-      e o achado correspondente em
-      [findings.md](<findings.md#2026-08-28-modo-automatico-da-sessao-nega-ferramenta-a-gancho-agent>).
-      Confirmar numa resposta real, com o modo automático desligado,
-      que pelo menos um dos quatro consegue rodar um comando (`cat`,
-      `git status`) e usar o resultado na decisão -- não só imprimir o
-      formato de resposta certo.
 
 - [ ] **Confirmar de ponta a ponta, numa sessão nova, os mecanismos
       corrigidos em 28-08-2026 (bloqueio real dos ganchos de
@@ -488,6 +494,16 @@
 
 ## Resolvidas
 
+- [x] **Confirmar ao vivo, com o modo automático da sessão desligado,
+      que os ganchos decididos por IA conseguem usar ferramenta de
+      verdade.** Resolvido de outra forma -- a pendência deixou de
+      fazer sentido: nenhum gancho nativo `"type": "agent"` sobra no
+      módulo (dois removidos por inutilidade, decisions/0056; dois
+      convertidos pra exigir subagente real, decisions/0057) -- o
+      limite de acesso a ferramenta sob modo automático era específico
+      desse tipo de gancho, que não existe mais. Ver
+      [decisions/0057](<../decisions/0057-ganchos-de-julgamento-restantes-chamam-subagente-real.md>).
+
 - [x] **Avaliar se o lembrete do evento `SessionStart` (matcher
       `compact`) deveria parar de citar `CLAUDE.md`, `develop`/`main`
       e `handoff.md` por nome fixo.** Resolvido -- decisão explícita:
@@ -629,3 +645,4 @@
 | 0.29.0 | 19-12-2026 | Duas pendências novas acrescentadas, fora de escopo de toda esta rodada: mecanizar a transição de pendência resolvida pra ponteiro de ADR; avaliar a lacuna entre conformidade real e conformidade-proxy nos mecanismos já existentes. | Frentes identificadas na auditoria que também deu origem ao contrato de convenção central (decisions/0039 a 0050), deferidas desde o início |
 | 0.30.0 | 19-12-2026 | Pendência de decidir sobre `.claude/agents/*.md`/prompt de gancho `agent` resolvida, movida pra Resolvidas; pendência nova acrescentada: confirmação ao vivo dos quatro ganchos `agent` e cinco assistentes generalizados; pendência nova acrescentada, fora de escopo desta rodada: lembrete do `SessionStart` (`compact`) ainda cita nome fixo de projeto. | Resolução de [decisions/0051](<../decisions/0051-ganchos-de-julgamento-e-revisores-de-pr-descobrem-convencao-em-tempo-de-execucao.md>) |
 | 0.31.0 | 19-12-2026 | Três pendências resolvidas, movidas pra Resolvidas (lembrete do `SessionStart`; mecanizar pendência-vira-ADR; lacuna real-vs-proxy); pendência nova acrescentada: confirmação ao vivo das duas peças novas (branch protegida, pendência resolvida) e dos oito arquivos adicionais corrigidos na mesma auditoria de agnosticismo. | Resolução de [decisions/0052](<../decisions/0052-pendencia-resolvida-vira-ponteiro-declaravel.md>) a [decisions/0054](<../decisions/0054-mitigacao-da-lacuna-entre-portao-de-codigo-e-escolha-real.md>) |
+| 0.32.0 | 19-12-2026 | Pendência de confirmação do modo automático sem ganchos `agent` resolvida, movida pra Resolvidas (deixou de fazer sentido -- nenhum gancho nativo `agent` sobra); pendência dos quatro ganchos `agent`/cinco assistentes reescrita pra citar os dois ganchos `command` novos, que exigem subagente real; pendência nova acrescentada: confirmação ao vivo de `depende-de-escrita=`. | Resolução de [decisions/0055](<../decisions/0055-dependencia-de-escrita-distingue-de-dependencia-de-leitura.md>) a [decisions/0057](<../decisions/0057-ganchos-de-julgamento-restantes-chamam-subagente-real.md>) |

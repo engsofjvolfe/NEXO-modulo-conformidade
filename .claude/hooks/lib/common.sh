@@ -60,6 +60,8 @@ init_session_state() {
   READ_LOG="${SESSION_STATE_DIR}/read-log.txt"
   PARTIAL_READ_LOG="${SESSION_STATE_DIR}/partial-read-log.txt"
   BASH_COMMAND_LOG="${SESSION_STATE_DIR}/bash-command-log.txt"
+  AUDITOR_FINAL_LOG="${SESSION_STATE_DIR}/auditor-final-log.txt"
+  CONTEUDO_REPETIDO_LOG="${SESSION_STATE_DIR}/conteudo-repetido-log.txt"
   mkdir -p "$CONFIRM_DIR" "$PENDING_QUESTION_DIR"
 }
 

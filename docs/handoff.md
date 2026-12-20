@@ -4,7 +4,7 @@
 |---|---|
 | Módulo | Conformidade |
 | Documento | Handoff |
-| Versão | 0.32.0 |
+| Versão | 0.33.0 |
 | Data | 19-12-2026 |
 | Licença | Todos os direitos reservados — ver [LICENSE](../LICENSE) |
 
@@ -251,6 +251,20 @@
 - [GUIA-RAPIDO.md](<../GUIA-RAPIDO.md>) — guia de configuração em
   linguagem simples, sem termo técnico, pra qualquer pessoa ou agente
   configurar o módulo sozinho.
+- [decisions/0055-dependencia-de-escrita-distingue-de-dependencia-de-leitura.md](<../decisions/0055-dependencia-de-escrita-distingue-de-dependencia-de-leitura.md>) —
+  peça 2 ganha `depende-de-escrita=`, distinta de `depende-de=`
+  (leitura).
+- [decisions/0056-dois-ganchos-de-julgamento-removidos-por-inutilidade.md](<../decisions/0056-dois-ganchos-de-julgamento-removidos-por-inutilidade.md>) —
+  checador geral do `Stop` e checagem de termo técnico removidos, sem
+  substituto, por inutilidade confirmada.
+- [decisions/0057-ganchos-de-julgamento-restantes-chamam-subagente-real.md](<../decisions/0057-ganchos-de-julgamento-restantes-chamam-subagente-real.md>) —
+  nenhum gancho nativo `"type": "agent"` sobra no módulo -- auditor
+  final e conteúdo repetido passam a exigir subagente real, chamado
+  pela ferramenta Agent, nunca gancho nativo.
+- [pitfalls.md](<pitfalls.md#2026-12-19-gancho-agent-trava-sozinho-quando-transcript-fica-grande-demais>) —
+  achado ao vivo que motivou a correção: gancho `agent` trava sozinho
+  com transcript grande, somado ao limite já conhecido de modo
+  automático.
 - [tasks.md, Em aberto](<tasks.md#em-aberto>) — pendências abertas,
   todas com data explícita, nunca "hoje" ou "esta sessão".
 
@@ -264,12 +278,15 @@ controle de versão; ver
 
 - [tasks.md, Em aberto](<tasks.md#em-aberto>) — pendências abertas,
   todas de confirmação ao vivo numa sessão nova (nove peças genéricas,
-  dois despachantes, quatro ganchos `agent`/cinco assistentes, branch
-  protegida, pendência resolvida) -- nenhuma frente de desenho segue
-  deferida: as três pendências estruturais desta rodada (hardcode no
-  lembrete de `SessionStart` e mais oito arquivos; pendência-vira-ADR;
-  lacuna real-vs-proxy) foram todas resolvidas, ver decisions/0052 a
-  0054. Quem for configurar um projeto hospedeiro pela primeira vez
+  incluindo `depende-de-escrita=`; dois despachantes; sete
+  assistentes e os dois ganchos `command` que exigem subagente real;
+  branch protegida; pendência resolvida) -- nenhuma frente de desenho
+  segue deferida: as três pendências estruturais da rodada anterior
+  (hardcode no lembrete de `SessionStart` e mais oito arquivos;
+  pendência-vira-ADR; lacuna real-vs-proxy) e o bloqueio real de
+  gancho `agent` sob modo automático (nunca resolvido antes, só
+  mitigado) foram todos resolvidos nesta rodada, ver decisions/0055 a
+  0057. Quem for configurar um projeto hospedeiro pela primeira vez
   começa por [GUIA-RAPIDO.md](<../GUIA-RAPIDO.md>), não por
   `COMO-USAR.md` (referência técnica completa).
 
@@ -310,3 +327,4 @@ controle de versão; ver
 | 0.30.0 | 19-12-2026 | Próximo passo reescrito pra citar as três frentes deferidas desde o início desta generalização (hardcode de `.claude/agents`, transição de pendência pra ADR, lacuna real-vs-proxy), em vez de pendências antigas já resolvidas. | Registro das duas pendências novas em `tasks.md` |
 | 0.31.0 | 19-12-2026 | Acrescentado ponteiro para decisions/0051 e o achado novo de findings.md; próximo passo atualizado. | Resolução de [decisions/0051](<../decisions/0051-ganchos-de-julgamento-e-revisores-de-pr-descobrem-convencao-em-tempo-de-execucao.md>) |
 | 0.32.0 | 19-12-2026 | Acrescentados ponteiros para decisions/0052 a 0054, os dois achados novos de findings.md e `GUIA-RAPIDO.md`; próximo passo reescrito -- nenhuma frente estrutural segue deferida. | Resolução de [decisions/0052](<../decisions/0052-pendencia-resolvida-vira-ponteiro-declaravel.md>) a [decisions/0054](<../decisions/0054-mitigacao-da-lacuna-entre-portao-de-codigo-e-escolha-real.md>) |
+| 0.33.0 | 19-12-2026 | Acrescentados ponteiros para decisions/0055 a 0057 e a armadilha nova de pitfalls.md; próximo passo reescrito -- o bloqueio real de gancho `agent` sob modo automático, nunca resolvido antes (só mitigado), foi resolvido de vez removendo todo gancho nativo desse tipo. | Resolução de [decisions/0055](<../decisions/0055-dependencia-de-escrita-distingue-de-dependencia-de-leitura.md>) a [decisions/0057](<../decisions/0057-ganchos-de-julgamento-restantes-chamam-subagente-real.md>) |

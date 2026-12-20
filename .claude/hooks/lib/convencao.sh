@@ -102,7 +102,7 @@ portao_campo() { convencao_campo "$1" "$2"; }
 #
 # Bloco: <!-- conformidade-artefatos-inicio --> / -fim -->.
 #
-# artefato: <id> caminho=<caminho-modelo-com-{escopo}> [depende-de=<id>[,<id>...]] [so-ponteiro=sim [so-ponteiro-estrita=bloqueio]] [ultimo-do-escopo=sim]
+# artefato: <id> caminho=<caminho-modelo-com-{escopo}> [depende-de=<id>[,<id>...]] [depende-de-escrita=<id>[,<id>...]] [so-ponteiro=sim [so-ponteiro-estrita=bloqueio]] [ultimo-do-escopo=sim]
 # artefato: <id> comando=<regex-do-comando> [depende-de=<id>[,<id>...]]
 #
 # Casamento usa ordem de declaração, primeiro-que-bate-vence -- o
@@ -110,6 +110,13 @@ portao_campo() { convencao_campo "$1" "$2"; }
 # catálogo(s) com "/**". Template malformado (zero ou mais de um
 # {escopo}) não é validado em tempo de leitura -- tende a não casar
 # nada (falha fechada).
+#
+# depende-de= exige leitura fresca do pai; depende-de-escrita= exige
+# que o pai tenha sido de fato ESCRITO (Write/Edit) nesta sessão, não
+# só lido -- pro caso em que o fluxo do projeto hospedeiro exige que
+# uma etapa seja efetivamente feita, não só revisitada. Os dois campos
+# convivem, em ids diferentes da mesma declaração; nenhum substitui o
+# outro.
 
 artefatos_linhas() {
   instructions_section "artefatos"
@@ -217,6 +224,19 @@ artefato_pais() {
   echo "$valor" | tr ',' '\n'
 }
 
+# Lista (uma por linha) dos ids em depende-de-escrita= do artefato
+# indicado -- irmão de artefato_pais, campo separado: um projeto pode
+# exigir só leitura fresca de um pai (depende-de=) e exigir escrita de
+# verdade de outro (depende-de-escrita=), nunca os dois no mesmo id.
+artefato_pais_escrita() {
+  local id="$1" linha valor
+  linha=$(artefato_linha_por_id "$id")
+  [[ -z "$linha" ]] && return 0
+  valor=$(convencao_campo "$linha" "depende-de-escrita")
+  [[ -z "$valor" ]] && return 0
+  echo "$valor" | tr ',' '\n'
+}
+
 artefato_ultimo_do_escopo() {
   local id="$1" linha
   linha=$(artefato_linha_por_id "$id")
@@ -262,6 +282,34 @@ artefato_pai_nao_fresco() {
       return 0
     fi
   done < <(artefato_pais "$id")
+  return 0
+}
+
+# Irmão de artefato_pai_nao_fresco, pra depende-de-escrita= em vez de
+# depende-de=: em vez de exigir leitura fresca do pai, exige que o pai
+# tenha sido de fato ESCRITO (Write/Edit bem-sucedido) nesta sessão,
+# neste escopo -- reaproveita a mesma marca de edição que
+# artefato_ultimo_do_escopo_violado já usa (synthesis_age
+# "edicao.<escopo>.<id>", setada em dispatch_posttooluse.sh a cada
+# edição). Só leitura nunca satisfaz este gate -- é o ponto: o projeto
+# hospedeiro declarou que esta etapa exige ser feita de verdade, não
+# só revisitada. Primeiro pai não escrito: stdout "<id-pai>
+# <caminho-pai-resolvido>".
+artefato_pai_nao_escrito() {
+  local caminho_rel="$1"
+  local match id escopo pai caminho_pai
+  match=$(artefato_casar_caminho "$caminho_rel")
+  [[ -z "$match" ]] && return 0
+  read -r id escopo <<< "$match"
+  while IFS= read -r pai; do
+    [[ -z "$pai" ]] && continue
+    caminho_pai=$(artefato_caminho_resolvido "$pai" "$escopo")
+    [[ -z "$caminho_pai" ]] && continue
+    if [[ -z "$(synthesis_age "edicao.${escopo}.${pai}")" ]]; then
+      echo "$pai $caminho_pai"
+      return 0
+    fi
+  done < <(artefato_pais_escrita "$id")
   return 0
 }
 

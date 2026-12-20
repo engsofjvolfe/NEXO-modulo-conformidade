@@ -4,7 +4,7 @@
 |---|---|
 | Módulo | Conformidade |
 | Documento | Pitfalls |
-| Versão | 0.8.0 |
+| Versão | 0.9.0 |
 | Data | 19-12-2026 |
 | Licença | Todos os direitos reservados — ver [LICENSE](../LICENSE) |
 
@@ -258,6 +258,24 @@ função pra resolver `.claude/instrucoes-caminho` contra
 `CLAUDE_PROJECT_DIR`, nunca encontrava o arquivo de instruções em
 ambiente Linux antes desta correção.
 
+### 2026-12-19-gancho-agent-trava-sozinho-quando-transcript-fica-grande-demais
+
+Gancho nativo `"type": "agent"` que precisa ler o transcript inteiro
+da sessão (pra confirmar instrução cumprida, ou pra auditar tudo do
+zero) trava sozinho, sem rota de saída, quando esse arquivo já cresceu
+além do limite de uma chamada só da ferramenta Read -- confirmado ao
+vivo, erro colado numa conversa real: "Transcript file (2.5MB) exceeds
+Read tool[...] limit", repetido, reformulado, a cada tentativa de
+terminar a resposta, nunca avançando. Some-se a isso, na mesma
+sessão, o limite já conhecido de acesso a ferramenta sob modo
+automático (ver decisions/0014) -- as duas causas juntas criam um
+bloqueio sem saída prática além de `AUTORIZO-TRAVA`. Resolvido
+removendo o gancho nativo `agent` por completo pros dois papéis
+afetados, trocando por subagente real (ferramenta Agent comum, nunca
+sub-sessão de gancho nativo), que lê o transcript em pedaços
+(offset/limit) quando for grande -- ver
+[decisions/0057](<../decisions/0057-ganchos-de-julgamento-restantes-chamam-subagente-real.md>).
+
 ## Controle de versão
 
 | Versão | Data | Alteração | Origem da alteração |
@@ -271,3 +289,4 @@ ambiente Linux antes desta correção.
 | 0.7.0 | 10-09-2026 | Armadilha nova registrada (`.cwd` do gancho não acompanha `cd` escrito dentro do próprio comando -- só `EnterWorktree` move a sessão de verdade). | Reprodução ao vivo do relato de `pre_git_rules.sh` bloqueando commit legítimo numa worktree |
 | 0.7.0 | 07-09-2026 | Armadilha nova registrada (remoção do módulo do remoto apagou os arquivos de verdade da árvore de trabalho, não só do controle de versão -- recuperados do histórico do git). | Recuperação do módulo, ausente do disco desde a remoção em `3277638` |
 | 0.8.0 | 19-12-2026 | Armadilha nova registrada (divisão por `/` em bash descarta o campo vazio antes da primeira barra, quebrando `resolve_path_string` em caminho absoluto estilo Unix). | Implementação das sete peças genéricas de convenção de projeto |
+| 0.9.0 | 19-12-2026 | Armadilha nova registrada (gancho `agent` trava sozinho quando o transcript fica maior que o limite de uma chamada de Read, somado ao limite já conhecido de acesso a ferramenta no modo automático). | Resolução de [decisions/0057](<../decisions/0057-ganchos-de-julgamento-restantes-chamam-subagente-real.md>) |
