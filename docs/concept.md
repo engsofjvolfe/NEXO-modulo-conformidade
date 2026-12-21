@@ -4,7 +4,7 @@
 |---|---|
 | Módulo | Conformidade |
 | Documento | Concept |
-| Versão | 0.12.0 |
+| Versão | 0.13.0 |
 | Data | 21-12-2026 |
 | Licença | Todos os direitos reservados — ver [LICENSE](../LICENSE) |
 
@@ -160,10 +160,12 @@ um motivo específico — dois sem solução possível (provar entendimento
 genuíno; confirmar que um teste manual, o preview isolado, funcionou
 de verdade), um terceiro que depende de entender semântica de código
 (se uma escolha real entre alternativas aconteceu), nunca só fato
-mecânico. Os ganchos tipo `agent` que restam (julgamento de edição) e
-que precisam abrir arquivo passam, hoje, pelas mesmas travas que o
-módulo aplica à sessão principal -- ver [tasks.md](tasks.md); nenhum
-gancho lê a conversa inteira, nem chama subagente a mando de script.
+mecânico. Assistente (subagente, ou o verificador de um gancho tipo
+`agent`) que só lê passa pelas travas de leitura, e a leitura dele
+nunca conta como da sessão principal -- ver
+[decisions/0067](<../decisions/0067-assistente-so-lendo-passa-pelas-travas-de-leitura.md>);
+nenhum gancho lê a conversa inteira, nem chama subagente a mando de
+script.
 Motivo completo da forma atual:
 [decisions/0060](<../decisions/0060-unificacao-das-duas-versoes-paralelas-do-modulo.md>).
 
@@ -211,3 +213,4 @@ completo: [decisions/0054](<../decisions/0054-mitigacao-da-lacuna-entre-portao-d
 | 0.10.0 | 19-12-2026 | Limites reconhecidos: limite de acesso a ferramenta no modo automático deixa de existir -- nenhum gancho nativo `agent` sobra no módulo; os dois papéis que ainda dependiam de segunda opinião de IA passam a chamar subagente real, nunca gancho nativo. Dois ganchos de julgamento (checador geral do `Stop`; termo técnico) removidos por inutilidade confirmada pelo condutor. Peça 2 ganha `depende-de-escrita=`, distinta de `depende-de=` (leitura). | Resolução de [decisions/0055](<../decisions/0055-dependencia-de-escrita-distingue-de-dependencia-de-leitura.md>) a [decisions/0057](<../decisions/0057-ganchos-de-julgamento-restantes-chamam-subagente-real.md>) |
 | 0.11.0 | 21-12-2026 | Junção das duas versões paralelas do módulo numa só: julgamento de edição volta a ser gancho tipo `agent`, sem leitura da conversa e sem subagente a mando de script; formato de entrada isolado em tradutores (`hook_*`); projeto hospedeiro só configura, nunca carrega o módulo; nenhuma regra de projeto fica no código -- peças 10 (pasta de trabalho) e 11 (lembretes) novas, vocabulário de padrões ampliado. | Resolução de [decisions/0060](<../decisions/0060-unificacao-das-duas-versoes-paralelas-do-modulo.md>) e [decisions/0061](<../decisions/0061-nenhuma-regra-de-projeto-no-codigo-do-modulo.md>) |
 | 0.12.0 | 21-12-2026 | Escopo: o projeto chama o módulo na pasta dele, nada copiado pra dentro do projeto; o `settings.json` do módulo é só a configuração do repositório do módulo. | Resolução de [decisions/0066](<../decisions/0066-projeto-chama-o-modulo-nada-copiado.md>) |
+| 0.13.0 | 21-12-2026 | Limites reconhecidos: assistente só lendo passa pelas travas de leitura, e a leitura dele nunca conta como da sessão principal. | Resolução de [decisions/0067](<../decisions/0067-assistente-so-lendo-passa-pelas-travas-de-leitura.md>) |

@@ -43,6 +43,10 @@ fi
 # ===================================================================
 if [[ "$TOOL_NAME" == "Read" ]]; then
 (
+# Leitura feita por assistente nunca conta como leitura da sessao
+# principal (decisions/0067) -- senao um verificador que le um
+# documento deixaria a sessao principal "em dia" sem ela ter lido.
+[[ -n "$(hook_agent_id)" ]] && exit 0
 FILE_PATH=$(normalize_path "$(hook_file_path)")
 CWD=$(normalize_path "$(hook_cwd)")
 FILE_PATH_REL="${FILE_PATH#$CWD/}"

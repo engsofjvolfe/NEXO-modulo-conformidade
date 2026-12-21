@@ -97,6 +97,15 @@ declaração, nenhuma delas exige nada.
 
   Sem essa marcação, este mecanismo simplesmente não exige nada.
 
+- **Julgamento por gancho tipo `agent`.** É configuração de cada
+  projeto, no `settings.json` dele. O verificador roda no modo
+  `dontAsk` do Claude Code: comando que precisaria de aprovação é
+  negado, então libere em `permissions.allow` só os comandos de
+  leitura que ele usa (por exemplo `Bash(git diff *)`). Quando ele só
+  lê, as travas de leitura deste módulo deixam passar, e a leitura
+  dele nunca conta como da sessão principal (ver
+  [decisions/0067](<decisions/0067-assistente-so-lendo-passa-pelas-travas-de-leitura.md>)).
+
 - **Configuração local fora do controle de versão.** Se o projeto não
   quiser versionar a própria configuração deste módulo, crie um bloco
   no `.gitignore` do projeto, começando com a linha exata
