@@ -329,6 +329,9 @@ hook_search_pattern() { field '.tool_input.pattern'; }
 hook_last_assistant_message() { field '.last_assistant_message'; }
 hook_user_prompt() { field '.prompt'; }
 hook_worktree_path() { field '.worktree_path'; }
+# Preenchido quando a chamada vem de um assistente (subagente ou
+# verificador tipo agent), nunca da sessao principal -- decisions/0067.
+hook_agent_id() { field '.agent_id'; }
 
 # Linha de status (evento "statusLine", formato de entrada diferente
 # de todo o resto -- nunca tool_name/tool_input) -- mesma regra: só
@@ -866,12 +869,14 @@ comando_reescreve_historico() {
 # O projeto chama o módulo; nada do módulo é copiado pra dentro dele.
 # Monta, a partir do .claude/settings.json do módulo, o settings.json
 # do lado do projeto: cada gancho chamado direto da pasta do módulo, sem
-# nenhum gancho tipo "agent" (julgamento é sempre regra de cada projeto
-# -- os do repositório do módulo ficam só nele). Uso: scripts/instalar.sh.
+# nenhum gancho tipo "agent" e sem permissões (julgamento e permissão são
+# sempre regra de cada projeto -- os do repositório do módulo ficam só
+# nele). Uso: scripts/instalar.sh.
 settings_do_projeto() {
   local origem="$1" modulo="$2"
   jq --arg m "$modulo" '
-    (if .hooks then
+    del(.permissions)
+    | (if .hooks then
       .hooks |= (
         with_entries(.value |= (map(.hooks |= map(select(.type != "agent"))) | map(select((.hooks | length) > 0))))
         | with_entries(select((.value | length) > 0))

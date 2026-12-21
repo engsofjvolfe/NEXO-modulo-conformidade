@@ -4,7 +4,7 @@
 |---|---|
 | Módulo | Conformidade |
 | Documento | Architecture |
-| Versão | 0.17.0 |
+| Versão | 0.18.0 |
 | Data | 21-12-2026 |
 | Licença | Todos os direitos reservados — ver [LICENSE](../LICENSE) |
 
@@ -41,7 +41,9 @@ checklist, do lado de fora (ver
   módulo: liga cada gancho a um evento do Claude Code
   (`UserPromptSubmit`, `SessionStart`, `PreToolUse`, `PostToolUse`,
   `WorktreeRemove`, `Stop`) e leva o julgamento de commit do
-  repositório do módulo (gancho tipo `agent`, preso a `git commit`).
+  repositório do módulo (gancho tipo `agent`, preso a `git commit`),
+  com os comandos de leitura do git que ele usa liberados em
+  `permissions.allow` (o verificador roda no modo `dontAsk`).
   Nunca vai pros projetos: o projeto chama o módulo na pasta dele, e
   nada do módulo é copiado pra dentro do projeto (ver
   [decisions/0066](<../decisions/0066-projeto-chama-o-modulo-nada-copiado.md>)).
@@ -96,7 +98,9 @@ checklist, do lado de fora (ver
   existem, são configuração do projeto, ligados do lado dele -- ver
   [decisions/0060](<../decisions/0060-unificacao-das-duas-versoes-paralelas-do-modulo.md>).
   Cobre, em seções isoladas por subshell: leitura manual obrigatória
-  (e a pergunta ao ler artefato `fluxo=sim`), padrões declarados sobre
+  (e a pergunta ao ler artefato `fluxo=sim` -- assistente que só lê,
+  identificado por `hook_agent_id`, passa direto, ver
+  [decisions/0067](<../decisions/0067-assistente-so-lendo-passa-pelas-travas-de-leitura.md>)), padrões declarados sobre
   comando de terminal (por formato de chamada -- qualquer ferramenta
   com `tool_input.command`; bloqueia ou pergunta, conforme a
   declaração), segurança de edição (`Write`/`Edit`, peças 2 a 7 e 10,
@@ -121,7 +125,7 @@ checklist, do lado de fora (ver
 - `.claude/hooks/dispatch_posttooluse.sh` -- único arquivo ligado ao
   evento `PostToolUse` (matcher `"*"`). Cobre, em seções isoladas por
   subshell: rastro de edição (`Write`/`Edit`), rastro de leitura
-  (`Read`), log de comando declarado, marca de comando que exige algo
+  (`Read`, nunca a de um assistente -- decisions/0067), log de comando declarado, marca de comando que exige algo
   na resposta (`tipo=exigido-apos-comando`, decisions/0063) e lembrete
   de pós-merge declarado (`Bash`, cada um com o próprio auto-portão).
 - `.claude/hooks/lib/common.sh` -- funções compartilhadas (tradutores
@@ -249,3 +253,4 @@ checklist, do lado de fora (ver
 | 0.14.0 | 19-12-2026 | Duas peças novas em `lib/convencao.sh` (branch protegida por papel; pendência resolvida vira ponteiro), nove no total; `statusline.sh`, `stop_fact_check.sh`, `worktree_create_setup.sh`, `post_enterworktree_fix.sh` e os hooks nativos `scripts/hooks/pre-push`/`pre-rebase` passam a consumi-las, em vez de nome de branch fixo. | Resolução de [decisions/0052](<../decisions/0052-pendencia-resolvida-vira-ponteiro-declaravel.md>) a [decisions/0054](<../decisions/0054-mitigacao-da-lacuna-entre-portao-de-codigo-e-escolha-real.md>) |
 | 0.16.0 | 21-12-2026 | Junção das duas versões paralelas: sem `stop_auditor_final_check.sh` nem `auditor-final.md`; `stop_emoji_check.sh` vira `stop_padroes_resposta.sh`; `session_start_reminder_compact.sh` acrescentado; modelo de `settings.json` sem permissões nem ganchos de julgamento; `lib/convencao.sh` com onze peças; biblioteca achada pelo marcador de instalação; tradutores `hook_*` em toda leitura de entrada. | Resolução de [decisions/0060](<../decisions/0060-unificacao-das-duas-versoes-paralelas-do-modulo.md>) e [decisions/0061](<../decisions/0061-nenhuma-regra-de-projeto-no-codigo-do-modulo.md>) |
 | 0.17.0 | 21-12-2026 | Reescrita de histórico e abertura de PR reconhecidas só no pedaço git/gh do comando; entrega no comando de abrir PR, com pasta limpa e etiqueta exigida na resposta (`tipo=exigido-apos-comando`); `pre-commit` compara a versão com o começo da tarefa; funções da própria tarefa em `lib/convencao.sh`, usadas também pelos revisores; o projeto chama o módulo, nada copiado: `settings.json` do módulo só do repositório dele (com o julgamento de commit dele), `settings_do_projeto`, instalador sem cópia, sem `session_start_sync_modulo.sh`, modelo de PR do módulo como padrão. | Resolução de [decisions/0062](<../decisions/0062-reescrita-de-historico-reconhecida-so-no-pedaco-git-do-comando.md>) a [decisions/0066](<../decisions/0066-projeto-chama-o-modulo-nada-copiado.md>) |
+| 0.18.0 | 21-12-2026 | Assistente só lendo passa pela seção 1 de `dispatch_pretooluse.sh` e não entra no rastro de leitura; `settings.json` do módulo libera os comandos de leitura do git do julgamento dele; `settings_do_projeto` sem `permissions`. | Resolução de [decisions/0067](<../decisions/0067-assistente-so-lendo-passa-pelas-travas-de-leitura.md>) |

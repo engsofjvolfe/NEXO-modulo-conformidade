@@ -65,7 +65,7 @@
             "if": "Bash(git commit *)",
             "timeout": 120,
             "onFailure": "block",
-            "prompt": "Julgue este commit; se nao for git commit, ok. Responda so {\"ok\": true} ou {\"ok\": false, \"reason\": \"...\"}. Use so git de leitura (ex.: git diff --cached $(git merge-base HEAD origin/main)) para ver o que esta tarefa fez; sem git, julgue so a mensagem. Bloqueie se a mensagem ou os documentos: (1) narram processo em vez do fato final (exceto analysis.md); (2) tratam como correcao algo desta mesma tarefa; (3) sobem versao de novo no que esta tarefa ja versionou; (4) documento com tom pessoal (exceto analysis.md e CONVENCOES.md). $ARGUMENTS"
+            "prompt": "Julgue este commit; se nao for git commit, ok. Responda so {\"ok\": true} ou {\"ok\": false, \"reason\": \"...\"}. Use so git de leitura, um comando por vez (git merge-base HEAD origin/main; depois git diff --cached <resultado>) para ver o que esta tarefa fez; sem git, julgue so a mensagem. Bloqueie se a mensagem ou os documentos: (1) narram processo em vez do fato final (exceto analysis.md); (2) tratam como correcao algo desta mesma tarefa; (3) sobem versao de novo no que esta tarefa ja versionou; (4) documento com tom pessoal (exceto analysis.md e CONVENCOES.md). $ARGUMENTS"
           }
         ]
       }
@@ -118,6 +118,15 @@
           }
         ]
       }
+    ]
+  },
+  "permissions": {
+    "allow": [
+      "Bash(git cat-file *)",
+      "Bash(git diff *)",
+      "Bash(git log *)",
+      "Bash(git merge-base *)",
+      "Bash(git show *)"
     ]
   }
 }

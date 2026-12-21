@@ -43,6 +43,15 @@ if [[ "$TOOL_NAME" == "TodoWrite" ]]; then
   exit 0
 fi
 
+# Assistente (subagente ou verificador tipo agent) so lendo: leitura
+# obrigatoria, leitura parcial e a pergunta de fluxo=sim sao regra de
+# quem trabalha na sessao principal, nunca de quem so confere uma parte
+# -- ler nao muda nada (decisions/0067). Tudo que muda arquivo, e todo
+# comando, continua passando pelas mesmas travas.
+if [[ -n "$(hook_agent_id)" && "$TOOL_NAME" =~ ^(Read|Grep|Glob)$ ]]; then
+  exit 0
+fi
+
 ALVO_FERRAMENTA="$(normalize_path "$(hook_file_path)")$(hook_command)$(normalize_path "$(hook_search_path)")$(hook_search_pattern)"
 if command_touches_internal_tooling "$ALVO_FERRAMENTA"; then
   exit 0
