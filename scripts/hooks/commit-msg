@@ -9,41 +9,121 @@
 # silêncio -- por isso este arquivo mora numa pasta chamada
 # scripts-hooks/ (não .githooks/), pra deixar claro que o destino é
 # scripts/hooks/, ao lado do pre-commit já existente, nunca um
-# hooksPath separado. Ver MANUAL.md, seção Instalação.
+# hooksPath separado. Ver COMO-USAR.md, seção Instalação.
 #
 # Diferente de tudo em .claude/hooks/, isto roda pro git em si -- vale
 # pra qualquer commit, feito pelo Claude Code, por você direto no
 # terminal, ou por qualquer outra ferramenta. Cobre só a parte
-# mecânica do formato (trailer, prefixo, bullet points); a parte de
-# "está em português mesmo" continua exclusiva do revisor do Claude
-# Code, porque isso exige entendimento, não só formato.
+# mecânica do formato (trailer, prefixo, caminho antes de dois-pontos,
+# bullet points); a parte de "está em português mesmo" continua
+# exclusiva do revisor do Claude Code, porque isso exige entendimento,
+# não só formato.
+#
+# Trailer proibido, prefixo tipo "docs:"/"fix:" e caminho de arquivo
+# antes de dois-pontos no título são, os três, declaração de peça 5
+# (padrão exigido ou proibido -- ver lib/convencao.sh, padrao_checar)
+# do arquivo de instruções do projeto hospedeiro, localizado pelo
+# mesmo marcador da peça 1 (.claude/instrucoes-caminho -- ver
+# instructions_file_path). Lidos aqui com parser próprio, sem jq e sem
+# dar source em lib/common.sh/lib/convencao.sh (que dependem dos dois,
+# e assumem o ambiente do Claude Code, não o de um gancho de git puro)
+# -- duplicação de runtime aceita, a declaração em si nunca duplica,
+# só o código que a lê. Mesma declaração que dispatch_pretooluse.sh
+# (seção 3, antigo pre_commit_hygiene.sh) lê do lado Claude Code,
+# superfície "commit-mensagem".
+#
+# Detecção de commit de merge fica fixa aqui: é formato universal do
+# próprio git, nunca convenção de projeto. A forma do corpo (lista de
+# itens, fecho aceito) é declaração do projeto, superficie=commit-
+# corpo-linha (decisions/0061).
 
 MSG_FILE="$1"
 MSG=$(cat "$MSG_FILE")
-
-if echo "$MSG" | grep -qi "Co-Authored-By"; then
-  echo "Commit rejeitado: mensagem não pode ter 'Co-Authored-By: Claude ...'." >&2
-  exit 1
-fi
-
 TITLE=$(head -n 1 "$MSG_FILE")
-if echo "$TITLE" | grep -Eq '^(docs|fix|feat|chore|refactor|style|test)(\(.+\))?:'; then
-  echo "Commit rejeitado: título não usa prefixo tipo 'docs:'/'fix:' -- direto, imperativo." >&2
-  exit 1
-fi
 
-# CLAUDE.md, Passo 4 do "Fluxo completo de uma tarefa": título "sem
-# prefixo tipo docs:/fix: NEM caminho de arquivo antes de dois-pontos"
-# -- duas proibições distintas na mesma frase. A checagem acima só
-# cobre a primeira (lista fixa de palavras tipo conventional commits);
-# um título como "settings.json: corrige o gancho" passava batido.
-# Padrão: token no início da linha contendo "." ou "/" (cara de nome de
-# arquivo/caminho), seguido de ":" -- checado contra os 50 commits mais
-# recentes do histórico real antes de entrar, sem nenhum falso positivo.
-if echo "$TITLE" | grep -Eq '^[^[:space:]]*[./][^[:space:]]*:'; then
-  echo "Commit rejeitado: título não usa caminho de arquivo antes de dois-pontos -- direto, imperativo." >&2
-  exit 1
-fi
+RAIZ=$(git rev-parse --show-toplevel 2>/dev/null)
+MARCADOR="${RAIZ}/.claude/instrucoes-caminho"
+
+# Mesmo marcador da peça 1 (ver instructions_file_path, lib/convencao.sh)
+# -- leitura própria porque este processo roda dentro do próprio git
+# do hospedeiro, nunca do repositório deste módulo (sem o problema de
+# decisions/0036, que é específico de worktree do Claude Code).
+instrucoes_arquivo() {
+  [[ -n "$RAIZ" ]] || return 0
+  [[ -f "$MARCADOR" ]] || return 0
+  local relpath caminho
+  relpath=$(head -n 1 "$MARCADOR" 2>/dev/null)
+  [[ -n "$relpath" ]] || return 0
+  caminho="${RAIZ}/${relpath}"
+  [[ -f "$caminho" ]] && echo "$caminho"
+}
+
+# Mesmo bloco marcado da peça 5 (ver instructions_section "padroes",
+# lib/convencao.sh) -- extraído aqui com awk puro, sem source.
+padroes_bloco() {
+  local arquivo
+  arquivo=$(instrucoes_arquivo)
+  [[ -n "$arquivo" ]] || return 0
+  awk '
+    /^<!-- conformidade-padroes-inicio -->$/ { dentro=1; next }
+    /^<!-- conformidade-padroes-fim -->$/ { dentro=0 }
+    dentro { print }
+  ' "$arquivo"
+}
+
+# Mesmo extrator de campo de convencao_campo (lib/convencao.sh) --
+# chave=valor (sem aspas, sem espaço) OU chave="valor com espaco".
+campo_valor() {
+  local linha="$1" chave="$2"
+  if [[ "$linha" =~ (^|[[:space:]])${chave}=\"([^\"]*)\" ]]; then
+    echo "${BASH_REMATCH[2]}"
+  elif [[ "$linha" =~ (^|[[:space:]])${chave}=([^[:space:]]+) ]]; then
+    echo "${BASH_REMATCH[2]}"
+  fi
+}
+
+# Mesmo teste de padrao_ids_por_superficie (lib/convencao.sh) -- token
+# exato, delimitado por vírgula nas duas pontas, nunca substring solta.
+superficie_contem() {
+  local lista="$1" alvo="$2"
+  [[ -n "$lista" ]] || return 1
+  echo ",${lista}," | grep -qF ",${alvo},"
+}
+
+# Mesmo veredito de padrao_checar (lib/convencao.sh), restrito a
+# tipo=proibido -- as três regras desta rodada (trailer, prefixo,
+# caminho) são todas proibição, nunca exigido-se. Primeira declaração
+# cujo valor= bate rejeita o commit, citando o id.
+checar_padroes_proibidos() {
+  local texto="$1" superficie="$2"
+  local linha tipo lista_superficie valor id
+  while IFS= read -r linha; do
+    [[ -z "$linha" ]] && continue
+    [[ "$linha" == padrao:* ]] || continue
+    tipo=$(campo_valor "$linha" "tipo")
+    [[ "$tipo" == "proibido" ]] || continue
+    lista_superficie=$(campo_valor "$linha" "superficie")
+    superficie_contem "$lista_superficie" "$superficie" || continue
+    valor=$(campo_valor "$linha" "valor")
+    [[ -n "$valor" ]] || continue
+    if echo "$texto" | grep -Eq "$valor"; then
+      id=$(echo "$linha" | awk '{print $2}')
+      echo "Commit rejeitado: padrão '$id' (superficie=$superficie) bate com este commit." >&2
+      exit 1
+    fi
+  done < <(padroes_bloco)
+}
+
+# Trailer proibido (ex.: Co-Authored-By) -- superficie=commit-mensagem,
+# texto inteiro da mensagem.
+checar_padroes_proibidos "$MSG" "commit-mensagem"
+
+# Prefixo tipo "docs:"/"fix:" e caminho de arquivo antes de
+# dois-pontos -- superficie=commit-titulo, subsuperfície que só existe
+# neste runtime nativo (dispatch_pretooluse.sh, seção 3, do lado
+# Claude Code, já cobre o conteúdo equivalente via commit-mensagem,
+# texto inteiro do comando -m/heredoc).
+checar_padroes_proibidos "$TITLE" "commit-titulo"
 
 # Commit de merge (título "Merge branch..."/"Merge pull request #N
 # from...") tem corpo gerado pelo git/GitHub -- ex.: o título do PR
@@ -52,45 +132,43 @@ fi
 # points não se aplica. Achado ao rodar este script contra o
 # histórico real (git log): sem esta isenção, 7 dos 30 commits mais
 # recentes -- todos "Merge pull request #N..." -- seriam rejeitados.
+# Detecção de formato de título de merge é universal do git, não
+# convenção de projeto -- fica hardcoded aqui, mesmo nível de
+# has_emoji. Isenção vale só pra checagem de bullets abaixo -- as três
+# declarações de peça 5 acima já rodaram incondicionalmente, mesmo em
+# commit de merge.
 if echo "$TITLE" | grep -Eq '^Merge (branch|pull request)\b'; then
   exit 0
 fi
 
+# Corpo da mensagem, linha a linha (superficie=commit-corpo-linha) --
+# forma do corpo (lista de itens, por exemplo) é sempre declaração do
+# projeto: tipo=proibido com valor= sobre cada linha não vazia, e ate=
+# opcional (a partir da primeira linha que bate com ate=, para de
+# checar -- ex.: um fecho aceito no fim da mensagem). Nenhuma forma de
+# corpo fixa aqui.
 BODY=$(tail -n +3 "$MSG_FILE" | grep -v '^#')
 if [[ -n "$BODY" ]]; then
-  # Achado real, confirmado rodando este script contra "git log" deste
-  # próprio repositório: bullet que quebra em mais de uma linha (comum
-  # aqui, e aceito no histórico real) tem linha de continuação SEM "-"
-  # no início -- ex.: "- Pendência nova em tasks.md: forma exata de\n
-  # SessionState, dos tipos...". Uma checagem que exigisse "-" em toda
-  # linha rejeitaria a maioria dos commits já aceitos deste projeto.
-  # Critério corrigido: só rejeita linha SEM indentação nenhuma que
-  # também não comece com "-"/"*" -- isso é parágrafo solto de verdade
-  # (a "narrativa em prosa corrida" que o CLAUDE.md proíbe). Linha
-  # indentada sem "-" é sempre continuação de um bullet anterior,
-  # nunca narrativa nova -- liberada.
-  #
-  # Segundo achado real, mesmo teste: o próprio CLAUDE.md sanciona uma
-  # exceção -- "bullet final cobrindo como foi testado é aceitável...
-  # ('Testado ao vivo: X, Y, Z')". No histórico real, essa linha final
-  # vem sem "-" (ex.: "Testado: gradlew :core:test, BUILD SUCCESSFUL.").
-  # Uma vez que essa linha aparece, ela (e o resto do corpo, se houver)
-  # é o fechamento sancionado -- para de exigir bullet dali em diante.
-  IN_TRAILING_TESTADO=false
-  while IFS= read -r line; do
-    [[ -z "$line" ]] && continue
-    if $IN_TRAILING_TESTADO; then
-      continue
-    fi
-    if echo "$line" | grep -qiE '^Testado\b'; then
-      IN_TRAILING_TESTADO=true
-      continue
-    fi
-    if echo "$line" | grep -qE '^[^[:space:]]' && ! echo "$line" | grep -qE '^[-*]\s'; then
-      echo "Commit rejeitado: o corpo da mensagem deve ser lista de itens começando com '-', nunca narrativa (linha sem indentação e sem marcador de bullet: \"$line\")." >&2
-      exit 1
-    fi
-  done <<< "$BODY"
+  while IFS= read -r linha_padrao; do
+    [[ -z "$linha_padrao" ]] && continue
+    [[ "$linha_padrao" == padrao:* ]] || continue
+    [[ "$(campo_valor "$linha_padrao" "tipo")" == "proibido" ]] || continue
+    superficie_contem "$(campo_valor "$linha_padrao" "superficie")" "commit-corpo-linha" || continue
+    valor=$(campo_valor "$linha_padrao" "valor")
+    [[ -n "$valor" ]] || continue
+    ate=$(campo_valor "$linha_padrao" "ate")
+    id=$(echo "$linha_padrao" | awk '{print $2}')
+    while IFS= read -r line; do
+      [[ -z "$line" ]] && continue
+      if [[ -n "$ate" ]] && echo "$line" | grep -Eq -- "$ate"; then
+        break
+      fi
+      if echo "$line" | grep -Eq -- "$valor"; then
+        echo "Commit rejeitado: padrão '$id' (superficie=commit-corpo-linha) bate com a linha: \"$line\"." >&2
+        exit 1
+      fi
+    done <<< "$BODY"
+  done < <(padroes_bloco)
 fi
 
 exit 0

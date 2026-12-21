@@ -1,9 +1,9 @@
-# 0040 — Isolamento do formato de entrada da ferramenta de IA hospedeira
+# 0058 — Isolamento do formato de entrada da ferramenta de IA hospedeira
 
 | Campo | Valor |
 |---|---|
 | Módulo | Conformidade |
-| Documento | Decisions — 0040 |
+| Documento | Decisions — 0058 |
 | Licença | Todos os direitos reservados — ver [LICENSE](../LICENSE) |
 
 *Em resumo:* nenhum gancho, fora de `lib/common.sh`, chama mais
@@ -77,3 +77,9 @@ caminho de JSON passa a chamar a função correspondente.
   liga cada gancho a um evento nomeado (`PreToolUse`, `Stop`, etc.)
   continua específica do Claude Code, de propósito -- é exatamente a
   "única peça presa à ferramenta" que o `README.md` já descrevia.
+
+## Nota de acompanhamento, 21-12-2026
+
+*Em resumo:* esta decisão nasceu com o número 0040 numa das duas versões paralelas do módulo; na junção das duas, ganhou o número 0058 (o 0040 já era de outra decisão).
+
+*Em detalhe técnico:* os tradutores `hook_*` continuam em `lib/common.sh`, sem mudança; os ganchos que os chamam passaram a ser os dois despachantes (`dispatch_pretooluse.sh`, `dispatch_posttooluse.sh`) e os demais scripts por evento -- ver [decisions/0060](<0060-unificacao-das-duas-versoes-paralelas-do-modulo.md>).

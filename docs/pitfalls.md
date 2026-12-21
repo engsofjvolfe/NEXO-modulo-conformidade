@@ -4,8 +4,8 @@
 |---|---|
 | Módulo | Conformidade |
 | Documento | Pitfalls |
-| Versão | 0.7.0 |
-| Data | 07-09-2026 |
+| Versão | 0.9.0 |
+| Data | 19-12-2026 |
 | Licença | Todos os direitos reservados — ver [LICENSE](../LICENSE) |
 
 > Comportamento não óbvio de ferramenta/mecanismo usado só neste módulo
@@ -228,6 +228,54 @@ item 3). Não é defeito do gancho em si -- ele confia num dado que só
 é preciso quando o fluxo correto (`EnterWorktree`) é seguido; o
 problema é confiar em `.cwd` sem essa garantia.
 
+### 2026-12-19-divisao-por-barra-em-bash-descarta-o-campo-vazio-antes-da-primeira-barra
+
+*Em resumo:* dividir uma string por `/` num laço `for parte in $combinado`
+(com `IFS='/'`), em bash, nunca produz um campo vazio pro trecho antes
+da primeira barra -- um caminho absoluto estilo Unix (`/home/...`)
+perde a barra inicial depois de reconstruído campo a campo, porque o
+campo vazio que a própria divisão produziria ali é descartado pelo
+mesmo filtro que já ignora `.`/string vazia (necessário pra não
+acumular campo vazio no meio do caminho, por ex. duas barras seguidas).
+
+*Em detalhe técnico:* achado isolando `resolve_path_string`
+(`lib/common.sh`) antes de editar qualquer coisa nesta rodada --
+`resolve_path_string "/tmp/x" "a.md"` devolvia `"tmp/x/a.md"`, sem a
+barra inicial, fazendo qualquer checagem `-f`/`-d` contra o resultado
+nunca achar o arquivo de verdade num caminho absoluto de ambiente
+Unix/Linux (caminho estilo Windows, `H:/...`, não sofre disso -- a
+letra de unidade já é um campo não vazio por si só, então o bug nunca
+apareceu nos testes anteriores deste módulo, feitos nesse outro
+ambiente). Mitigação: guardar, antes do laço de divisão, se a string
+de entrada começava com `/` (`[[ "$base" == /* ]] && prefixo="/"`) e
+reaplicar esse prefixo no resultado final, depois de reconstruído
+campo a campo -- não dá pra simplesmente parar de descartar o campo
+vazio (quebraria a prevenção de barra dupla no meio do caminho, já
+necessária antes desta correção). Testado isoladamente, antes e depois
+da correção, com caminho absoluto Unix e caminho estilo Windows --
+instructions_file_path (peça 1, `lib/convencao.sh`), que depende desta
+função pra resolver `.claude/instrucoes-caminho` contra
+`CLAUDE_PROJECT_DIR`, nunca encontrava o arquivo de instruções em
+ambiente Linux antes desta correção.
+
+### 2026-12-19-gancho-agent-trava-sozinho-quando-transcript-fica-grande-demais
+
+Gancho nativo `"type": "agent"` que precisa ler o transcript inteiro
+da sessão (pra confirmar instrução cumprida, ou pra auditar tudo do
+zero) trava sozinho, sem rota de saída, quando esse arquivo já cresceu
+além do limite de uma chamada só da ferramenta Read -- confirmado ao
+vivo, erro colado numa conversa real: "Transcript file (2.5MB) exceeds
+Read tool[...] limit", repetido, reformulado, a cada tentativa de
+terminar a resposta, nunca avançando. Some-se a isso, na mesma
+sessão, o limite já conhecido de acesso a ferramenta sob modo
+automático (ver decisions/0014) -- as duas causas juntas criam um
+bloqueio sem saída prática além de `AUTORIZO-TRAVA`. Resolvido
+removendo o gancho nativo `agent` por completo pros dois papéis
+afetados, trocando por subagente real (ferramenta Agent comum, nunca
+sub-sessão de gancho nativo), que lê o transcript em pedaços
+(offset/limit) quando for grande -- ver
+[decisions/0057](<../decisions/0057-ganchos-de-julgamento-restantes-chamam-subagente-real.md>).
+
 ## Controle de versão
 
 | Versão | Data | Alteração | Origem da alteração |
@@ -240,3 +288,5 @@ problema é confiar em `.cwd` sem essa garantia.
 | 0.6.0 | 29-08-2026 | Armadilha nova registrada (`core.hooksPath` aponta pra pasta principal, não pra worktree -- gancho nativo do git editado numa worktree só é validado ao vivo depois do merge). | Resolução de [decisions/0019](<../decisions/0019-deteccao-de-versao-subida-em-documento-so-com-changelog.md>) |
 | 0.7.0 | 10-09-2026 | Armadilha nova registrada (`.cwd` do gancho não acompanha `cd` escrito dentro do próprio comando -- só `EnterWorktree` move a sessão de verdade). | Reprodução ao vivo do relato de `pre_git_rules.sh` bloqueando commit legítimo numa worktree |
 | 0.7.0 | 07-09-2026 | Armadilha nova registrada (remoção do módulo do remoto apagou os arquivos de verdade da árvore de trabalho, não só do controle de versão -- recuperados do histórico do git). | Recuperação do módulo, ausente do disco desde a remoção em `3277638` |
+| 0.8.0 | 19-12-2026 | Armadilha nova registrada (divisão por `/` em bash descarta o campo vazio antes da primeira barra, quebrando `resolve_path_string` em caminho absoluto estilo Unix). | Implementação das sete peças genéricas de convenção de projeto |
+| 0.9.0 | 19-12-2026 | Armadilha nova registrada (gancho `agent` trava sozinho quando o transcript fica maior que o limite de uma chamada de Read, somado ao limite já conhecido de acesso a ferramenta no modo automático). | Resolução de [decisions/0057](<../decisions/0057-ganchos-de-julgamento-restantes-chamam-subagente-real.md>) |

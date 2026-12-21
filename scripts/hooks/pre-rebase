@@ -8,12 +8,21 @@
 # pular com --no-verify). Ainda é um hook local: dá pra contornar
 # trocando core.hooksPath ou apagando o arquivo. A garantia de
 # verdade, que ninguém localmente derruba sozinho, é a proteção de
-# branch do GitHub (ver MANUAL.md, seção Instalação, passo 4, e
+# branch do GitHub (ver README/guia de instalação, passo de
+# configuração de proteção, e
 # configurar-protecao-branch.sh). Branch protegida vem da declaração
 # do projeto hospedeiro (lib/convencao.sh, peça 8), nunca fixa aqui.
 
 HOST_PROJECT_DIR="$(git rev-parse --show-toplevel)"
 LIB_DIR="${HOST_PROJECT_DIR}/.claude/hooks/lib"
+# Projeto que chama os ganchos direto da pasta do modulo, sem copia
+# dentro dele, acha a biblioteca pelo marcador de instalacao
+# (.claude/conformidade-caminho, decisions/0036).
+MARCADOR_MODULO="${HOST_PROJECT_DIR}/.claude/conformidade-caminho"
+if [[ -f "$MARCADOR_MODULO" ]]; then
+  LIB_MARCADOR="${HOST_PROJECT_DIR}/$(head -n 1 "$MARCADOR_MODULO")/.claude/hooks/lib"
+  [[ -f "${LIB_MARCADOR}/common.sh" ]] && LIB_DIR="$LIB_MARCADOR"
+fi
 if [[ -f "${LIB_DIR}/common.sh" && -f "${LIB_DIR}/convencao.sh" ]]; then
   source "${LIB_DIR}/common.sh"
   source "${LIB_DIR}/convencao.sh"

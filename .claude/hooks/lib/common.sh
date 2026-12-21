@@ -67,8 +67,6 @@ init_session_state() {
   READ_LOG="${SESSION_STATE_DIR}/read-log.txt"
   PARTIAL_READ_LOG="${SESSION_STATE_DIR}/partial-read-log.txt"
   BASH_COMMAND_LOG="${SESSION_STATE_DIR}/bash-command-log.txt"
-  AUDITOR_FINAL_LOG="${SESSION_STATE_DIR}/auditor-final-log.txt"
-  CONTEUDO_REPETIDO_LOG="${SESSION_STATE_DIR}/conteudo-repetido-log.txt"
   mkdir -p "$CONFIRM_DIR" "$PENDING_QUESTION_DIR"
 }
 
@@ -289,7 +287,7 @@ synthesis_any_fresh_with_prefix() {
 # confirmado por teste real.
 require_jq() {
   if ! command -v jq >/dev/null 2>&1; then
-    block "jq ausente" "jq não está instalado -- todo hook deste projeto depende dele pra ler o JSON de entrada, e sem ele as checagens não travam nada de verdade (silêncio, não segurança). Instale jq (ver MANUAL.md, seção Instalação) antes de continuar."
+    block "jq ausente" "jq não está instalado -- todo hook deste projeto depende dele pra ler o JSON de entrada, e sem ele as checagens não travam nada de verdade (silêncio, não segurança). Instale jq (ver COMO-USAR.md, seção Pré-requisito) antes de continuar."
   fi
 }
 

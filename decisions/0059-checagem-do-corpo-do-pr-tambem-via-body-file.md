@@ -1,9 +1,9 @@
-# 0041 — Checagem do corpo do PR também quando o comando usa --body-file
+# 0059 — Checagem do corpo do PR também quando o comando usa --body-file
 
 | Campo | Valor |
 |---|---|
 | Módulo | Conformidade |
-| Documento | Decisions — 0041 |
+| Documento | Decisions — 0059 |
 | Licença | Todos os direitos reservados — ver [LICENSE](../LICENSE) |
 
 *Em resumo:* `pre_pr_description_check.sh` agora lê o arquivo de
@@ -26,7 +26,7 @@ o `cwd` do próprio comando, usando `resolve_path_string`
 (`lib/common.sh`) -- mecanismo genérico, sem conhecer nome de projeto
 nenhum, já comprovado em uso.
 
-Um projeto hospedeiro real (NEXO) tinha, por causa desse limite, um
+Um projeto hospedeiro real tinha, por causa desse limite, um
 script próprio (`scripts/abrir-pr.sh`) que repetia essa mesma checagem
 de cabeçalho antes de rodar `gh pr create --body-file`, especificamente
 pra cobrir o buraco que este módulo deixava -- duplicação de lógica
@@ -57,9 +57,15 @@ específico de um projeto, não cabe num gancho agnóstico).
 ## Consequências
 
 - `bash -n` sem erro no arquivo.
-- `scripts/abrir-pr.sh`, do projeto hospedeiro NEXO, deixa de ser
+- `scripts/abrir-pr.sh`, do projeto hospedeiro, deixa de ser
   necessário -- a checagem que ele reimplementava agora acontece aqui,
   pra qualquer projeto. Remoção dele é tarefa do projeto hospedeiro,
   fora deste módulo.
 - Teste ao vivo (`gh pr create --body-file` de verdade, com corpo fora
   do modelo, confirmando bloqueio) -- ainda pendente, ver `tasks.md`.
+
+## Nota de acompanhamento, 21-12-2026
+
+*Em resumo:* esta decisão nasceu com o número 0041 numa das duas versões paralelas do módulo; na junção, ganhou o número 0059. A leitura do arquivo do corpo do PR passou pra seção de PR do despachante, e as seções exigidas passaram a vir do modelo de PR do próprio projeto.
+
+*Em detalhe técnico:* lógica movida de `pre_pr_description_check.sh` pra `dispatch_pretooluse.sh`, seção 3c, sem mudança de comportamento; a lista de títulos exigidos deixa de ser fixa no código e passa a ser lida das linhas `## ` de `.github/pull_request_template.md` do projeto -- ver [decisions/0060](<0060-unificacao-das-duas-versoes-paralelas-do-modulo.md>) e [decisions/0061](<0061-nenhuma-regra-de-projeto-no-codigo-do-modulo.md>).

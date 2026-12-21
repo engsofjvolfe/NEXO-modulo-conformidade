@@ -4,7 +4,8 @@
 # Uso pouco comum de um recurso feito pra outra coisa: statusLine
 # existe oficialmente pra mostrar custo/contexto/modelo. Nada impede
 # de usar a mesma barra, sempre visível, sem precisar apertar nada,
-# pra mostrar se as regras do CLAUDE.md estão sendo seguidas AGORA --
+# pra mostrar se as regras do arquivo de instruções do projeto
+# hospedeiro estão sendo seguidas AGORA --
 # não só quando algo falha.
 
 # Formato de entrada deste evento é diferente de todo o resto -- usa

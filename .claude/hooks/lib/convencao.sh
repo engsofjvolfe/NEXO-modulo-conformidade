@@ -119,7 +119,21 @@ portao_campo() { convencao_campo "$1" "$2"; }
 # outro.
 
 artefatos_linhas() {
-  instructions_section "artefatos"
+  instructions_section "artefatos" | grep -E '^artefato:'
+}
+
+# escopo-ignorado: <nome>[,<nome>...] -- linha opcional no mesmo bloco
+# de artefatos. Escopo declarado aqui (ex.: uma pasta-molde) nunca casa
+# com artefato nenhum -- nenhuma peça que dependa de artefato age sobre
+# ele. Sem a linha, nenhum escopo é ignorado.
+escopos_ignorados() {
+  instructions_section "artefatos" | grep -E '^escopo-ignorado:' | sed -E 's/^escopo-ignorado:[[:space:]]*//' | tr ',' '\n' | tr -d '[:space:]\r' | grep -v '^$'
+}
+
+escopo_ignorado() {
+  local escopo="$1"
+  [[ -z "$escopo" ]] && return 1
+  escopos_ignorados | grep -qxF -- "$escopo"
 }
 
 artefato_id() {
@@ -177,6 +191,7 @@ artefato_casar_caminho() {
     [[ -z "$regex" ]] && continue
     if [[ "$caminho_rel" =~ $regex ]]; then
       escopo="${BASH_REMATCH[1]}"
+      escopo_ignorado "$escopo" && return 0
       echo "$id $escopo"
       return 0
     fi
@@ -389,14 +404,28 @@ artefato_ultimo_violacoes_em_log() {
 # padrao: <id> tipo=proibido valor=<regex> superficie=<lista-separada-por-virgula> [caminho=<glob>]
 # padrao: <id> tipo=exigido-se gatilho=<regex> valor=<regex> superficie=<lista> [caminho=<glob>]
 #
-# superficie (vocabulário fixo do mecanismo): edicao, commit-mensagem,
-# commit-diff, esquema-embutido -- cada hook chamador decide qual
+# superficie (vocabulário fixo do mecanismo): edicao, edicao-nao-
+# versionado (só arquivo ainda sem nenhum commit), commit-mensagem,
+# commit-diff, commit-diff-novo (só arquivo novo no commit),
+# commit-titulo e commit-corpo-linha (só o gancho nativo do git),
+# esquema-embutido, comando (texto de um comando de terminal) e resposta
+# (texto final da resposta da IA) -- cada hook chamador decide qual
 # recorte de texto corresponde a cada uma; esta peça só guarda a
 # declaração e checa texto contra regex, nunca decide sozinha onde
 # buscar o texto.
+#
+# Campos opcionais: ignorar-maiusculas=sim (compara sem diferenciar
+# maiúscula de minúscula), acao=perguntar (superficie=comando: pergunta à
+# pessoa em vez de bloquear), motivo="<texto>" (mensagem mostrada ao
+# bloquear ou perguntar), ate=<regex> (commit-corpo-linha: para de
+# checar a partir da primeira linha que bate). Valores especiais de
+# valor=, no lugar de uma regex: @emoji (qualquer emoji, pela faixa
+# Unicode de has_emoji, lib/common.sh) e @git-status-limpo (só em
+# tipo=exigido-se: o repositório em CONVENCAO_CWD não tem nada fora de
+# commit).
 
 padroes_linhas() {
-  instructions_section "padroes"
+  instructions_section "padroes" | grep -E '^padrao:'
 }
 
 padrao_linha_por_id() {
@@ -439,23 +468,36 @@ convencao_caminho_bate_glob() {
 # aplica) E NÃO bate com valor= (o conteúdo exigido está ausente). O
 # hook chamador compõe a mensagem de bloqueio citando id/tipo -- esta
 # função só devolve o veredito.
+# valor= bate com o texto? Regex comum, ou um dos valores especiais
+# documentados no topo desta peça.
+padrao_valor_bate() {
+  local valor="$1" texto="$2" opcao_i="${3:-}"
+  case "$valor" in
+    @emoji) echo "$texto" | has_emoji ;;
+    @git-status-limpo) [[ -z "$(git -C "${CONVENCAO_CWD:-.}" status --porcelain 2>/dev/null)" ]] ;;
+    *) echo "$texto" | grep -Eq $opcao_i -- "$valor" ;;
+  esac
+}
+
 padrao_checar() {
   local id="$1" texto="$2" linha tipo valor gatilho
   linha=$(padrao_linha_por_id "$id")
   [[ -z "$linha" ]] && return 0
   tipo=$(convencao_campo "$linha" "tipo")
   valor=$(convencao_campo "$linha" "valor")
+  local opcao_i=""
+  [[ "$(convencao_campo "$linha" "ignorar-maiusculas")" == "sim" ]] && opcao_i="-i"
   case "$tipo" in
     proibido)
       [[ -n "$valor" ]] || return 0
-      echo "$texto" | grep -Eq "$valor" && return 1
+      padrao_valor_bate "$valor" "$texto" "$opcao_i" && return 1
       return 0
       ;;
     exigido-se)
       gatilho=$(convencao_campo "$linha" "gatilho")
       [[ -n "$gatilho" && -n "$valor" ]] || return 0
-      echo "$texto" | grep -Eq "$gatilho" || return 0
-      echo "$texto" | grep -Eq "$valor" && return 0
+      echo "$texto" | grep -Eq $opcao_i -- "$gatilho" || return 0
+      padrao_valor_bate "$valor" "$texto" "$opcao_i" && return 0
       return 1
       ;;
     *)
@@ -504,7 +546,7 @@ padrao_aplicar() {
 # sinal".
 
 sincronias_linhas() {
-  instructions_section "sincronia-estado"
+  instructions_section "sincronia-estado" | grep -E '^sincronia:'
 }
 
 # old_texto/new_texto já extraídos pelo chamador (disco pré-edição +
@@ -564,7 +606,7 @@ sincronia_pendentes_para_arquivo() {
 # caminho=), nunca a outro portão.
 
 portoes_linhas() {
-  instructions_section "portoes-julgamento"
+  instructions_section "portoes-julgamento" | grep -E '^portao:'
 }
 
 portao_por_id() {
@@ -705,7 +747,33 @@ portoes_frases_declaradas() {
 # branch protegida sem nenhum desses dois reforços extras.
 
 branches_protegidas_linhas() {
-  instructions_section "branches-protegidas"
+  instructions_section "branches-protegidas" | grep -E '^branch-protegida:'
+}
+
+# frase-sobrescrever: <FRASE> -- linha opcional no mesmo bloco: outra
+# frase aceita, além da padrão do módulo
+# (AUTORIZO-SOBRESCREVER-BRANCH-PROTEGIDA), pra liberar reescrita ou
+# commit direto numa branch protegida. Uma por linha.
+frases_sobrescrever_declaradas() {
+  instructions_section "branches-protegidas" | grep -E '^frase-sobrescrever:' | sed -E 's/^frase-sobrescrever:[[:space:]]*//; s/[[:space:]]+$//'
+}
+
+# Regras de fluxo de git opcionais, no mesmo bloco, uma por linha:
+#   pr-exige-revisao: sim
+#     -- abrir PR exige uma revisão (/revisar-pr) registrada depois da
+#        última edição da sessão.
+#   reescrita-exige-investigacao: regex="<regex de comandos>"
+#     -- reescrever histórico exige, antes, algum comando que bata com a
+#        regex já ter sido rodado nesta sessão (registro de comandos).
+regra_git_campo() {
+  local nome="$1" campo="$2" linha
+  linha=$(instructions_section "branches-protegidas" | grep -E "^${nome}:" | head -n 1)
+  [[ -z "$linha" ]] && return 0
+  if [[ -n "$campo" ]]; then
+    convencao_campo "$linha" "$campo"
+  else
+    echo "$linha" | sed -E "s/^${nome}:[[:space:]]*//; s/[[:space:]]+$//"
+  fi
 }
 
 branch_protegida_nome() {
@@ -764,7 +832,7 @@ branch_do_papel() {
 # mais de 200 caracteres é resumo duplicado, não ponteiro curto.
 
 pendencias_resolvidas_linhas() {
-  instructions_section "pendencias-resolvidas"
+  instructions_section "pendencias-resolvidas" | grep -E '^pendencia-resolvida:'
 }
 
 # Stdout, uma violação por linha: "<caminho> <id> <linha-violadora>".
@@ -794,4 +862,68 @@ pendencias_resolvidas_violacoes_commit() {
       done < <(echo "$texto_novo" | grep -E -- "$marcador")
     done < <(git -C "$cwd" diff --cached --name-only 2>/dev/null)
   done < <(pendencias_resolvidas_linhas)
+}
+
+# --- Peça 10 -- pasta de trabalho separada (worktree) -----------------
+#
+# Bloco: <!-- conformidade-worktree-inicio --> / -fim -->.
+#
+# worktree: obrigatoria caminho=<glob-da-pasta-de-trabalho>
+# worktree: antes-de-remover se-existir=<caminho-relativo-dentro-da-worktree> comando="<comando>"
+#
+# obrigatoria: escrita de arquivo e troca de branch só dentro de uma
+# pasta cujo caminho bate com o glob. antes-de-remover: ao remover uma
+# worktree, se o arquivo declarado existir dentro dela, roda o comando
+# na pasta desse arquivo (ex.: parar um processo de fundo que trava a
+# pasta). Sem o bloco, nada disso aciona.
+
+worktree_linhas() {
+  instructions_section "worktree" | grep -E '^worktree:'
+}
+
+worktree_obrigatoria_glob() {
+  local linha
+  while IFS= read -r linha; do
+    [[ -z "$linha" ]] && continue
+    [[ "$(convencao_primeiro_token "$linha")" == "obrigatoria" ]] && { convencao_campo "$linha" "caminho"; return 0; }
+  done < <(worktree_linhas)
+}
+
+# Roda, pra uma worktree prestes a ser removida, cada "antes-de-remover"
+# declarado cujo arquivo existe dentro dela. Stdout: uma linha por
+# comando rodado.
+worktree_rodar_antes_de_remover() {
+  local wt="$1" linha rel cmd alvo
+  [[ -d "$wt" ]] || return 0
+  while IFS= read -r linha; do
+    [[ -z "$linha" ]] && continue
+    [[ "$(convencao_primeiro_token "$linha")" == "antes-de-remover" ]] || continue
+    rel=$(convencao_campo "$linha" "se-existir")
+    cmd=$(convencao_campo "$linha" "comando")
+    [[ -z "$rel" || -z "$cmd" ]] && continue
+    alvo="${wt}/${rel}"
+    [[ -e "$alvo" ]] || continue
+    (cd "$(dirname "$alvo")" && bash -c "$cmd") >/dev/null 2>&1
+    echo "$cmd em $(dirname "$alvo")"
+  done < <(worktree_linhas)
+}
+
+# --- Peça 11 -- lembretes declarados ---------------------------------
+#
+# Bloco: <!-- conformidade-lembretes-inicio --> / -fim -->.
+#
+# lembrete: <momento> texto="<texto livre>"
+#
+# momento (vocabulário fixo do mecanismo): compactacao (logo depois de
+# o Claude Code resumir a conversa), pos-merge (depois de um push na
+# branch de integração ou de um "gh pr merge"). Texto sempre do projeto
+# hospedeiro; sem lembrete declarado, nada é mostrado.
+
+lembretes_de() {
+  local momento="$1" linha
+  while IFS= read -r linha; do
+    [[ -z "$linha" ]] && continue
+    [[ "$(convencao_primeiro_token "$linha")" == "$momento" ]] || continue
+    convencao_campo "$linha" "texto"
+  done < <(instructions_section "lembretes" | grep -E '^lembrete:')
 }
