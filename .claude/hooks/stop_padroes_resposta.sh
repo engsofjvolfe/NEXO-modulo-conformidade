@@ -3,11 +3,12 @@
 #
 # Padrões que o projeto hospedeiro declara sobre o texto final da
 # resposta da IA (peça 5, superficie=resposta) -- por exemplo, nunca
-# usar emoji (valor=@emoji), ou exigir repositório limpo quando a
-# resposta anuncia entrega (tipo=exigido-se, gatilho=<palavras de
-# entrega>, valor=@git-status-limpo). Fato puro, sem julgamento, sem
-# segunda IA: só a mesma checagem de padrão usada em todo o módulo.
-# Nenhuma palavra nem regra fixa aqui -- sem declaração, nada a checar.
+# usar emoji (valor=@emoji). Fato puro, sem julgamento, sem segunda IA:
+# só a mesma checagem de padrão usada em todo o módulo. Nenhuma palavra
+# nem regra fixa aqui -- sem declaração, nada a checar. Momento de
+# entrega nunca é reconhecido por palavra da resposta: repositório limpo
+# na entrega é conferido no comando que abre o PR (superficie=comando,
+# decisions/0063).
 
 source "$(dirname "$0")/lib/common.sh"
 source "$(dirname "$0")/lib/convencao.sh"
@@ -17,6 +18,29 @@ LAST_MSG=$(hook_last_assistant_message)
 [[ -z "$LAST_MSG" ]] && exit 0
 CONVENCAO_CWD=$(normalize_path "$(hook_cwd)")
 export CONVENCAO_CWD
+
+# Comando declarado rodou nesta resposta (tipo=exigido-apos-comando,
+# marca gravada por dispatch_posttooluse.sh): a resposta final precisa
+# bater com valor= -- senao barra aqui, no fim da propria resposta.
+while IFS= read -r PADRAO_ID; do
+  [[ -z "$PADRAO_ID" ]] && continue
+  PADRAO_LINHA=$(padrao_linha_por_id "$PADRAO_ID")
+  if [[ -z "$PADRAO_LINHA" ]]; then apos_comando_limpar "$PADRAO_ID"; continue; fi
+  VALOR=$(padrao_campo "$PADRAO_LINHA" "valor")
+  OPCAO_I=""
+  [[ "$(padrao_campo "$PADRAO_LINHA" "ignorar-maiusculas")" == "sim" ]] && OPCAO_I="-i"
+  if padrao_valor_bate "$VALOR" "$LAST_MSG" "$OPCAO_I" || { ! padrao_absoluto "$PADRAO_ID" && is_authorized; }; then
+    apos_comando_limpar "$PADRAO_ID"
+    continue
+  fi
+  PADRAO_MOTIVO=$(padrao_campo "$PADRAO_LINHA" "motivo")
+  [[ -z "$PADRAO_MOTIVO" ]] && PADRAO_MOTIVO="o comando que marca o momento '$PADRAO_ID' rodou nesta resposta, e ela não traz o que o arquivo de instruções exige nesse momento."
+  if padrao_absoluto "$PADRAO_ID"; then
+    block "padrão '$PADRAO_ID'" "$PADRAO_MOTIVO Sem exceção, não é autorizável."
+  else
+    block "padrão '$PADRAO_ID'" "$PADRAO_MOTIVO Se isso for engano, use AUTORIZO-TRAVA: <motivo>."
+  fi
+done < <(apos_comando_pendentes)
 
 while IFS= read -r PADRAO_ID; do
   [[ -z "$PADRAO_ID" ]] && continue

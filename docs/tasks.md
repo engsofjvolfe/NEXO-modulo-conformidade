@@ -4,7 +4,7 @@
 |---|---|
 | Módulo | Conformidade |
 | Documento | Tasks |
-| Versão | 0.33.0 |
+| Versão | 0.34.0 |
 | Data | 21-12-2026 |
 | Licença | Todos os direitos reservados — ver [LICENSE](../LICENSE) |
 
@@ -58,18 +58,33 @@
       *Detalhe técnico:* ver
       [findings.md](<findings.md#2026-12-21-frescor-por-tamanho-do-arquivo-da-conversa-expira-cedo-demais>).
 
-- [ ] **Conferir dois alarmes falsos vistos ao vivo.**
+- [ ] **Confirmar ao vivo, numa sessão nova, decisions/0062 a 0066.**
 
-      *Resumo simples:* (1) o aviso "a resposta sinaliza entrega, mas o
-      repositório não está limpo" disparou numa resposta que não
-      anunciava entrega, contando arquivos que já existiam antes da
-      sessão; (2) a trava de git barrou comandos que só olham (status,
-      log) dizendo que era reescrita de histórico.
+      *Resumo simples:* trava de git olhando só o pedaço git do
+      comando, etiqueta e pasta limpa conferidas ao abrir PR, versão
+      subindo uma vez por tarefa, revisores enxergando o trabalho ainda
+      não salvo, e o projeto chamando o módulo sem nada copiado --
+      testados isolados em 21-12-2026 (funções chamadas direto,
+      despachante com entrada fabricada, repositórios de teste), nunca
+      dentro do fluxo real de uma sessão.
 
-      *Detalhe técnico:* (1) hoje é o padrão declarado
-      `superficie=resposta`, `valor=@git-status-limpo`; (2) checar a
-      expressão de reescrita da seção 3b de `dispatch_pretooluse.sh`
-      contra o comando real que disparou.
+      *Detalhe técnico:* confirmar, num projeto hospedeiro real: (1)
+      comando só de leitura terminado em `test -f` passa numa branch
+      protegida, e `git push --force` barra; (2) `gh pr create` com
+      arquivo fora do commit na pasta da tarefa barra, e com a pasta
+      limpa passa; a resposta em que o PR abre, sem a etiqueta
+      declarada, barra no fim, e com ela passa; (3) commit de ajuste
+      num documento que a tarefa já versionou passa sem versão nova;
+      (4) `/revisar-pr` usa a branch de integração declarada e lista
+      arquivo ainda fora do commit; (5) depois de aceitar a confiança
+      nas duas pastas, os assistentes de revisão e o `/revisar-pr`
+      aparecem no projeto, carregados da pasta do módulo por
+      `permissions.additionalDirectories`; (6) julgadores tipo `agent`
+      conseguem rodar `git` de leitura com o modo automático ligado.
+      Ver
+      [decisions/0062](<../decisions/0062-reescrita-de-historico-reconhecida-so-no-pedaco-git-do-comando.md>)
+      a
+      [decisions/0066](<../decisions/0066-projeto-chama-o-modulo-nada-copiado.md>).
 
 - [ ] **Confirmar ao vivo, numa sessão nova, as peças 10 e 11 e o
       vocabulário novo de declaração (decisions/0061).**
@@ -532,33 +547,29 @@
       `post_merge_reminder.sh`, `worktree_remove_cleanup.sh`,
       `statusline.sh`, `scripts/instalar-hooks.sh`.
 
-- [ ] **Confirmar ao vivo, numa sessão nova, a sincronização automática
-      entre este projeto e o projeto hospedeiro (decisions/0034), o
-      instalador de comando único com localização livre
-      (`scripts/instalar.sh`, decisions/0036), e a isenção de leitura
+- [ ] **Confirmar ao vivo, numa sessão nova, a isenção de leitura
       obrigatória pro `CLAUDE.md`/transcrição (decisions/0035).**
 
-      *Resumo simples:* as correções foram escritas, testadas por
-      sintaxe, e a sincronização já foi feita manualmente uma vez em
-      10-09-2026 -- mas o comportamento automático (sozinho, no início
-      de uma sessão nova) e o instalador completo (num projeto
-      diferente, do zero, em caminho livre) ainda não foram vistos
-      acontecendo de verdade.
+      *Resumo simples:* escrita e testada por sintaxe em 10-09-2026,
+      ainda não vista acontecendo de verdade.
 
-      *Detalhe técnico:* confirmar, numa sessão nova: (1) alterar de
-      propósito só a cópia local (qualquer um dos seis itens
-      copiáveis, ex.: `modulos/conformidade/.claude/settings.json`) e,
-      na sessão nova seguinte, ver o arquivo correspondente da raiz
-      mudar sozinho, sem nenhuma cópia manual; (2) o vigia auditor do
-      evento `Stop` conseguir ler o `CLAUDE.md` e a transcrição sem
-      cair na cascata de leitura obrigatória; (3) `scripts/instalar.sh`
-      rodado do zero, num projeto de teste separado, copiando a pasta
-      pra um caminho qualquer (não `modulos/conformidade`) e rodando o
-      comando da raiz -- confirma que o marcador é gravado certo, os
-      dois atalhos de pasta e o restante são criados corretamente.
+      *Detalhe técnico:* confirmar, numa sessão nova, que um vigia do
+      evento `Stop` consegue ler o `CLAUDE.md` e a transcrição sem cair
+      na cascata de leitura obrigatória. A sincronização de cópias e o
+      instalador que copiava, também listados aqui em 10-09-2026, saíram
+      -- ver Resolvidas.
 
 ## Resolvidas
 
+- [x] **Confirmar ao vivo a sincronização automática das cópias entre
+      o módulo e o projeto hospedeiro (decisions/0034) e o instalador que
+      copiava (decisions/0036).** Resolvido de outra forma -- nada é
+      copiado: ver
+      [decisions/0066](<../decisions/0066-projeto-chama-o-modulo-nada-copiado.md>).
+- [x] **Conferir dois alarmes falsos vistos ao vivo.** Ver
+      [decisions/0062](<../decisions/0062-reescrita-de-historico-reconhecida-so-no-pedaco-git-do-comando.md>)
+      e
+      [decisions/0063](<../decisions/0063-entrega-no-pr-com-etiqueta-e-pasta-limpa.md>).
 - [x] **Juntar as duas versões paralelas do módulo numa só.** Ver
       [decisions/0060](<../decisions/0060-unificacao-das-duas-versoes-paralelas-do-modulo.md>).
 - [x] **Tirar do código do módulo toda regra de projeto que ainda
@@ -724,3 +735,4 @@
 | 0.31.0 | 19-12-2026 | Três pendências resolvidas, movidas pra Resolvidas (lembrete do `SessionStart`; mecanizar pendência-vira-ADR; lacuna real-vs-proxy); pendência nova acrescentada: confirmação ao vivo das duas peças novas (branch protegida, pendência resolvida) e dos oito arquivos adicionais corrigidos na mesma auditoria de agnosticismo. | Resolução de [decisions/0052](<../decisions/0052-pendencia-resolvida-vira-ponteiro-declaravel.md>) a [decisions/0054](<../decisions/0054-mitigacao-da-lacuna-entre-portao-de-codigo-e-escolha-real.md>) |
 | 0.32.0 | 19-12-2026 | Pendência de confirmação do modo automático sem ganchos `agent` resolvida, movida pra Resolvidas (deixou de fazer sentido -- nenhum gancho nativo `agent` sobra); pendência dos quatro ganchos `agent`/cinco assistentes reescrita pra citar os dois ganchos `command` novos, que exigem subagente real; pendência nova acrescentada: confirmação ao vivo de `depende-de-escrita=`. | Resolução de [decisions/0055](<../decisions/0055-dependencia-de-escrita-distingue-de-dependencia-de-leitura.md>) a [decisions/0057](<../decisions/0057-ganchos-de-julgamento-restantes-chamam-subagente-real.md>) |
 | 0.33.0 | 21-12-2026 | Quatro pendências resolvidas (junção das duas versões, nenhuma regra de projeto no código, isolamento do formato de entrada, corpo do PR em arquivo); seis pendências novas (liberar verificadores das travas do módulo, critério de frescor da leitura, dois alarmes falsos, confirmação ao vivo do vocabulário novo, segundo projeto hospedeiro, teste ao vivo do corpo do PR em arquivo); pendência dos assistentes ajustada (mecanismos de subagente saíram). | Resolução de [decisions/0060](<../decisions/0060-unificacao-das-duas-versoes-paralelas-do-modulo.md>) e [decisions/0061](<../decisions/0061-nenhuma-regra-de-projeto-no-codigo-do-modulo.md>) |
+| 0.34.0 | 21-12-2026 | Pendência dos dois alarmes falsos resolvida, movida pra Resolvidas; pendência de sincronização das cópias e do instalador que copiava resolvida de outra forma, ficando aberta só a isenção de leitura obrigatória; pendência nova: confirmação ao vivo de decisions/0062 a 0066. | Resolução de [decisions/0062](<../decisions/0062-reescrita-de-historico-reconhecida-so-no-pedaco-git-do-comando.md>) a [decisions/0066](<../decisions/0066-projeto-chama-o-modulo-nada-copiado.md>) |

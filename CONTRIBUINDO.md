@@ -26,9 +26,11 @@ combinado escrito sem garantia.
   "Cria Y"), sem prefixo tipo `docs:`/`fix:`.
 - Corpo, quando precisar de detalhe, como lista de itens objetivos
   (`- ...`) -- nunca narrativa em prosa corrida.
-- Nunca conta a jornada de investigação ("descobrimos que...", "depois
-  de tentar X, percebemos que...", "a causa acabou sendo...") --
-  descreve o fato final. Bloqueado mecanicamente.
+- Nunca conta a jornada de investigação -- descreve o fato final.
+  Julgado em todo commit por um agente, que também olha os documentos
+  do commit (tom de correção ou versão subindo de novo dentro da mesma
+  tarefa) -- ver `.claude/settings.json` e
+  [decisions/0066](decisions/0066-projeto-chama-o-modulo-nada-copiado.md).
 - **Nunca** leva a linha `Co-Authored-By: Claude ...` (ou similar) --
   omitida por completo, sempre. Bloqueado mecanicamente, sem exceção
   possível.

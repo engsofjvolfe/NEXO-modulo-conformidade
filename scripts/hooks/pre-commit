@@ -22,8 +22,34 @@
 # ADR individual (decisions/000N-titulo.md) fica de fora de proposito:
 # nao leva versao propria -- o historico dela e o campo Status
 # (substituido pelo ADR-NNNN).
+#
+# A comparacao e com a propria tarefa, nunca com o ultimo commit
+# (decisions/0064): um documento sobe de versao uma vez por tarefa.
+# Ajuste depois disso, dentro da mesma tarefa -- mesmo com commit ou PR
+# ja enviado, mesmo depois de um rebase --, nao pede versao nova.
+# Documento que nasceu na tarefa nao e checado.
 
 falhou=0
+
+# Ponto de partida da tarefa: onde a branch atual saiu da branch de
+# integracao do projeto hospedeiro (tarefa_inicio, lib/convencao.sh --
+# mesma funcao usada pelos revisores). Tudo o que a propria tarefa ja
+# fez fica entre esse ponto e o que esta indo pro commit agora, e o
+# ponto acompanha o rebase sozinho. Sem branch de integracao, ou
+# commitando nela mesma, o ponto de partida e o ultimo commit (HEAD).
+HOST_PROJECT_DIR="$(git rev-parse --show-toplevel)"
+LIB_DIR="$(cd "$(dirname "$0")/../../.claude/hooks/lib" 2>/dev/null && pwd)"
+MARCADOR_MODULO="${HOST_PROJECT_DIR}/.claude/conformidade-caminho"
+if [[ ! -f "${LIB_DIR}/convencao.sh" && -f "$MARCADOR_MODULO" ]]; then
+    LIB_DIR="${HOST_PROJECT_DIR}/$(head -n 1 "$MARCADOR_MODULO")/.claude/hooks/lib"
+fi
+INICIO_TAREFA=""
+if [[ -f "${LIB_DIR}/common.sh" && -f "${LIB_DIR}/convencao.sh" ]]; then
+    source "${LIB_DIR}/common.sh"
+    source "${LIB_DIR}/convencao.sh"
+    INICIO_TAREFA=$(tarefa_inicio "$HOST_PROJECT_DIR")
+fi
+INICIO_TAREFA="${INICIO_TAREFA:-HEAD}"
 
 # -z / -d '' (NUL como separador, nao espaco/quebra de linha) -- sem isso,
 # nome de arquivo com espaco (como os cinco documentos de
@@ -40,9 +66,10 @@ while IFS= read -r -d '' arquivo; do
             ;;
     esac
 
-    # arquivo novo (sem versao anterior pra comparar) nao entra na checagem --
-    # o molde ja garante que ele nasce com Versao 0.1.0 certa.
-    if ! git cat-file -e "HEAD:$arquivo" 2>/dev/null; then
+    # arquivo que nasceu nesta tarefa (nao existia no ponto de partida
+    # dela) nao entra na checagem -- o molde ja garante que ele nasce com
+    # a versao certa, e ela nao sobe de novo dentro da mesma tarefa.
+    if ! git cat-file -e "${INICIO_TAREFA}:$arquivo" 2>/dev/null; then
         continue
     fi
 
@@ -57,7 +84,10 @@ while IFS= read -r -d '' arquivo; do
         continue
     fi
 
-    diff_arquivo=$(git diff --cached -- "$arquivo")
+    # Diferenca entre o ponto de partida da tarefa e o que vai pro
+    # commit -- se a versao ja subiu em qualquer commit da tarefa, ela
+    # aparece aqui, e nada mais e exigido.
+    diff_arquivo=$(git diff --cached "$INICIO_TAREFA" -- "$arquivo")
     [ -z "$diff_arquivo" ] && continue
 
     tocou_versao=0
@@ -88,7 +118,7 @@ while IFS= read -r -d '' arquivo; do
     fi
 
     if [ "$tocou_versao" -eq 0 ]; then
-        echo "aviso: $arquivo mudou de conteudo mas o campo de versao nao acompanhou."
+        echo "aviso: $arquivo mudou nesta tarefa e a versao dele ainda nao subiu nenhuma vez nela."
         falhou=1
     fi
 done < <(git diff --cached --name-only --diff-filter=ACMR -z)
@@ -96,8 +126,9 @@ done < <(git diff --cached --name-only --diff-filter=ACMR -z)
 if [ "$falhou" -eq 1 ]; then
     echo ""
     echo "Confira cada arquivo listado acima: se a mudanca e de conteudo real,"
-    echo "suba a versao (campo Versão + tabela Controle de versão, ou"
-    echo "schema_version) antes de commitar. Se for so ajuste cosmetico, sem"
+    echo "suba a versao uma vez nesta tarefa (campo Versão + tabela Controle de"
+    echo "versão, ou schema_version) antes de commitar -- ajustes seguintes na"
+    echo "mesma tarefa nao pedem versao nova. Se for so ajuste cosmetico, sem"
     echo "mudanca de sentido, pule esse commit especifico com:"
     echo "  git commit --no-verify"
     exit 1

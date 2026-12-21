@@ -4,7 +4,7 @@
 |---|---|
 | Módulo | Conformidade |
 | Documento | Concept |
-| Versão | 0.11.0 |
+| Versão | 0.12.0 |
 | Data | 21-12-2026 |
 | Licença | Todos os direitos reservados — ver [LICENSE](../LICENSE) |
 
@@ -113,14 +113,18 @@ IA hospedeira: só os tradutores `hook_*` de `lib/common.sh` conhecem a
 forma real do dado que chega a cada gancho (decisions/0058).
 
 **O projeto hospedeiro só configura, nunca carrega o módulo.** O
-projeto que usa este módulo pode chamar os ganchos direto da pasta do
-módulo, sem copiar nada pra dentro dele -- tudo que mora do lado do
-projeto é configuração local (o arquivo de declaração apontado por
-`.claude/instrucoes-caminho`, o `settings.json` que liga os ganchos, o
-marcador `.claude/conformidade-caminho`), fora do controle de versão
-dele. Por isso tudo que precisa achar a biblioteca do módulo
-(assistentes, ganchos nativos do git) procura primeiro pelo marcador
-de instalação, e só depois por uma cópia dentro do projeto.
+projeto chama o módulo na pasta dele; nada do módulo é copiado pra
+dentro do projeto, e nada do projeto vai pra dentro do módulo. Do lado
+do projeto fica só configuração (o arquivo de declaração apontado por
+`.claude/instrucoes-caminho`, o `settings.json` que chama os ganchos
+na pasta do módulo, o `settings.local.json` que lista a pasta do
+módulo pro Claude Code carregar os assistentes e o comando de revisão,
+o marcador `.claude/conformidade-caminho`). Tudo que precisa achar a
+biblioteca do módulo (assistentes, ganchos nativos do git) acha pelo
+marcador. O `.claude/settings.json` do próprio módulo é só a
+configuração do repositório do módulo -- inclusive o julgamento dele
+--, nunca levada pros projetos. Ver
+[decisions/0066](<../decisions/0066-projeto-chama-o-modulo-nada-copiado.md>).
 
 ## Fluxo
 
@@ -206,3 +210,4 @@ completo: [decisions/0054](<../decisions/0054-mitigacao-da-lacuna-entre-portao-d
 | 0.9.0 | 19-12-2026 | Escopo: duas peças novas (branch protegida por papel; pendência resolvida vira ponteiro), nove no total -- toda citação restante de `CLAUDE.md`/nome de branch fixo em `concept.md` trocada por referência genérica ao arquivo de instruções do projeto hospedeiro. Limites reconhecidos: quarto ponto acrescentado (escolha real sem documento tocado, mitigada por portão de contagem sobre código, nunca garantida por completo). | Resolução de [decisions/0052](<../decisions/0052-pendencia-resolvida-vira-ponteiro-declaravel.md>) a [decisions/0054](<../decisions/0054-mitigacao-da-lacuna-entre-portao-de-codigo-e-escolha-real.md>) |
 | 0.10.0 | 19-12-2026 | Limites reconhecidos: limite de acesso a ferramenta no modo automático deixa de existir -- nenhum gancho nativo `agent` sobra no módulo; os dois papéis que ainda dependiam de segunda opinião de IA passam a chamar subagente real, nunca gancho nativo. Dois ganchos de julgamento (checador geral do `Stop`; termo técnico) removidos por inutilidade confirmada pelo condutor. Peça 2 ganha `depende-de-escrita=`, distinta de `depende-de=` (leitura). | Resolução de [decisions/0055](<../decisions/0055-dependencia-de-escrita-distingue-de-dependencia-de-leitura.md>) a [decisions/0057](<../decisions/0057-ganchos-de-julgamento-restantes-chamam-subagente-real.md>) |
 | 0.11.0 | 21-12-2026 | Junção das duas versões paralelas do módulo numa só: julgamento de edição volta a ser gancho tipo `agent`, sem leitura da conversa e sem subagente a mando de script; formato de entrada isolado em tradutores (`hook_*`); projeto hospedeiro só configura, nunca carrega o módulo; nenhuma regra de projeto fica no código -- peças 10 (pasta de trabalho) e 11 (lembretes) novas, vocabulário de padrões ampliado. | Resolução de [decisions/0060](<../decisions/0060-unificacao-das-duas-versoes-paralelas-do-modulo.md>) e [decisions/0061](<../decisions/0061-nenhuma-regra-de-projeto-no-codigo-do-modulo.md>) |
+| 0.12.0 | 21-12-2026 | Escopo: o projeto chama o módulo na pasta dele, nada copiado pra dentro do projeto; o `settings.json` do módulo é só a configuração do repositório do módulo. | Resolução de [decisions/0066](<../decisions/0066-projeto-chama-o-modulo-nada-copiado.md>) |

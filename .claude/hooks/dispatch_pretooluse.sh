@@ -128,6 +128,11 @@ EC=$?; [[ $EC -ne 0 ]] && exit $EC
 (
 [[ -z "$COMMAND" ]] && exit 0
 
+# Pasta onde o comando roda -- usada por valor=@git-status-limpo (ex.:
+# exigir pasta limpa ao abrir PR, decisions/0063).
+CONVENCAO_CWD=$(normalize_path "$(hook_cwd)")
+export CONVENCAO_CWD
+
 while IFS= read -r PADRAO_ID; do
   [[ -z "$PADRAO_ID" ]] && continue
   padrao_checar "$PADRAO_ID" "$COMMAND" && continue
@@ -605,9 +610,7 @@ BRANCH_INTEGRACAO=$(branch_do_papel "integracao")
 BRANCH_ESTAVEL=$(branch_do_papel "estavel")
 
 IS_REWRITE=false
-if echo "$COMMAND" | grep -Eq '\brebase\b|\bcommit[[:space:]]+--amend\b|\breset[[:space:]]+--hard\b|\bpush[[:space:]]+--force\b|[[:space:]]-f([[:space:]]|$)'; then
-  IS_REWRITE=true
-fi
+comando_reescreve_historico "$COMMAND" && IS_REWRITE=true
 
 if branch_e_protegida "$BRANCH" && $IS_REWRITE; then
   if confirmation_confirmed "sobrescrever-branch-protegida"; then
@@ -693,7 +696,7 @@ EC=$?; [[ $EC -ne 0 ]] && exit $EC
 # equivalente a pre_pr_review_check.sh + pre_pr_description_check.sh.
 # -------------------------------------------------------------------
 (
-if ! echo "$COMMAND" | grep -Eq '\bgh[[:space:]]+pr[[:space:]]+create\b'; then
+if ! comando_tem_segmento 'gh[[:space:]]+pr[[:space:]]+create\b' "$COMMAND"; then
   exit 0
 fi
 
@@ -742,6 +745,9 @@ fi
 # "## " de .github/pull_request_template.md, convencao do GitHub) --
 # nunca uma lista fixa aqui. Sem modelo, nao ha o que conferir.
 MODELO_PR="$(git -C "$CWD_PR" rev-parse --show-toplevel 2>/dev/null)/.github/pull_request_template.md"
+# Sem modelo proprio do projeto, vale o do modulo, lido da pasta dele
+# (o projeto chama o modulo, nada copiado -- decisions/0066).
+[[ -f "$MODELO_PR" ]] || MODELO_PR="$(cd "$(dirname "$0")/../.." && pwd)/.github/pull_request_template.md"
 if [[ -f "$MODELO_PR" ]]; then
   while IFS= read -r heading; do
     heading="${heading%$'\r'}"

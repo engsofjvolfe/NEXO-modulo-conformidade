@@ -4,8 +4,8 @@
 |---|---|
 | Módulo | Conformidade |
 | Documento | Analysis |
-| Versão | 0.4.0 |
-| Data | 29-08-2026 |
+| Versão | 0.5.0 |
+| Data | 21-12-2026 |
 | Licença | Todos os direitos reservados — ver [LICENSE](../LICENSE) |
 
 > Registro datado de como uma investigação foi feita neste módulo — o
@@ -318,6 +318,44 @@ linha de Licença, sem campo "Versão") dependiam exclusivamente da
 tabela de changelog -- os dois já cobertos pela correção de
 [decisions/0019](<../decisions/0019-deteccao-de-versao-subida-em-documento-so-com-changelog.md>).
 
+### 2026-12-21-dois-alarmes-falsos-e-a-trava-de-versao-da-mesma-tarefa
+
+**Levou a:**
+[findings.md](<findings.md#2026-12-21-trava-de-git-e-de-pr-liam-o-comando-inteiro-como-um-texto-so>),
+[findings.md](<findings.md#2026-12-21-entrega-com-repositorio-limpo-disparava-por-palavra-comum>),
+[findings.md](<findings.md#2026-12-21-trava-de-versao-exigia-versao-nova-dentro-da-mesma-tarefa>),
+[findings.md](<findings.md#2026-12-21-revisores-usavam-a-branch-padrao-do-remoto-como-base>),
+[findings.md](<findings.md#2026-12-21-copias-do-modulo-dentro-do-projeto-de-origem-e-revisores-ausentes>).
+
+*Em resumo:* conferência dos dois alarmes falsos vistos ao vivo numa
+sessão do projeto de origem, em 21-12-2026, seguida da conferência da
+trava de versão e dos revisores, que tocam o mesmo fluxo de entrega.
+
+*Em detalhe técnico:* o primeiro alarme foi localizado no registro da
+própria sessão (transcrição do projeto de origem): a mensagem do
+gancho do evento `Stop` veio logo depois de uma resposta que usava
+"pronto" só no trecho "já chega pronto pra ele". Essa resposta foi
+extraída do registro e passada, isolada, pela checagem atual
+(`padrao_checar` com a declaração do projeto e a pasta principal como
+`CONVENCAO_CWD`) -- continua barrando; uma frase negativa ("Isso não
+está concluído ainda") também. O histórico de
+`stop_fact_check.sh` mostra a mesma lista de palavras desde
+18-12-2026, transferida sem mudança pra declaração do projeto. O
+segundo alarme foi repetido isolado: a expressão de `IS_REWRITE`
+aplicada ao comando barrado devolve só o trecho ` -f ` de `test -f`.
+Ao testar a correção pelo despachante inteiro, um terceiro caso do
+mesmo tipo apareceu na seção 3c (`echo "gh pr create"` tratado como
+abertura de PR). A trava de versão foi lida depois que a regra do
+projeto de origem (mesma tarefa não sobe versão nem leva tom de
+correção) foi confrontada com `scripts/hooks/pre-commit`: a comparação
+com `HEAD` exige o contrário. Os revisores foram lidos porque a ordem
+da tarefa passa a ter revisão antes do commit; o valor de
+`origin/HEAD` foi conferido direto no projeto de origem. Por último,
+cada arquivo da raiz do projeto de origem listado no bloco de
+ferramentas internas do `.gitignore` dele foi comparado, byte a byte,
+com o arquivo de mesmo nome no módulo, e as pastas de assistentes e de
+comandos foram procuradas no projeto e na configuração do usuário.
+
 ## Controle de versão
 
 | Versão | Data | Alteração | Origem da alteração |
@@ -326,3 +364,4 @@ tabela de changelog -- os dois já cobertos pela correção de
 | 0.2.0 | 28-08-2026 | Investigação nova registrada (falha aberta do filtro `if`, e observação separada sobre ganchos que parecem nunca rodar nesta sessão). | Teste isolado das checagens de emoji/esquema/licença/antes-e-depois movidas pro momento da edição |
 | 0.3.0 | 29-08-2026 | Investigação nova registrada (relato de outra sessão sobre falsos bloqueios; reprodução ao vivo do reset indevido da ficha no evento `resume`, com evidência em disco; correção da leitura obrigatória e do `AUTORIZO-TRAVA`; isenção de comandos `git`/`gh`). | Correção de falsos bloqueios reportados de outra sessão + pedido de janela de frescor maior |
 | 0.4.0 | 29-08-2026 | Investigação nova registrada (varredura dos 29 documentos do projeto com tabela "Controle de versão", pra achar quais dependiam do mesmo ponto cego do `pre-commit` achado em `MANUAL.md`). | Resolução de [decisions/0019](<../decisions/0019-deteccao-de-versao-subida-em-documento-so-com-changelog.md>) |
+| 0.5.0 | 21-12-2026 | Investigação nova registrada (dois alarmes falsos vistos ao vivo; trava de versão contra a regra da mesma tarefa; base e alcance dos revisores; cópias do módulo no projeto de origem). | Resolução de [decisions/0062](<../decisions/0062-reescrita-de-historico-reconhecida-so-no-pedaco-git-do-comando.md>) a [decisions/0066](<../decisions/0066-projeto-chama-o-modulo-nada-copiado.md>) |

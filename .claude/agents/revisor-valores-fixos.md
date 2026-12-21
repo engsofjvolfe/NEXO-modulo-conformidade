@@ -40,25 +40,34 @@ pra outro subagente -- toda leitura e análise é sua, direta.
 
 ## Método
 
-1. Se a branch de integração do projeto já veio informada no prompt
-   que te chamou, use ela. Caso contrário (chamado sozinho, fora do
-   `/revisar-pr`), descubra com
-   `git symbolic-ref --short refs/remotes/origin/HEAD` (tirando o
-   prefixo `origin/`); se isso falhar, pergunte explicitamente qual é
-   a branch de integração -- nunca assuma `develop`, `main` ou
-   qualquer outro nome.
-2. Descubra a convenção de artefato declarada pelo projeto:
+1. Se a branch de integração e a lista de arquivos desta tarefa já
+   vieram informadas no prompt que te chamou, use as duas. Caso
+   contrário (chamado sozinho, fora do `/revisar-pr`), descubra as duas
+   pela biblioteca do módulo -- a branch de integração declarada pelo
+   projeto (sem declaração, a branch padrão do remoto) e todo arquivo
+   que a tarefa mexeu, já salvo em commit ou ainda não (a revisão roda
+   antes do commit, decisions/0065):
 
    ```bash
-   PROJ="${CLAUDE_PROJECT_DIR:-$(git rev-parse --show-toplevel)}"
+   PROJ="${CLAUDE_PROJECT_DIR:-$(git rev-parse --show-toplevel)}"; export HOST_PROJECT_DIR="$PROJ"
    LIB="$PROJ/.claude/hooks/lib"; M="$PROJ/.claude/conformidade-caminho"; [ -f "$M" ] && [ -f "$PROJ/$(head -n 1 "$M")/.claude/hooks/lib/common.sh" ] && LIB="$PROJ/$(head -n 1 "$M")/.claude/hooks/lib"
-   source "$LIB/common.sh" 2>/dev/null
-   source "$LIB/convencao.sh" 2>/dev/null
+   source "$LIB/common.sh" 2>/dev/null; source "$LIB/convencao.sh" 2>/dev/null
+   AQUI="$(git rev-parse --show-toplevel)"
+   branch_integracao_da_tarefa "$AQUI"
+   tarefa_arquivos_alterados "$AQUI"
+   ```
+
+   Se a branch de integração vier vazia, pergunte explicitamente qual
+   é -- nunca assuma `develop`, `main` ou qualquer outro nome.
+2. Descubra a convenção de artefato declarada pelo projeto, com a
+   biblioteca carregada do mesmo jeito do passo 1 (mesmo comando, mais
+   esta linha no fim):
+
+   ```bash
    artefatos_linhas
    ```
 
-   Rode `git diff <base>...HEAD --stat` (ou o intervalo já informado)
-   pra achar todo arquivo tocado, e exclua os que batem com algum
+   Da lista de arquivos da tarefa (passo 1), exclua os que batem com algum
    caminho-modelo de artefato declarado (esses são documentação do
    fluxo -- requisito, decisão, esquema -- não código). Sem convenção
    declarada, use seu próprio julgamento de engenharia pra distinguir

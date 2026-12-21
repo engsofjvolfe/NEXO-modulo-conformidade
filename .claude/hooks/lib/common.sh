@@ -796,3 +796,87 @@ synthesis_any_fresh_bytes_with_prefix() {
   done < <(jq -r --arg p "$prefixo" '.fatos | keys[] | select(startswith($p))' "$SYNTHESIS_FILE" 2>/dev/null)
   return 1
 }
+
+# --- Reescrita de histórico num comando de terminal -----------------
+#
+# Um comando de terminal pode juntar vários comandos (&&, ||, ;, |,
+# parênteses, crase). Só o pedaço que é de fato um comando git conta
+# pra decidir se o comando reescreve histórico -- uma opção "-f" de
+# outro programa no mesmo comando ("test -f", "rm -f", "tail -f") não
+# tem nada a ver com git, e a palavra "rebase" solta num texto de busca
+# ("git log --grep=rebase") não é o subcomando rebase. Ver
+# decisions/0062.
+
+# Um pedaço por linha, sem espaço no começo, sem linha vazia.
+comando_segmentos() {
+  printf '%s\n' "$1" | awk '{ gsub(/&&|\|\||[;|()`]/, "\n"); print }' \
+    | sed -E 's/^[[:space:]]+//' | grep -v '^$'
+}
+
+# 0 = algum pedaço do comando começa com o comando pedido (regex -E,
+# ancorada no começo do pedaço, depois de atribuição de variável) --
+# "echo 'gh pr create'" não é abrir PR.
+comando_tem_segmento() {
+  local inicio="$1" seg
+  while IFS= read -r seg; do
+    seg=$(printf '%s' "$seg" | sed -E 's/^([A-Za-z_][A-Za-z0-9_]*=[^[:space:]]*[[:space:]]+)*//')
+    printf '%s\n' "$seg" | grep -Eq -- "^${inicio}" && return 0
+  done < <(comando_segmentos "$2")
+  return 1
+}
+
+# 0 = algum pedaço git do comando reescreve histórico: subcomando
+# rebase; commit com --amend; reset com --hard; push com -f/--force
+# (inclusive --force-with-lease); branch com -f/--force (move a ponta
+# de uma branch). Opções globais antes do subcomando (-C <pasta>,
+# -c <chave=valor>, --opção) e atribuição de variável antes do git são
+# puladas.
+comando_reescreve_historico() {
+  local seg resto sub args
+  while IFS= read -r seg; do
+    seg=$(printf '%s' "$seg" | sed -E 's/^([A-Za-z_][A-Za-z0-9_]*=[^[:space:]]*[[:space:]]+)*//')
+    [[ "$seg" =~ ^git([[:space:]]|$) ]] || continue
+    resto="${seg#git}"
+    while :; do
+      if [[ "$resto" =~ ^[[:space:]]+-[Cc][[:space:]]+[^[:space:]]+(.*)$ ]]; then
+        resto="${BASH_REMATCH[1]}"
+      elif [[ "$resto" =~ ^[[:space:]]+-[^[:space:]]*(.*)$ ]]; then
+        resto="${BASH_REMATCH[1]}"
+      else
+        break
+      fi
+    done
+    sub=$(printf '%s' "$resto" | awk '{print $1}')
+    args=" $(printf '%s' "$resto" | sed -E 's/^[[:space:]]*[^[:space:]]+//') "
+    case "$sub" in
+      rebase) return 0 ;;
+      commit) [[ "$args" =~ [[:space:]]--amend([[:space:]]|=) ]] && return 0 ;;
+      reset) [[ "$args" =~ [[:space:]]--hard([[:space:]]|=) ]] && return 0 ;;
+      push|branch)
+        [[ "$args" =~ [[:space:]]--force([[:space:]]|=|-) ]] && return 0
+        [[ "$args" =~ [[:space:]]-[A-Za-z]*f[A-Za-z]*[[:space:]] ]] && return 0
+        ;;
+    esac
+  done < <(comando_segmentos "$1")
+  return 1
+}
+
+# --- settings.json do projeto que chama o módulo (decisions/0066) -----
+#
+# O projeto chama o módulo; nada do módulo é copiado pra dentro dele.
+# Monta, a partir do .claude/settings.json do módulo, o settings.json
+# do lado do projeto: cada gancho chamado direto da pasta do módulo, sem
+# nenhum gancho tipo "agent" (julgamento é sempre regra de cada projeto
+# -- os do repositório do módulo ficam só nele). Uso: scripts/instalar.sh.
+settings_do_projeto() {
+  local origem="$1" modulo="$2"
+  jq --arg m "$modulo" '
+    (if .hooks then
+      .hooks |= (
+        with_entries(.value |= (map(.hooks |= map(select(.type != "agent"))) | map(select((.hooks | length) > 0))))
+        | with_entries(select((.value | length) > 0))
+      )
+    else . end)
+    | walk(if type == "string" then gsub("bash \\$\\{CLAUDE_PROJECT_DIR\\}/\\.claude/hooks/(?<f>[^ ]+)"; "bash \"" + $m + "/.claude/hooks/" + .f + "\"") else . end)
+  ' "$origem"
+}

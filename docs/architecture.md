@@ -4,7 +4,7 @@
 |---|---|
 | Módulo | Conformidade |
 | Documento | Architecture |
-| Versão | 0.16.0 |
+| Versão | 0.17.0 |
 | Data | 21-12-2026 |
 | Licença | Todos os direitos reservados — ver [LICENSE](../LICENSE) |
 
@@ -37,39 +37,29 @@ checklist, do lado de fora (ver
 
 *Em detalhe técnico:*
 
-- `.claude/settings.json` -- liga cada gancho a um evento do Claude
-  Code (`UserPromptSubmit`, `SessionStart`, `PreToolUse`,
-  `PostToolUse`, `WorktreeRemove`, `Stop`). Este arquivo, junto de
-  `.claude/hooks/`, `.claude/agents/`, `.claude/skills/revisar-pr`,
-  `.github/pull_request_template.md`, `.vale.ini`/`.vale/styles` e
-  `scripts/`, é cópia física separada entre este projeto e o projeto
-  hospedeiro -- `.claude/hooks`/`.claude/agents` já foram atalho de
-  pasta (mesmo conteúdo físico dos dois lados), trocado de volta pra
-  cópia simples por não funcionar em qualquer sistema operacional (ver
-  [decisions/0038](<../decisions/0038-copia-substitui-atalho-de-pasta-para-hooks-e-agents.md>),
-  que substitui
-  [decisions/0025](<../decisions/0025-atalho-de-pasta-liga-hooks-e-agents-da-raiz-ao-clone.md>)) --
-  toda cópia é sincronizada automaticamente por
-  `session_start_sync_modulo.sh` a cada início de sessão, nunca à mão
+- `.claude/settings.json` -- configuração do próprio repositório do
+  módulo: liga cada gancho a um evento do Claude Code
+  (`UserPromptSubmit`, `SessionStart`, `PreToolUse`, `PostToolUse`,
+  `WorktreeRemove`, `Stop`) e leva o julgamento de commit do
+  repositório do módulo (gancho tipo `agent`, preso a `git commit`).
+  Nunca vai pros projetos: o projeto chama o módulo na pasta dele, e
+  nada do módulo é copiado pra dentro do projeto (ver
+  [decisions/0066](<../decisions/0066-projeto-chama-o-modulo-nada-copiado.md>)).
+  O `settings.json` do projeto é montado a partir deste por
+  `settings_do_projeto` (`lib/common.sh`): cada gancho chamado direto
+  da pasta do módulo, sem nenhum gancho de julgamento (julgamento é
+  configuração de cada projeto -- ver
+  [decisions/0061](<../decisions/0061-nenhuma-regra-de-projeto-no-codigo-do-modulo.md>)).
+  Os assistentes e o comando de revisão são carregados da pasta do
+  módulo pela lista `permissions.additionalDirectories` do
+  `.claude/settings.local.json` do projeto. Onde o módulo está fica
+  gravado em `.claude/conformidade-caminho`, relativo à raiz do projeto
   -- ver
-  [decisions/0034](<../decisions/0034-copia-de-settings-json-sincronizada-no-inicio-de-cada-sessao.md>).
+  [decisions/0036](<../decisions/0036-localizacao-de-instalacao-livre-marcador-substitui-caminho-fixo.md>).
   `dispatch_pretooluse.sh` (seção 1) libera a leitura do `CLAUDE.md` e
   da transcrição da sessão sempre, mesmo com leitura obrigatória
   pendente -- ver
   [decisions/0035](<../decisions/0035-leitura-obrigatoria-libera-claude-md-e-transcricao-sempre.md>).
-  A localização onde este projeto foi copiado, dentro do projeto
-  hospedeiro, é livre (nenhum caminho fixo exigido) -- gravada por
-  `scripts/instalar.sh` em `.claude/conformidade-caminho`, arquivo que
-  `session_start_sync_modulo.sh` lê pra saber de onde sincronizar -- ver
-  [decisions/0036](<../decisions/0036-localizacao-de-instalacao-livre-marcador-substitui-caminho-fixo.md>).
-  Alternativa sem cópia: o projeto hospedeiro aponta o próprio
-  `settings.json` direto pra `.claude/hooks/` desta pasta e não liga
-  `session_start_sync_modulo.sh` -- do lado dele ficam só configuração
-  local (marcador, declaração, `settings.json`). Este
-  `.claude/settings.json` é só o modelo: liga os ganchos do módulo,
-  sem permissões nem ganchos de julgamento (os dois são configuração
-  de cada projeto -- ver
-  [decisions/0061](<../decisions/0061-nenhuma-regra-de-projeto-no-codigo-do-modulo.md>)).
 - `.claude/hooks/*.sh` -- um script por responsabilidade, exceto os
   eventos `PreToolUse`/`PostToolUse` (ver os dois despachantes abaixo,
   únicos arquivos destes dois eventos ligados em
@@ -85,17 +75,17 @@ checklist, do lado de fora (ver
   peça 11),
   `session_start_reset.sh`
   (arquiva os diários da sessão anterior e reinicia a ficha/síntese,
-  sempre no início de toda sessão), `session_start_sync_modulo.sh`
-  (copia `.claude/settings.json` e o restante do que não pode ser
-  atalho de pasta -- ver acima -- deste módulo por cima do projeto
-  hospedeiro quando os dois divergem),
+  sempre no início de toda sessão),
   `session_start_import_check.sh`
   (confere, no início da sessão, se cada documento da lista de leitura
   obrigatória declarada existe de verdade),
   `stop_fact_check.sh` (fatos de worktree e base de PR),
   `stop_padroes_resposta.sh` (padrões declarados sobre a resposta
-  final -- emoji, entrega com repositório limpo, o que o projeto
-  declarar), `worktree_remove_cleanup.sh` (roda o declarado em
+  final -- emoji, a etiqueta exigida depois de um comando declarado,
+  o que o projeto declarar; o momento de entrega nunca é reconhecido
+  por palavra da resposta, e sim pelo comando que abre o PR -- ver
+  [decisions/0063](<../decisions/0063-entrega-no-pr-com-etiqueta-e-pasta-limpa.md>)),
+  `worktree_remove_cleanup.sh` (roda o declarado em
   `worktree: antes-de-remover`), `statusline.sh`,
   `worktree_create_setup.sh` (liga pastas locais numa worktree nova,
   no próprio evento de criação -- ver
@@ -112,7 +102,10 @@ checklist, do lado de fora (ver
   declaração), segurança de edição (`Write`/`Edit`, peças 2 a 7 e 10,
   incluindo `depende-de-escrita=` e citação que exige leitura),
   higiene de commit (inclui arquivo que exige companheiro), regras de
-  git/gh (inclui os dois pontos que só aceitam
+  git/gh (reescrita de histórico e abertura de PR reconhecidas só no
+  pedaço do comando que é de fato git/gh -- ver
+  [decisions/0062](<../decisions/0062-reescrita-de-historico-reconhecida-so-no-pedaco-git-do-comando.md>);
+  inclui os dois pontos que só aceitam
   `AUTORIZO-SOBRESCREVER-BRANCH-PROTEGIDA`, nunca `AUTORIZO-TRAVA` --
   reescrever histórico ou commitar direto numa branch protegida),
   revisão de PR (confere se `/revisar-pr` está em dia -- ver
@@ -128,11 +121,14 @@ checklist, do lado de fora (ver
 - `.claude/hooks/dispatch_posttooluse.sh` -- único arquivo ligado ao
   evento `PostToolUse` (matcher `"*"`). Cobre, em seções isoladas por
   subshell: rastro de edição (`Write`/`Edit`), rastro de leitura
-  (`Read`), log de comando declarado e lembrete de pós-merge declarado
-  (`Bash`, cada um com o próprio auto-portão).
+  (`Read`), log de comando declarado, marca de comando que exige algo
+  na resposta (`tipo=exigido-apos-comando`, decisions/0063) e lembrete
+  de pós-merge declarado (`Bash`, cada um com o próprio auto-portão).
 - `.claude/hooks/lib/common.sh` -- funções compartilhadas (tradutores
   `hook_*` do formato de entrada, `HOST_PROJECT_DIR`, `AUTORIZO-TRAVA`, normalização de caminho, detecção
-  de emoji e de esquema impuro, e a ficha/síntese: um resumo compacto
+  de emoji e de esquema impuro, recorte de um comando de terminal nos
+  pedaços que rodam como comando separado (decisions/0062), e a
+  ficha/síntese: um resumo compacto
   do estado atual da sessão -- "isto já foi lido/editado, há quantas
   ações" -- mantido incrementalmente, pra checagens não precisarem
   reler o diário completo a cada chamada; o diário completo continua
@@ -149,7 +145,14 @@ checklist, do lado de fora (ver
   artefatos, portão de julgamento com pergunta e frase de confirmação
   livres, branch protegida por papel (com frase extra e regras de
   fluxo de git opcionais), pendência resolvida que vira ponteiro,
-  pasta de trabalho separada, e lembretes. Cada leitor só pega as
+  pasta de trabalho separada, e lembretes -- mais as funções da
+  própria tarefa (branch de integração, ponto onde a tarefa começou,
+  arquivos que ela mexeu, salvos em commit ou não), usadas pela trava
+  de versão e pelos revisores (ver
+  [decisions/0064](<../decisions/0064-versao-sobe-uma-vez-por-tarefa.md>)
+  e
+  [decisions/0065](<../decisions/0065-revisores-enxergam-o-trabalho-ainda-nao-salvo.md>)).
+  Cada leitor só pega as
   linhas da própria etiqueta dentro do bloco. Toda
   declaração mora no arquivo de instruções do projeto hospedeiro
   (localizado por `instructions_file_path`), dentro de um bloco
@@ -162,9 +165,10 @@ checklist, do lado de fora (ver
   função deste arquivo dá `source` nos dois (`lib/common.sh` e
   `lib/convencao.sh`). `scripts/hooks/pre-push` e `pre-rebase`
   (hooks nativos do git, fora do Claude Code) também dão `source`
-  nos dois -- achados pelo marcador `.claude/conformidade-caminho`
-  antes de uma cópia dentro do projeto --, só pra checar branch
-  protegida (peça 8) -- sem chamar
+  nos dois -- achados pelo marcador `.claude/conformidade-caminho` --,
+  pra checar branch protegida (peça 8); `scripts/hooks/pre-commit`
+  acha os dois pela própria pasta do gancho, pra achar o começo da
+  tarefa (decisions/0064) -- sem chamar
   `read_input`/`field`, que dependem de `jq` e de entrada JSON que
   esses dois hooks nativos nunca recebem. `scripts/hooks/commit-msg`
   lê a mesma declaração de peça 5 (`padrao:`) com parser próprio, em
@@ -177,16 +181,23 @@ checklist, do lado de fora (ver
 - `scripts/hooks/` -- hooks nativos do git (`commit-msg`, `pre-push`,
   `pre-rebase`, ao lado do `pre-commit` já existente antes deste
   sistema) -- rodam pra qualquer ferramenta, não só o Claude Code.
-- `scripts/instalar.sh` -- instalação completa num projeto hospedeiro
-  novo, um comando só: copia `.claude/hooks`, `.claude/agents` e o
-  restante (ver `.claude/settings.json` acima), liga os vigias nativos
-  do git -- ver
-  [decisions/0034](<../decisions/0034-copia-de-settings-json-sincronizada-no-inicio-de-cada-sessao.md>).
-  `scripts/instalar-hooks.sh` faz só a última parte (`core.hooksPath`),
-  mantido à parte pra religar sozinho, sem repetir o resto, se algum
-  dia só isso precisar rodar de novo.
-- `.github/pull_request_template.md`, `.vale.ini`/`.vale/` -- camadas
-  auxiliares (estrutura de PR, estilo de prosa opcional).
+  `pre-commit` compara a versão de cada documento com o começo da
+  própria tarefa, nunca com o último commit -- um documento sobe de
+  versão uma vez por tarefa (ver
+  [decisions/0064](<../decisions/0064-versao-sobe-uma-vez-por-tarefa.md>)).
+- `scripts/instalar.sh` -- liga o módulo a um projeto, um comando só,
+  rodado da raiz do projeto: escreve só configuração do lado do
+  projeto (marcador, `settings.json` montado por `settings_do_projeto`
+  quando o projeto ainda não tem um, a pasta do módulo em
+  `permissions.additionalDirectories` no `settings.local.json`,
+  `core.hooksPath` apontando pra `scripts/hooks` do módulo) -- ver
+  [decisions/0066](<../decisions/0066-projeto-chama-o-modulo-nada-copiado.md>).
+  `scripts/instalar-hooks.sh` faz só a última parte (`core.hooksPath`,
+  sempre a pasta do módulo), mantido à parte pra religar sozinho.
+- `.github/pull_request_template.md` -- modelo de corpo de PR do
+  módulo, usado pela checagem do corpo do PR quando o projeto não tem
+  modelo próprio; `.vale.ini`/`.vale/` -- estilo de prosa opcional do
+  repositório do módulo.
 - `decisions/` — uma ADR por escolha real entre
   alternativas feita neste módulo (matcher de gancho, forma de
   comparar caminho, heurística de detecção, onde uma checagem nova
@@ -209,10 +220,11 @@ checklist, do lado de fora (ver
   contra duplicação de conteúdo dentro do MESMO escopo). Todos os
   cinco descobrem a convenção declarada do projeto hospedeiro via
   `lib/convencao.sh` (Bash, achada pelo marcador de instalação) em vez
-  de nome fixo -- a branch de
-  integração usada nos quatro revisores de PR é resolvida por
-  `git symbolic-ref --short refs/remotes/origin/HEAD`, nunca assumida
-  -- ver decisions/0051.
+  de nome fixo -- a branch de integração e a lista de arquivos da
+  tarefa (salvos em commit ou não) usadas nos quatro revisores de PR
+  vêm de `branch_integracao_da_tarefa` e `tarefa_arquivos_alterados`,
+  nunca assumidas -- ver decisions/0051 e
+  [decisions/0065](<../decisions/0065-revisores-enxergam-o-trabalho-ainda-nao-salvo.md>).
 - `.claude/skills/revisar-pr/` -- comando que chama os quatro
   revisores acima de uma vez, em paralelo. Cada um também pode ser
   chamado sozinho, pelo nome, numa conversa normal.
@@ -236,3 +248,4 @@ checklist, do lado de fora (ver
 | 0.15.0 | 19-12-2026 | Nenhum gancho nativo `"type": "agent"` sobra no módulo -- os dois papéis restantes (auditor final; conteúdo repetido) passam a exigir subagente real, acionado por gancho `command` que confere prova fresca em disco; dois assistentes novos (`auditor-final.md`, `revisor-conteudo-duplicado.md`); dois ganchos de julgamento inúteis removidos (checador geral do `Stop`, termo técnico); peça 2 ganha `depende-de-escrita=`. | Resolução de [decisions/0055](<../decisions/0055-dependencia-de-escrita-distingue-de-dependencia-de-leitura.md>) a [decisions/0057](<../decisions/0057-ganchos-de-julgamento-restantes-chamam-subagente-real.md>) |
 | 0.14.0 | 19-12-2026 | Duas peças novas em `lib/convencao.sh` (branch protegida por papel; pendência resolvida vira ponteiro), nove no total; `statusline.sh`, `stop_fact_check.sh`, `worktree_create_setup.sh`, `post_enterworktree_fix.sh` e os hooks nativos `scripts/hooks/pre-push`/`pre-rebase` passam a consumi-las, em vez de nome de branch fixo. | Resolução de [decisions/0052](<../decisions/0052-pendencia-resolvida-vira-ponteiro-declaravel.md>) a [decisions/0054](<../decisions/0054-mitigacao-da-lacuna-entre-portao-de-codigo-e-escolha-real.md>) |
 | 0.16.0 | 21-12-2026 | Junção das duas versões paralelas: sem `stop_auditor_final_check.sh` nem `auditor-final.md`; `stop_emoji_check.sh` vira `stop_padroes_resposta.sh`; `session_start_reminder_compact.sh` acrescentado; modelo de `settings.json` sem permissões nem ganchos de julgamento; `lib/convencao.sh` com onze peças; biblioteca achada pelo marcador de instalação; tradutores `hook_*` em toda leitura de entrada. | Resolução de [decisions/0060](<../decisions/0060-unificacao-das-duas-versoes-paralelas-do-modulo.md>) e [decisions/0061](<../decisions/0061-nenhuma-regra-de-projeto-no-codigo-do-modulo.md>) |
+| 0.17.0 | 21-12-2026 | Reescrita de histórico e abertura de PR reconhecidas só no pedaço git/gh do comando; entrega no comando de abrir PR, com pasta limpa e etiqueta exigida na resposta (`tipo=exigido-apos-comando`); `pre-commit` compara a versão com o começo da tarefa; funções da própria tarefa em `lib/convencao.sh`, usadas também pelos revisores; o projeto chama o módulo, nada copiado: `settings.json` do módulo só do repositório dele (com o julgamento de commit dele), `settings_do_projeto`, instalador sem cópia, sem `session_start_sync_modulo.sh`, modelo de PR do módulo como padrão. | Resolução de [decisions/0062](<../decisions/0062-reescrita-de-historico-reconhecida-so-no-pedaco-git-do-comando.md>) a [decisions/0066](<../decisions/0066-projeto-chama-o-modulo-nada-copiado.md>) |
