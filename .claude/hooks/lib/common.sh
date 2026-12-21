@@ -6,7 +6,14 @@
 #   source "$(dirname "$0")/lib/common.sh"
 #   read_input
 
-STATE_DIR="${CLAUDE_PROJECT_DIR}/.claude/hooks/state"
+# Nome genérico pra onde o projeto hospedeiro está -- a ferramenta de
+# IA hospedeira entrega esse caminho por uma variável de ambiente
+# própria (hoje, CLAUDE_PROJECT_DIR, do Claude Code); só esta linha
+# conhece esse nome. Trocar de ferramenta de IA hospedeira muda só
+# aqui, nunca no resto dos scripts.
+HOST_PROJECT_DIR="${HOST_PROJECT_DIR:-$CLAUDE_PROJECT_DIR}"
+
+STATE_DIR="${HOST_PROJECT_DIR}/.claude/hooks/state"
 ARCHIVE_DIR="${STATE_DIR}/arquivo"
 SESSIONS_DIR="${STATE_DIR}/sessions"
 
@@ -280,7 +287,7 @@ synthesis_any_fresh_with_prefix() {
 # confirmado por teste real.
 require_jq() {
   if ! command -v jq >/dev/null 2>&1; then
-    block "jq ausente" "jq não está instalado -- todo hook deste projeto depende dele pra ler o JSON de entrada, e sem ele as checagens não travam nada de verdade (silêncio, não segurança). Instale jq (ver MANUAL.md, seção Instalação) antes de continuar."
+    block "jq ausente" "jq não está instalado -- todo hook deste projeto depende dele pra ler o JSON de entrada, e sem ele as checagens não travam nada de verdade (silêncio, não segurança). Instale jq (ver COMO-USAR.md, seção Pré-requisito) antes de continuar."
   fi
 }
 
@@ -297,6 +304,42 @@ read_input() {
 # Uso: field '.tool_input.command'
 field() {
   echo "$HOOK_INPUT" | jq -r "$1 // empty" 2>/dev/null
+}
+
+# Tradutores do formato de entrada da ferramenta de IA hospedeira pra
+# nome genérico -- nenhum script de gancho, fora deste arquivo, chama
+# field() com um caminho de JSON específico de uma ferramenta. Só esta
+# função (e as poucas chamadas a field() aqui dentro) sabe a forma real
+# da entrada; o resto do módulo só conhece estes nomes.
+hook_tool_name() { field '.tool_name'; }
+hook_command() { field '.tool_input.command'; }
+hook_file_path() { field '.tool_input.file_path'; }
+hook_new_content() { field '.tool_input.content'; }
+hook_old_string() { field '.tool_input.old_string'; }
+hook_new_string() { field '.tool_input.new_string'; }
+hook_cwd() { field '.cwd'; }
+hook_transcript_path() { field '.transcript_path'; }
+hook_worktree_name() { field '.name'; }
+hook_new_worktree_name() { field '.tool_input.name'; }
+hook_exit_code() { field '.tool_response.exit_code'; }
+hook_read_offset() { field '.tool_input.offset'; }
+hook_read_limit() { field '.tool_input.limit'; }
+hook_search_path() { field '.tool_input.path'; }
+hook_search_pattern() { field '.tool_input.pattern'; }
+hook_last_assistant_message() { field '.last_assistant_message'; }
+hook_user_prompt() { field '.prompt'; }
+hook_worktree_path() { field '.worktree_path'; }
+
+# Linha de status (evento "statusLine", formato de entrada diferente
+# de todo o resto -- nunca tool_name/tool_input) -- mesma regra: só
+# esta função lê o formato cru, o resto usa nomes genéricos.
+read_statusline_input() {
+  HOOK_INPUT=$(cat)
+  STATUSLINE_CWD=$(field '.workspace.current_dir // .cwd // empty')
+  STATUSLINE_WORKTREE=$(field '.workspace.git_worktree // .worktree.name // empty')
+  STATUSLINE_PR_NUMBER=$(field '.pr.number // empty')
+  STATUSLINE_PR_REVIEW_STATE=$(field '.pr.review_state // empty')
+  SESSION_ID=$(field '.session_id // empty')
 }
 
 # Existe autorização ativa pra ESTA mensagem? (escrita pelo hook
@@ -380,35 +423,31 @@ path_key() {
 }
 
 # Lista de leitura obrigatória -- lida direto do arquivo de instruções
-# do projeto hospedeiro (raiz ou .claude/), nunca escrita à mão aqui
-# dentro. O trecho relevante é marcado com duas linhas fixas; sem essas
-# marcações a lista vem vazia e este mecanismo não exige nada. Formato
-# único dentro do trecho marcado: link markdown ("[texto](caminho)"),
-# exigindo sempre uma chamada de Read real e registrada, mesma regra
-# de frescor por token de qualquer outro arquivo do projeto (ver
-# decisions/0023) -- inclusive os itens que o Claude Code também
-# importa sozinho no início da sessão (esse import automático não tem
-# forma mecânica confiável de ser confirmado por fora, então a
-# exigência é sempre a mesma pra todo item da lista).
-CONFORMIDADE_LEITURA_MARCADOR_INICIO='<!-- conformidade-leitura-obrigatoria-inicio -->'
-CONFORMIDADE_LEITURA_MARCADOR_FIM='<!-- conformidade-leitura-obrigatoria-fim -->'
-
-mandatory_reading_claude_md_path() {
-  local candidato
-  for candidato in "${CLAUDE_PROJECT_DIR}/CLAUDE.md" "${CLAUDE_PROJECT_DIR}/.claude/CLAUDE.md"; do
-    [[ -f "$candidato" ]] && { echo "$candidato"; return 0; }
-  done
-}
-
+# do projeto hospedeiro, localizado via marcador dedicado (ver
+# instructions_file_path, lib/convencao.sh), nunca escrita à mão aqui
+# dentro. O trecho relevante é extraído por instructions_section
+# (lib/convencao.sh), que generaliza o par de marcadores fixos que
+# existia antes só para este bloco -- sem o marcador de caminho, ou
+# sem o bloco dentro do arquivo, a lista vem vazia e este mecanismo
+# não exige nada. Formato único dentro do trecho marcado: link
+# markdown ("[texto](caminho)"), exigindo sempre uma chamada de Read
+# real e registrada, mesma regra de frescor por token de qualquer
+# outro arquivo do projeto (ver decisions/0023) -- inclusive os itens
+# que o Claude Code também importa sozinho no início da sessão (esse
+# import automático não tem forma mecânica confiável de ser
+# confirmado por fora, então a exigência é sempre a mesma pra todo
+# item da lista).
+#
+# Dependência entre arquivos: mandatory_reading_section e
+# mandatory_reading_doc_paths chamam instructions_section e
+# instructions_file_path, definidas em lib/convencao.sh, não neste
+# arquivo -- todo script que usar qualquer uma das duas funções
+# abaixo precisa dar source nos dois arquivos (lib/common.sh e
+# lib/convencao.sh) antes de chamá-las; a resolução do nome da função
+# só acontece em tempo de execução, então a ordem entre os dois
+# `source` não importa, só a presença dos dois.
 mandatory_reading_section() {
-  local arquivo
-  arquivo=$(mandatory_reading_claude_md_path)
-  [[ -f "$arquivo" ]] || return 0
-  awk -v inicio="$CONFORMIDADE_LEITURA_MARCADOR_INICIO" -v fim="$CONFORMIDADE_LEITURA_MARCADOR_FIM" '
-    $0 == inicio { dentro=1; next }
-    $0 == fim { dentro=0 }
-    dentro { print }
-  ' "$arquivo"
+  instructions_section "leitura-obrigatoria"
 }
 
 # Resolve um caminho relativo (pode conter "..") a partir de uma pasta
@@ -418,10 +457,19 @@ mandatory_reading_section() {
 # "H:/..."), fazendo uma comparação de texto simples nunca bater, mesmo
 # apontando pro mesmo lugar em disco.
 resolve_path_string() {
-  local base caminho combinado parte
+  local base caminho combinado parte prefixo=""
   base=$(normalize_path "$1")
   caminho=$(normalize_path "$2")
   [[ -z "$base" || -z "$caminho" ]] && return 0
+  # Caminho absoluto estilo Unix (começa com "/", sem letra de
+  # unidade) -- a divisão por "/" logo abaixo produz um primeiro campo
+  # vazio (antes da primeira barra), descartado pelo case
+  # ""|"."; sem guardar esse prefixo à parte, o resultado saía sempre
+  # relativo (sem a barra inicial), quebrando toda comparação ou
+  # checagem de arquivo feita depois contra um caminho absoluto de
+  # verdade. Caminho estilo Windows ("H:/...") não tem esse problema
+  # -- a letra de unidade já é um campo não vazio por si só.
+  [[ "$base" == /* ]] && prefixo="/"
   combinado="${base}/${caminho}"
   local pilha=()
   local IFS='/'
@@ -432,7 +480,7 @@ resolve_path_string() {
       *) pilha+=("$parte") ;;
     esac
   done
-  echo "${pilha[*]}"
+  echo "${prefixo}${pilha[*]}"
 }
 
 # Caminho completo de cada arquivo citado como link markdown no trecho
@@ -442,10 +490,10 @@ resolve_path_string() {
 # mesmo nome em pastas diferentes, e usar só o nome faria ler um deles
 # contar, por engano, como se todos tivessem sido lidos.
 mandatory_reading_doc_paths() {
-  local claude_md dir_base caminho
-  claude_md=$(mandatory_reading_claude_md_path)
-  [[ -f "$claude_md" ]] || return 0
-  dir_base=$(dirname "$(normalize_path "$claude_md")")
+  local arquivo dir_base caminho
+  arquivo=$(instructions_file_path)
+  [[ -n "$arquivo" ]] || return 0
+  dir_base=$(dirname "$(normalize_path "$arquivo")")
   mandatory_reading_section | grep -oE '\]\(<?[^)>]+>?\)' | sed -E 's/^\]\(<?//; s/>?\)$//' | while IFS= read -r caminho; do
     resolve_path_string "$dir_base" "$caminho"
   done
@@ -488,19 +536,38 @@ has_emoji() {
   LC_ALL=C.UTF-8 grep -qP "$EMOJI_PATTERN"
 }
 
+# Esquema de dado embutido (bloco ```yaml/```json cercado) carregando
+# campo fora do contrato de dado puro -- parametrizado pelo chamador
+# ($1, regex ERE dos nomes de campo proibidos para aquele projeto; ver
+# peça 5, superfície "esquema-embutido", em lib/convencao.sh), nunca
+# fixo em "description|example". Texto de entrada via stdin, mesma
+# convenção de has_emoji.
 schema_block_impure() {
-  awk '
+  local campos_proibidos="$1"
+  awk -v campos="$campos_proibidos" '
     /^```(yaml|json)[[:space:]]*$/ { infence=1; buf=""; next }
     /^```[[:space:]]*$/ {
       if (infence) {
         if ((buf ~ /required/ || buf ~ /properties/) && buf ~ /type/) {
-          if (buf ~ /description/ || buf ~ /example/) { print "HIT"; exit }
+          if (buf ~ campos) { print "HIT"; exit }
         }
       }
       infence=0; next
     }
     infence { buf = buf $0 "\n" }
   ' | grep -q HIT
+}
+
+# Linha de lista longa sem link markdown -- forma de texto fixa,
+# mecânica, sem parâmetro de projeto (mesma categoria de has_emoji):
+# bullet ("^- ") sem "](" e com mais de 200 caracteres. Generalizada
+# pra qualquer texto recebido em $1 -- não mais hardcoded a um caminho
+# de arquivo específico; ver peça 3 (so-ponteiro=sim) em
+# lib/convencao.sh, que decide A QUAL artefato esta checagem se
+# aplica.
+linha_ponteiro_violada() {
+  local texto="$1"
+  echo "$texto" | grep -E '^- ' | grep -Ev '\]\(' | awk 'length > 200' | grep -q .
 }
 
 log_override() {
@@ -528,7 +595,7 @@ block() {
 # ele fiscaliza -- a isenção é só pra este conjunto de caminhos, nunca
 # pro resto do projeto hospedeiro.
 internal_tooling_paths() {
-  local gitignore="${CLAUDE_PROJECT_DIR}/.gitignore"
+  local gitignore="${HOST_PROJECT_DIR}/.gitignore"
   [[ -f "$gitignore" ]] || return 0
   awk '
     /^# Ferramentas internas de trabalho desta sessao/ { dentro=1; next }
@@ -578,26 +645,31 @@ worktree_link_paths() {
   local rel
   while IFS= read -r rel; do
     [[ -z "$rel" ]] && continue
-    [[ -d "${CLAUDE_PROJECT_DIR}/${rel}" ]] && echo "$rel"
+    [[ -e "${HOST_PROJECT_DIR}/${rel}" ]] && echo "$rel"
   done < <(internal_tooling_paths)
 }
 
-# Cria, se ainda não existir, um atalho de pasta de cada pasta acima,
-# dentro da worktree informada, apontando pra pasta real da pasta
-# principal. Idempotente. Dois mecanismos, conforme o sistema:
+# Cria, se ainda não existir, um atalho de cada pasta OU arquivo acima,
+# dentro da worktree informada, apontando pra pasta/arquivo real da
+# pasta principal. Idempotente. Dois mecanismos, conforme o sistema:
 # - Windows (Git Bash/MSYS, com cygpath e powershell.exe disponíveis):
-#   junction, via PowerShell -- não exige privilégio de administrador
-#   nem Modo desenvolvedor, ao contrário de link simbólico nesse
-#   sistema. Caminho convertido pra absoluto do Windows (cygpath -w)
-#   antes de repassar pro PowerShell, que é outro processo, fora do
-#   ambiente MSYS, e não entende caminho estilo Git Bash.
+#   pasta usa junction, arquivo usa link físico (hard link) -- nenhum
+#   dos dois exige privilégio de administrador nem Modo desenvolvedor,
+#   ao contrário de link simbólico nesse sistema (link simbólico de
+#   arquivo também exigiria; link físico não, por ser outro mecanismo
+#   do próprio sistema de arquivo NTFS, restrito a arquivo, nunca pasta
+#   -- por isso os dois tipos, nunca um só). Caminho convertido pra
+#   absoluto do Windows (cygpath -w) antes de repassar pro PowerShell,
+#   que é outro processo, fora do ambiente MSYS, e não entende caminho
+#   estilo Git Bash.
 # - Qualquer outro sistema (Linux, macOS): link simbólico comum
-#   (ln -s), sem exigir nenhum programa externo.
+#   (ln -s), sem exigir nenhum programa externo -- mesmo comando serve
+#   pra pasta ou arquivo, sem distinção.
 ensure_worktree_links() {
   local wt_path
   wt_path=$(normalize_path "$1")
   [[ -z "$wt_path" ]] && return 0
-  paths_equal "$wt_path" "$CLAUDE_PROJECT_DIR" && return 0
+  paths_equal "$wt_path" "$HOST_PROJECT_DIR" && return 0
   # Só cria atalho quando wt_path é, de verdade, a raiz de uma worktree
   # -- exatamente ".../.claude/worktrees/<nome>", sem nenhuma subpasta
   # depois do nome. Sem essa checagem, qualquer cwd usado num comando
@@ -617,7 +689,7 @@ ensure_worktree_links() {
   local rel target link target_win link_win
   while IFS= read -r rel; do
     [[ -z "$rel" ]] && continue
-    target="${CLAUDE_PROJECT_DIR}/${rel}"
+    target="${HOST_PROJECT_DIR}/${rel}"
     link="${wt_path}/${rel}"
     [[ -e "$target" ]] || continue
     [[ -e "$link" ]] && continue
@@ -625,7 +697,11 @@ ensure_worktree_links() {
     if [[ "$tem_windows" -eq 1 ]]; then
       target_win=$(cygpath -w "$target" 2>/dev/null) || continue
       link_win=$(cygpath -w "$link" 2>/dev/null) || continue
-      powershell.exe -NoProfile -Command "New-Item -ItemType Junction -Path '${link_win}' -Target '${target_win}'" >/dev/null 2>&1
+      if [[ -d "$target" ]]; then
+        powershell.exe -NoProfile -Command "New-Item -ItemType Junction -Path '${link_win}' -Target '${target_win}'" >/dev/null 2>&1
+      else
+        powershell.exe -NoProfile -Command "New-Item -ItemType HardLink -Path '${link_win}' -Target '${target_win}'" >/dev/null 2>&1
+      fi
       echo "$(date -u +%FT%TZ) ${rel} -> ${target_win} (worktree ${wt_path})" >> "${STATE_DIR}/worktree-links.log"
     else
       ln -s "$target" "$link" 2>/dev/null

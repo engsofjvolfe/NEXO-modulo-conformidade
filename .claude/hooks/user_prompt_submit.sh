@@ -7,9 +7,10 @@
 # conversa inteira à procura da frase por conta própria (impreciso,
 # podia pegar uma autorização de mensagens atrás por engano):
 # "AUTORIZO-TRAVA:" (bypass geral, qualquer gancho), "nada a
-# registrar, confirmado" (item 13 de pre_edit_safety.sh, só esse
-# item), "sem alternativas reais, confirmado" (itens 14/15 do mesmo
-# script, só esses), e a marca de "pergunta já feita" (ver mais
+# registrar, confirmado" (item 13 do antigo pre_edit_safety.sh, hoje
+# dispatch_pretooluse.sh, seção 2, só esse item), "sem alternativas
+# reais, confirmado" (itens 14/15 da mesma seção, só esses), e a
+# marca de "pergunta já feita" (ver mais
 # abaixo). Autorização geral rejeita o caso em que o texto depois de
 # "AUTORIZO-TRAVA:" é só o placeholder do exemplo ("<motivo>", sem
 # nada real escrito) -- ver comentário mais abaixo.
@@ -19,9 +20,10 @@
 # nunca fica "pendurada" indefinidamente.
 
 source "$(dirname "$0")/lib/common.sh"
+source "$(dirname "$0")/lib/convencao.sh"
 read_input
 
-PROMPT=$(field '.prompt')
+PROMPT=$(hook_user_prompt)
 
 # Achado ao vivo nesta rodada: uma mensagem que só CITA a frase
 # "AUTORIZO-TRAVA: <motivo>." -- por exemplo, colando o texto de um
@@ -70,60 +72,70 @@ else
 fi
 
 # Exceção própria, separada de AUTORIZO-TRAVA de propósito --
-# pre_git_rules.sh, pontos 1 e 1b (reescrever histórico ou commitar
-# direto em develop/main) nunca aceitam AUTORIZO-TRAVA: é a ação mais
-# difícil de desfazer deste projeto (reescrever/commitar direto nas
-# duas branches compartilhadas), grave demais pra destravar com a
-# mesma frase genérica usada o tempo todo pra heurística de rotina.
-# Frase própria, mais longa, mesma proteção contra abuso já usada em
+# dispatch_pretooluse.sh, seção 3b (antigo pre_git_rules.sh), pontos 1
+# e 1b (reescrever histórico ou commitar direto numa branch protegida,
+# peça 8 de lib/convencao.sh) nunca aceitam AUTORIZO-TRAVA: é a ação
+# mais difícil de desfazer deste projeto (reescrever/commitar direto
+# em branch compartilhada), grave demais pra destravar com a mesma
+# frase genérica usada o tempo todo pra heurística de rotina. Frase
+# própria, mais longa, mesma proteção contra abuso já usada em
 # AUTORIZO-TRAVA (placeholder "<motivo>" ou reticências sem conteúdo
 # real no início não contam). Escreve numa confirmação pontual
 # (CONFIRM_DIR), nunca no AUTH_FILE geral -- destrava só esses dois
-# pontos específicos, nada mais do resto dos ganchos.
-if echo "$PROMPT" | grep -q "AUTORIZO-SOBRESCREVER-DEVELOP-OU-MAIN:"; then
-  MOTIVO_DM=$(echo "$PROMPT" | grep -o "AUTORIZO-SOBRESCREVER-DEVELOP-OU-MAIN:.\{1,300\}" | head -n 1)
-  RAZAO_DM=$(echo "$MOTIVO_DM" | sed -E 's/^AUTORIZO-SOBRESCREVER-DEVELOP-OU-MAIN:[[:space:]]*//')
+# pontos específicos, nada mais do resto dos ganchos. Frase em si não
+# cita nome de branch nenhum (nunca "develop"/"main") -- o nome real,
+# declarado no arquivo de instruções, só aparece na mensagem de
+# bloqueio, nunca na frase que destrava.
+# Frase padrao do modulo, mais qualquer outra que o projeto hospedeiro
+# declarar (peca 8, frase-sobrescrever:) -- nenhuma frase de projeto
+# escrita aqui.
+FRASES_DM="AUTORIZO-SOBRESCREVER-BRANCH-PROTEGIDA"
+while IFS= read -r FRASE_EXTRA; do
+  [[ -z "$FRASE_EXTRA" ]] && continue
+  FRASES_DM="${FRASES_DM}|$(printf '%s' "$FRASE_EXTRA" | sed -E 's/[][\\.^$*+?(){}|/]/\\&/g')"
+done < <(frases_sobrescrever_declaradas)
+FRASE_DM="(${FRASES_DM}):"
+if echo "$PROMPT" | grep -Eq "$FRASE_DM"; then
+  MOTIVO_DM=$(echo "$PROMPT" | grep -Eo "${FRASE_DM}.{1,300}" | head -n 1)
+  RAZAO_DM=$(echo "$MOTIVO_DM" | sed -E "s/^${FRASE_DM}[[:space:]]*//")
   if echo "$RAZAO_DM" | grep -qiE '^<[[:space:]]*motivo[[:space:]]*>' || echo "$RAZAO_DM" | grep -qE '^\.{2,}'; then
-    : > "${CONFIRM_DIR}/sobrescrever-develop-main"
-    log_override "user_prompt_submit" "IGNORADO -- sem motivo real escrito (sobrescrever develop/main): $MOTIVO_DM"
+    : > "${CONFIRM_DIR}/sobrescrever-branch-protegida"
+    log_override "user_prompt_submit" "IGNORADO -- sem motivo real escrito (sobrescrever branch protegida): $MOTIVO_DM"
   else
-    echo "$MOTIVO_DM" > "${CONFIRM_DIR}/sobrescrever-develop-main"
-    log_override "user_prompt_submit" "SOBRESCREVER DEVELOP/MAIN: $MOTIVO_DM"
-    echo "Autorização registrada para ESTA mensagem (reescrever histórico ou commitar direto em develop/main): $MOTIVO_DM"
+    echo "$MOTIVO_DM" > "${CONFIRM_DIR}/sobrescrever-branch-protegida"
+    log_override "user_prompt_submit" "SOBRESCREVER BRANCH PROTEGIDA: $MOTIVO_DM"
+    echo "Autorização registrada para ESTA mensagem (reescrever histórico ou commitar direto em branch protegida): $MOTIVO_DM"
   fi
 else
-  : > "${CONFIRM_DIR}/sobrescrever-develop-main"
+  : > "${CONFIRM_DIR}/sobrescrever-branch-protegida"
 fi
 
 # Confirmação pontual pra cada ponto de checagem que só um humano pode
 # resolver (nunca eu sozinho, nunca a resposta anterior de outra
 # sessão) -- mais estreita que AUTORIZO-TRAVA (resolve só aquele ponto
-# específico, nunca libera o resto do gancho). Tabela, não um "if" por
-# frase: um ponto de checagem novo (ver pre_edit_safety.sh,
-# pre_commit_hygiene.sh) só precisa de uma linha nova aqui, nunca de
-# copiar este bloco inteiro de novo. Mesma regra de não ficar
-# "pendurada": todo arquivo listado é limpo a cada mensagem nova,
-# escrito só quando a frase exata aparece NESTA mensagem sua.
+# específico, nunca libera o resto do gancho). Fonte dos pares não é
+# mais uma tabela fixa escrita à mão aqui dentro -- vem de
+# portoes_frases_declaradas (peça 7, lib/convencao.sh), que lê cada
+# "portao:" declarado no arquivo de instruções do projeto hospedeiro
+# (pergunta/confirmacao livres, escolhidas pelo projeto, nunca por
+# este módulo). Consequência direta e obrigatória de peça 7: sem esta
+# troca, nenhuma frase de confirmação declarada por um projeto
+# hospedeiro jamais teria onde ser gravada. Mesmo corpo de laço de
+# antes, mesma regra de não ficar "pendurada": todo arquivo listado é
+# limpo a cada mensagem nova, escrito só quando a frase exata aparece
+# NESTA mensagem sua.
 #
-# Achado ao vivo nesta rodada: a vírgula literal, dentro da frase
-# exigida (ex.: "commit revisado, confirmado"), é fácil de esquecer ao
-# digitar de cabeça -- uma tentativa real, faltando só essa vírgula
-# ("commit revisado confirmado"), não bateu com a comparação exata
-# (grep -qi de string literal) e não destravou nada, sem nenhum aviso
-# de "quase bateu, faltou a vírgula". Mesma família de problema do
-# achado sobre AUTORIZO-TRAVA (checagem rígida demais pra pequena
-# variação de digitação). Corrigido: a vírgula de cada frase vira
-# opcional na comparação (`,?` numa expressão regular, no lugar da
-# string literal) -- continua exigindo o resto das palavras, na ordem,
-# só a pontuação entre elas fica tolerante.
-CONFIRMATION_PHRASES=(
-  "nada a registrar, confirmado|no-finding"
-  "sem alternativas reais, confirmado|no-adr"
-  "tom impessoal confirmado, sem violacao|tom-impessoal"
-  "sem duplicacao de conteudo, confirmado|sem-duplicacao"
-  "commit revisado, confirmado|commit-revisado"
-)
-for par in "${CONFIRMATION_PHRASES[@]}"; do
+# Achado ao vivo (rodada anterior): a vírgula literal, dentro de uma
+# frase exigida (ex.: "commit revisado, confirmado"), é fácil de
+# esquecer ao digitar de cabeça -- uma tentativa real, faltando só essa
+# vírgula, não batia com a comparação exata (grep -qi de string
+# literal) e não destravava nada, sem nenhum aviso de "quase bateu,
+# faltou a vírgula". Corrigido, e preservado aqui: a vírgula de cada
+# frase vira opcional na comparação (`,?` numa expressão regular, no
+# lugar da string literal) -- continua exigindo o resto das palavras,
+# na ordem, só a pontuação entre elas fica tolerante.
+while IFS= read -r par; do
+  [[ -z "$par" ]] && continue
   frase="${par%%|*}"
   nome="${par##*|}"
   arquivo="${CONFIRM_DIR}/${nome}"
@@ -134,7 +146,7 @@ for par in "${CONFIRMATION_PHRASES[@]}"; do
   else
     : > "$arquivo"
   fi
-done
+done < <(portoes_frases_declaradas)
 
 # Toda marca de "já perguntei isso, esperando resposta" (ver
 # question_already_asked/mark_question_asked, lib/common.sh) é apagada

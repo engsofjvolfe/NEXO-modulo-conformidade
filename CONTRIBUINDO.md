@@ -3,9 +3,11 @@
 <!-- doc-type: readme -->
 
 Regras de como uma mudança entra neste repositório -- este projeto usa,
-nele mesmo, os vigias que ele fornece: as regras abaixo são checadas
-mecanicamente por `pre_git_rules.sh` e `pre_commit_hygiene.sh`
-(`.claude/hooks/`), não é só um combinado escrito sem garantia.
+nele mesmo, os vigias que ele fornece: as regras abaixo estão
+declaradas em [`.claude/regras-proprias.md`](.claude/regras-proprias.md)
+e são checadas mecanicamente pelos ganchos de `.claude/hooks/`
+(e por `scripts/hooks/commit-msg`, quando ligado), não é só um
+combinado escrito sem garantia.
 
 ## Branch e mesclagem
 
@@ -26,13 +28,12 @@ mecanicamente por `pre_git_rules.sh` e `pre_commit_hygiene.sh`
   (`- ...`) -- nunca narrativa em prosa corrida.
 - Nunca conta a jornada de investigação ("descobrimos que...", "depois
   de tentar X, percebemos que...", "a causa acabou sendo...") --
-  descreve o fato final. Bloqueado mecanicamente
-  (`pre_commit_hygiene.sh`, item 12).
+  descreve o fato final. Bloqueado mecanicamente.
 - **Nunca** leva a linha `Co-Authored-By: Claude ...` (ou similar) --
-  omitida por completo, sempre. Bloqueado mecanicamente
-  (`pre_commit_hygiene.sh`, item 1), sem exceção possível.
+  omitida por completo, sempre. Bloqueado mecanicamente, sem exceção
+  possível.
 - Nunca emoji, nem na mensagem nem em nenhum arquivo do commit.
-  Bloqueado mecanicamente (itens 2, 2b).
+  Bloqueado mecanicamente.
 
 ## Licença
 

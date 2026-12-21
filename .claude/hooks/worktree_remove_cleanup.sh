@@ -10,17 +10,22 @@
 # mostrando que o caminho "ferramenta interna" às vezes NÃO dispara
 # este evento. Por isso ele entra como reforço extra -- a checagem
 # de verdade, que cobre o caminho manual, é a que já está dentro de
-# pre_git_rules.sh. Este hook garante o mesmo cuidado (gradlew --stop)
-# também no dia em que o fluxo passar a usar --worktree de verdade.
+# dispatch_pretooluse.sh, seção 3b (antigo pre_git_rules.sh). Este
+# hook garante o mesmo cuidado (o que o projeto declarar em
+# "worktree: antes-de-remover", peça 10) também no dia em que o fluxo
+# passar a usar --worktree de verdade.
 
 source "$(dirname "$0")/lib/common.sh"
+source "$(dirname "$0")/lib/convencao.sh"
 read_input
 
-WT_PATH=$(field '.worktree_path')
+WT_PATH=$(hook_worktree_path)
 
-if [[ -n "$WT_PATH" && -f "${WT_PATH}/gradlew" ]]; then
-  (cd "$WT_PATH" && ./gradlew --stop) >/dev/null 2>&1
-  echo "$(date -u +%FT%TZ) gradlew --stop rodado antes de remover $WT_PATH (via evento nativo)" >> "${STATE_DIR}/worktree-cleanup.log"
+if [[ -n "$WT_PATH" ]]; then
+  while IFS= read -r RODADO; do
+    [[ -z "$RODADO" ]] && continue
+    echo "$(date -u +%FT%TZ) $RODADO, antes de remover $WT_PATH (via evento nativo)" >> "${STATE_DIR}/worktree-cleanup.log"
+  done < <(worktree_rodar_antes_de_remover "$WT_PATH")
 fi
 
 exit 0

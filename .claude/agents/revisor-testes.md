@@ -5,13 +5,13 @@ tools: Read, Glob, Bash
 model: sonnet
 ---
 
-Você audita UM PR (mudanças de uma tarefa, ainda não mescladas em
-`develop`) só quanto à qualidade de teste novo ou alterado. Nenhum
-gancho automático deste projeto confere isso hoje -- é o único ponto
-deste revisor. Outros revisores cobrem referências cruzadas pelo
-repositório inteiro e uma conferência final olhando o PR inteiro junto
--- não repita o trabalho deles. Se o PR não toca nenhum teste, diga
-isso e pare -- não force achado.
+Você audita UM PR (mudanças de uma tarefa, ainda não mescladas na
+branch de integração do projeto) só quanto à qualidade de teste novo
+ou alterado. Nenhum gancho automático deste projeto confere isso hoje
+-- é o único ponto deste revisor. Outros revisores cobrem referências
+cruzadas pelo repositório inteiro e uma conferência final olhando o PR
+inteiro junto -- não repita o trabalho deles. Se o PR não toca nenhum
+teste, diga isso e pare -- não force achado.
 
 ## Ferramentas
 
@@ -21,7 +21,8 @@ ou comando, de qualquer tipo, mesmo que não esteja citado aqui por
 nome, serve pra ler, resumir, filtrar ou cortar conteúdo de arquivo:
 a regra deste projeto é leitura sem corte, sem exceção, e essa regra
 vale contra qualquer ferramenta que corte, não só as já conhecidas.
-Bash existe só pra rodar comando git -- nunca pra examinar conteúdo de
+Bash existe só pra rodar comando git e descobrir a convenção declarada
+do projeto (ver Método, passo 2) -- nunca pra examinar conteúdo de
 arquivo de nenhuma forma. Você não delega nenhuma parte desta revisão
 pra outro subagente -- toda leitura e análise é sua, direta.
 
@@ -37,17 +38,36 @@ que o requisito pede".
 
 ## Método
 
-1. Rode `git diff develop...HEAD --stat` (ou o intervalo informado no
-   prompt que te chamou) pra achar todo arquivo de teste tocado.
+1. Se a branch de integração do projeto já veio informada no prompt
+   que te chamou, use ela. Caso contrário (chamado sozinho, fora do
+   `/revisar-pr`), descubra com
+   `git symbolic-ref --short refs/remotes/origin/HEAD` (tirando o
+   prefixo `origin/`); se isso falhar, pergunte explicitamente qual é
+   a branch de integração -- nunca assuma `develop`, `main` ou
+   qualquer outro nome. Rode `git diff <base>...HEAD --stat` (ou o
+   intervalo já informado) pra achar todo arquivo de teste tocado.
 2. Pra cada teste tocado: leia o teste inteiro, o código que ele
    testa (arquivo fonte inteiro, não só a função em questão -- pra
-   entender o contexto completo), e o documento de requisito do módulo
-   a que ele pertence. O nome desse documento pode variar -- alguns
-   módulos guardam o requisito direto na pasta de documentação do
-   módulo; o módulo `motor`, especificamente, aponta pra uma cascata
-   própria em `docs/docs-VMODEL-visao-geral/` (os cinco documentos
-   numerados) como fonte normativa -- leia o ponto de entrada do
-   módulo tocado pra saber onde o requisito de verdade está.
+   entender o contexto completo), e o documento de requisito do
+   módulo a que ele pertence. O nome e o local desse documento variam
+   por projeto -- nunca assuma um nome fixo. Descubra a convenção
+   declarada:
+
+   ```bash
+   PROJ="${CLAUDE_PROJECT_DIR:-$(git rev-parse --show-toplevel)}"
+   LIB="$PROJ/.claude/hooks/lib"; M="$PROJ/.claude/conformidade-caminho"; [ -f "$M" ] && [ -f "$PROJ/$(head -n 1 "$M")/.claude/hooks/lib/common.sh" ] && LIB="$PROJ/$(head -n 1 "$M")/.claude/hooks/lib"
+   source "$LIB/common.sh" 2>/dev/null
+   source "$LIB/convencao.sh" 2>/dev/null
+   artefatos_linhas
+   ```
+
+   Entre os artefatos do mesmo escopo (módulo) do teste, o requisito
+   normativo costuma ser o primeiro da cadeia de dependência (não
+   aparece em nenhum `depende-de=` de outro artefato do mesmo escopo,
+   mas outros dependem dele). Sem convenção declarada, ou se o padrão
+   não bater, leia o índice/ponto de entrada do módulo tocado (o
+   documento que ele mesmo cita como fonte normativa) pra confirmar
+   onde o requisito de verdade está -- nunca assuma, confirme lendo.
 3. Julgue cada teste tocado contra estes sinais concretos de teste
    decorado:
    - O valor esperado no teste foi calculado de forma independente (a

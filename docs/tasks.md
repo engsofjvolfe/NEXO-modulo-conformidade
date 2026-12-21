@@ -4,8 +4,8 @@
 |---|---|
 | Módulo | Conformidade |
 | Documento | Tasks |
-| Versão | 0.26.0 |
-| Data | 18-12-2026 |
+| Versão | 0.33.0 |
+| Data | 21-12-2026 |
 | Licença | Todos os direitos reservados — ver [LICENSE](../LICENSE) |
 
 > Lista mutável de pendências só deste módulo. Lida depois de
@@ -31,6 +31,220 @@
 - [Controle de versão](#controle-de-versão)
 
 ## Em aberto
+
+- [ ] **Liberar os ganchos tipo `agent` das travas do próprio módulo.**
+
+      *Resumo simples:* um verificador de julgamento que precisa abrir
+      um arquivo hoje é barrado pelas mesmas travas que valem pra
+      sessão principal (leitura obrigatória, por exemplo) -- e não
+      deveria: ele só faz uma parte pequena, sem seguir as regras do
+      projeto.
+
+      *Detalhe técnico:* ver
+      [findings.md](<findings.md#2026-12-21-verificadores-agent-barrados-pelas-travas-do-proprio-modulo>).
+      Achar o sinal, na entrada de cada gancho, que diferencia a
+      chamada de um verificador da sessão principal, e fazer as travas
+      deixarem passar só esse caso.
+
+- [ ] **Definir o critério objetivo de quando uma leitura deixa de
+      valer.**
+
+      *Resumo simples:* a trava de leitura obrigatória pede pra reler
+      depois de poucos passos, porque mede o tempo pelo tamanho do
+      arquivo da conversa. O critério precisa ser objetivo, sem o
+      módulo escolher sozinho o que é importante, e decidido com quem
+      conduz o trabalho antes de mudar.
+
+      *Detalhe técnico:* ver
+      [findings.md](<findings.md#2026-12-21-frescor-por-tamanho-do-arquivo-da-conversa-expira-cedo-demais>).
+
+- [ ] **Conferir dois alarmes falsos vistos ao vivo.**
+
+      *Resumo simples:* (1) o aviso "a resposta sinaliza entrega, mas o
+      repositório não está limpo" disparou numa resposta que não
+      anunciava entrega, contando arquivos que já existiam antes da
+      sessão; (2) a trava de git barrou comandos que só olham (status,
+      log) dizendo que era reescrita de histórico.
+
+      *Detalhe técnico:* (1) hoje é o padrão declarado
+      `superficie=resposta`, `valor=@git-status-limpo`; (2) checar a
+      expressão de reescrita da seção 3b de `dispatch_pretooluse.sh`
+      contra o comando real que disparou.
+
+- [ ] **Confirmar ao vivo, numa sessão nova, as peças 10 e 11 e o
+      vocabulário novo de declaração (decisions/0061).**
+
+      *Resumo simples:* testado isolado, contra um projeto de mentira
+      com a mesma estrutura e a mesma lista de declaração do projeto
+      de origem (48 casos passando), nunca dentro do fluxo real de uma
+      sessão.
+
+      *Detalhe técnico:* ver
+      [decisions/0061](<../decisions/0061-nenhuma-regra-de-projeto-no-codigo-do-modulo.md>),
+      Consequências.
+
+- [ ] **Instalar e testar este módulo num SEGUNDO projeto hospedeiro,
+      com convenção diferente da do projeto de origem (outro nome de
+      branch de integração, outra estrutura de pastas, ou sem nenhuma
+      declaração).** Confirma de verdade que nenhuma regra de projeto
+      ficou no código -- até agora testado só contra a estrutura do
+      projeto de origem. Ver
+      [decisions/0061](<../decisions/0061-nenhuma-regra-de-projeto-no-codigo-do-modulo.md>).
+
+- [ ] **Testar ao vivo `gh pr create --body-file` com corpo fora do
+      modelo, confirmando que a seção 3c de `dispatch_pretooluse.sh`
+      bloqueia de verdade.** Ver
+      [decisions/0059](<../decisions/0059-checagem-do-corpo-do-pr-tambem-via-body-file.md>).
+
+- [ ] **Confirmar ao vivo, numa sessão nova, `depende-de-escrita=`
+      (peça 2, decisions/0055).**
+
+      *Resumo simples:* testado isolado -- direto na função
+      `artefato_pai_nao_escrito`, com estado de edição fabricado na
+      ficha da sessão, nunca dentro do fluxo real de uma ferramenta.
+
+      *Detalhe técnico:* confirmar, numa sessão nova, com
+      `depende-de-escrita=` declarado: (1) editar o filho sem o pai ter
+      sido escrito (só lido, ou nem isso) bloqueia, citando o id certo;
+      (2) escrever o pai primeiro libera a edição do filho; (3)
+      `AUTORIZO-TRAVA: <motivo>` libera sem escrever, quando não havia
+      nada a registrar naquela etapa.
+
+- [ ] **Confirmar ao vivo, numa sessão nova, as sete peças genéricas de
+      convenção de projeto acrescentadas em 19-12-2026.**
+
+      *Resumo simples:* `lib/convencao.sh` (novo) e os arquivos que
+      passam a consumi-lo (`dispatch_pretooluse.sh`,
+      `dispatch_posttooluse.sh`, `user_prompt_submit.sh`, mais
+      `scripts/hooks/commit-msg`, com parser POSIX próprio -- os dois
+      despachantes substituem os sete hooks originais desta rodada,
+      ver [decisions/0050](<../decisions/0050-despachante-unico-por-evento-substitui-script-por-responsabilidade.md>))
+      foram conferidos só por sintaxe (`bash -n`) e por teste isolado
+      (funções chamadas direto, fora do fluxo real de um gancho, contra
+      um arquivo de instruções sintético) -- nenhum deles foi visto
+      bloqueando/liberando de verdade, dentro do fluxo real de uma
+      ferramenta, numa sessão nova que já carregue os arquivos
+      corrigidos desde o início (mesma limitação de sempre, ver
+      [pitfalls.md](<pitfalls.md#2026-08-27-configuracao-de-ganchos-nao-recarrega-na-mesma-sessao>)).
+
+      *Detalhe técnico:* ver
+      [decisions/0039](<../decisions/0039-marcador-dedicado-descobre-arquivo-de-instrucoes-do-hospedeiro.md>)
+      a
+      [decisions/0049](<../decisions/0049-commit-msg-nativo-generalizado-exceto-estrutura-de-bullets.md>).
+      Confirmar, num projeto hospedeiro de teste com `.claude/instrucoes-caminho`
+      e os quatro blocos (`artefatos`, `padroes`, `sincronia-estado`,
+      `portoes-julgamento`) declarados de verdade: (1) peça 1 --
+      `dispatch_pretooluse.sh` (seção 1) e `dispatch_pretooluse.sh`
+      (seção 3, item 9) resolvem o arquivo de instruções pelo marcador,
+      sem adivinhação;
+      (2) peça 2 -- edição de um artefato com `depende-de=` sem leitura
+      fresca do pai bloqueia, com leitura fresca libera; artefato
+      catálogo (`/**`) e artefato tipo `comando=` casam certo; (3) peça
+      3 -- `so-ponteiro=sim` nos dois modos (bloqueio, julgamento); (4)
+      peça 4 -- `ultimo-do-escopo=sim` bloqueia edição fora de ordem, nos
+      dois momentos (edição, commit); (5) peça 5 -- `padrao:` bloqueia
+      nas quatro superfícies (`edicao`, `commit-mensagem`,
+      `commit-diff`, `esquema-embutido`); (6) peça 6 -- `sincronia:`
+      bloqueia transição de estado sem o destino tocado, com e sem
+      `sinal=`; (7) peça 7 -- `portao:` pergunta/confirma nos dois tipos
+      de gatilho (caminho, contagem), `salvo-se-tocado=`/`gatilho-exceto=`
+      suprimem certo; `portoes_frases_declaradas()` alimenta
+      `user_prompt_submit.sh` de verdade. Risco documentado em cada ADR,
+      não uma garantia nova: template malformado (`{escopo}` ausente ou
+      duplicado) não é validado -- tende a não casar nada, sem aviso.
+
+- [ ] **Confirmar ao vivo, numa sessão nova, os dois despachantes
+      (`dispatch_pretooluse.sh`, `dispatch_posttooluse.sh`)
+      acrescentados em 19-12-2026.**
+
+      *Resumo simples:* mesma pendência acima, agora também cobrindo o
+      fato de que `.claude/settings.json` passou a apontar só pros dois
+      despachantes (matcher `"*"`, um por evento) em vez de doze
+      scripts por responsabilidade -- conferido só por sintaxe
+      (`bash -n`) e por teste de integração fora do fluxo real de um
+      gancho (JSON fabricado, chamada direta via `bash`), nunca dentro
+      do fluxo real de uma ferramenta. Risco próprio desta mudança,
+      além do de peça 1-7: cada seção dentro de um despachante roda
+      numa subshell `( ... )`, com o código de saída conferido logo
+      depois (`EC=$?; [[ $EC -ne 0 ]] && exit $EC`) -- confirmar ao
+      vivo que uma seção que bloqueia (`block()`, saída 2) realmente
+      impede as seções seguintes de rodar, e que o Claude Code recebe
+      o código de saída 2 (não 0) quando isso acontece.
+
+      *Detalhe técnico:* ver
+      [decisions/0050](<../decisions/0050-despachante-unico-por-evento-substitui-script-por-responsabilidade.md>).
+
+- [ ] **Confirmar ao vivo, numa sessão nova, os assistentes de
+      `.claude/agents/` generalizados em 19-12-2026 (decisions/0051).
+      Os itens (1) e (2) do detalhe abaixo deixaram de valer -- os
+      mecanismos citados saíram na junção das duas versões
+      ([decisions/0060](<../decisions/0060-unificacao-das-duas-versoes-paralelas-do-modulo.md>)).**
+
+      *Resumo simples:* os quatro ganchos `agent` nativos citados na
+      versão original desta pendência não existem mais -- removidos ou
+      convertidos em decisions/0056/0057, depois de um bloqueio real,
+      sem saída, confirmado ao vivo pelo condutor (ver
+      [pitfalls.md](<pitfalls.md#2026-12-19-gancho-agent-trava-sozinho-quando-transcript-fica-grande-demais>)).
+      A descoberta de convenção (`artefatos_linhas`, `sincronias_linhas`,
+      resolução de branch de integração) foi testada isolada -- direto,
+      fora do fluxo real de um gancho ou de uma chamada de assistente,
+      contra uma cópia de teste de um projeto hospedeiro real. Nenhum
+      dos seis assistentes, nem os dois ganchos `command` novos
+      (`stop_auditor_final_check.sh`,
+      checagem de conteúdo repetido dentro de `dispatch_pretooluse.sh`),
+      foi visto rodando de verdade dentro do fluxo real (mesma
+      limitação de sempre, ver
+      [pitfalls.md](<pitfalls.md#2026-08-27-configuracao-de-ganchos-nao-recarrega-na-mesma-sessao>)).
+
+      *Detalhe técnico:* confirmar, numa sessão nova, dentro de um
+      projeto hospedeiro real com artefatos/sincronias declarados: (1)
+      editar um artefato declarado SEM registro fresco de checagem de
+      conteúdo repetido bloqueia, citando o escopo certo, e chamar
+      `revisor-referencias-cruzadas` (alcance "módulo atual") de
+      verdade (ferramenta Agent) grava a prova,
+      liberando a próxima tentativa; (2) terminar a resposta, com
+      edição real na sessão e sem registro fresco de `auditor-final`,
+      bloqueia, e chamar o subagente libera; (3) os quatro revisores de
+      PR e o skill `/revisar-pr` resolvem a branch de integração via
+      `git symbolic-ref`, sem assumir `develop`/`main`; (4)
+      `fiscal-claude-md` monta o retrato de progresso citando os ids
+      descobertos, não nome fixo. Ver
+      [decisions/0051](<../decisions/0051-ganchos-de-julgamento-e-revisores-de-pr-descobrem-convencao-em-tempo-de-execucao.md>)
+      e
+      [decisions/0057](<../decisions/0057-ganchos-de-julgamento-restantes-chamam-subagente-real.md>).
+
+- [ ] **Confirmar ao vivo, numa sessão nova, as duas peças novas
+      (branch protegida por papel; pendência resolvida vira ponteiro,
+      decisions/0052 e 0053) e a generalização de nome fixo nos oito
+      arquivos adicionais que elas tocaram (`dispatch_posttooluse.sh`,
+      `user_prompt_submit.sh`, `statusline.sh`, `stop_fact_check.sh`,
+      `worktree_create_setup.sh`, `post_enterworktree_fix.sh`,
+      `scripts/hooks/pre-push`, `scripts/hooks/pre-rebase`).**
+
+      *Resumo simples:* testado isolado, fora do fluxo real de um
+      gancho -- funções chamadas direto contra um repositório Git
+      sintético, e uma chamada real a `dispatch_pretooluse.sh` (JSON
+      fabricado, via `bash`) bloqueando um `git rebase` numa branch
+      protegida com nome agnóstico. Nenhum dos nove arquivos visto
+      rodando dentro do fluxo real de uma ferramenta do Claude Code,
+      nem os dois hooks nativos do git vistos rodando por um `git push`/
+      `git rebase` de verdade (mesma limitação de sempre, ver
+      [pitfalls.md](<pitfalls.md#2026-08-27-configuracao-de-ganchos-nao-recarrega-na-mesma-sessao>)).
+
+      *Detalhe técnico:* ver
+      [decisions/0052](<../decisions/0052-pendencia-resolvida-vira-ponteiro-declaravel.md>)
+      e
+      [decisions/0053](<../decisions/0053-branch-protegida-por-papel-substitui-nome-fixo.md>).
+      Confirmar, num projeto hospedeiro real com as duas peças
+      declaradas: (1) reescrever/commitar direto numa branch protegida
+      bloqueia de verdade, com a frase `AUTORIZO-SOBRESCREVER-BRANCH-
+      PROTEGIDA` liberando; (2) merge sem `--no-ff`/sem PR na branch de
+      integração bloqueia; (3) PR direto pra branch estável bloqueia;
+      (4) item de pendência marcado resolvido com resumo longo, sem
+      link, bloqueia o commit; (5) o lembrete de pós-compactação
+      (`session_start_reminder_compact.sh`) aparece com o nome real do
+      arquivo de instruções e das branches protegidas do projeto, nunca
+      `CLAUDE.md`/`develop`/`main`.
 
 - [ ] **Confirmar ao vivo, numa sessão nova, os mecanismos
       acrescentados em 18-12-2026.** Ver
@@ -97,28 +311,6 @@
       verdade (decisions/0003); (4) o gancho de `Stop` pergunta sobre
       instrução do usuário esquecida quando existir uma de verdade
       (decisions/0004).
-
-- [ ] **Confirmar ao vivo, com o modo automático da sessão desligado
-      (desligamento feito em 28-08-2026), que os quatro ganchos
-      decididos por IA que ainda existem (revisão de edição de
-      documento, duas checagens do fim da resposta, checagem de
-      idioma/emoji) conseguem usar ferramenta de verdade.**
-
-      *Resumo simples:* mesmo com o formato de resposta corrigido, os
-      quatro continuaram sem conseguir ler nada enquanto o modo
-      automático estava ligado -- confirmado ao vivo mais de uma vez,
-      em 28-08-2026. O modo automático foi desligado no fim daquele
-      dia, mas a confirmação de que isso resolve o problema de verdade
-      ainda não aconteceu.
-
-      *Detalhe técnico:* ver
-      [decisions/0014](<../decisions/0014-remocao-dos-ganchos-tipo-agent-substituidos-por-script-mais-confirmacao.md>)
-      e o achado correspondente em
-      [findings.md](<findings.md#2026-08-28-modo-automatico-da-sessao-nega-ferramenta-a-gancho-agent>).
-      Confirmar numa resposta real, com o modo automático desligado,
-      que pelo menos um dos quatro consegue rodar um comando (`cat`,
-      `git status`) e usar o resultado na decisão -- não só imprimir o
-      formato de resposta certo.
 
 - [ ] **Confirmar de ponta a ponta, numa sessão nova, os mecanismos
       corrigidos em 28-08-2026 (bloqueio real dos ganchos de
@@ -367,6 +559,61 @@
 
 ## Resolvidas
 
+- [x] **Juntar as duas versões paralelas do módulo numa só.** Ver
+      [decisions/0060](<../decisions/0060-unificacao-das-duas-versoes-paralelas-do-modulo.md>).
+- [x] **Tirar do código do módulo toda regra de projeto que ainda
+      estava fixa.** Ver
+      [decisions/0061](<../decisions/0061-nenhuma-regra-de-projeto-no-codigo-do-modulo.md>).
+- [x] **Isolar o formato de entrada específico do Claude Code num
+      lugar só.** Ver
+      [decisions/0058](<../decisions/0058-isolamento-do-formato-de-entrada-da-ferramenta-hospedeira.md>).
+- [x] **Checar o corpo do PR também quando o comando usa
+      `--body-file`.** Ver
+      [decisions/0059](<../decisions/0059-checagem-do-corpo-do-pr-tambem-via-body-file.md>).
+
+- [x] **Confirmar ao vivo, com o modo automático da sessão desligado,
+      que os ganchos decididos por IA conseguem usar ferramenta de
+      verdade.** Resolvido de outra forma -- a pendência deixou de
+      fazer sentido: nenhum gancho nativo `"type": "agent"` sobra no
+      módulo (dois removidos por inutilidade, decisions/0056; dois
+      convertidos pra exigir subagente real, decisions/0057) -- o
+      limite de acesso a ferramenta sob modo automático era específico
+      desse tipo de gancho, que não existe mais. Ver
+      [decisions/0057](<../decisions/0057-ganchos-de-julgamento-restantes-chamam-subagente-real.md>).
+
+- [x] **Avaliar se o lembrete do evento `SessionStart` (matcher
+      `compact`) deveria parar de citar `CLAUDE.md`, `develop`/`main`
+      e `handoff.md` por nome fixo.** Resolvido -- decisão explícita:
+      nada cita nome nenhum, sem exceção. Virou gancho `command` que
+      monta o lembrete em tempo real a partir do que o projeto declara
+      (peças 1 e 8), em vez de `echo` de texto fixo. A mesma auditoria
+      encontrou e corrigiu oito arquivos adicionais com o mesmo
+      problema. Ver
+      [decisions/0053](<../decisions/0053-branch-protegida-por-papel-substitui-nome-fixo.md>).
+
+- [x] **Mecanizar a transição de pendência resolvida (`tasks.md`) pra
+      ponteiro de ADR (`decisions/`).** Resolvido -- nona peça
+      declarável (`pendencia-resolvida:`), confere no commit se todo
+      item que virou resolvido é ponteiro curto, nunca resumo
+      duplicado. Ver
+      [decisions/0052](<../decisions/0052-pendencia-resolvida-vira-ponteiro-declaravel.md>).
+
+- [x] **Avaliar a lacuna entre conformidade real e conformidade-proxy
+      nos mecanismos já existentes.** Resolvido no sentido de mitigado
+      ao máximo mecanicamente possível, com o limite reconhecido por
+      escrito (mesma categoria dos outros dois limites já aceitos
+      nesses termos) -- confirmado que não dá pra fechar por completo
+      sem inferir semântica de código, o que nenhum mecanismo deste
+      módulo tenta fazer de propósito. Ver
+      [decisions/0054](<../decisions/0054-mitigacao-da-lacuna-entre-portao-de-codigo-e-escolha-real.md>).
+
+- [x] **Decidir se `.claude/agents/*.md` e o prompt do gancho `agent`
+      continuam hardcoded ou entram na generalização das sete peças.**
+      Resolvido -- decisão explícita: nada fica hardcoded. Os quatro
+      ganchos `agent` e os cinco assistentes passam a descobrir a
+      convenção declarada em tempo de execução. Ver
+      [decisions/0051](<../decisions/0051-ganchos-de-julgamento-e-revisores-de-pr-descobrem-convencao-em-tempo-de-execucao.md>).
+
 - [x] **Investigar a causa raiz do "modo sem perguntar" que bloqueou o
       gancho de `Stop` durante parte de uma sessão anterior.**
       Resolvido -- ver
@@ -470,3 +717,10 @@
 | 0.24.0 | 10-09-2026 | Pendência de `pre_git_rules.sh` (aberta desde 29-08-2026) movida pra Resolvidas, reproduzida ao vivo de propósito. | Fechamento de item pendente há mais tempo neste documento |
 | 0.25.0 | 16-09-2026 | Pendência nova acrescentada. | Recuperação de conteúdo do módulo |
 | 0.26.0 | 18-12-2026 | Pendência nova acrescentada: confirmação ao vivo dos mecanismos de 18-12-2026 (decisions/0037, decisions/0038). | Resolução de [decisions/0037](<../decisions/0037-excecao-para-sobrescrever-develop-ou-main.md>) e [decisions/0038](<../decisions/0038-copia-substitui-atalho-de-pasta-para-hooks-e-agents.md>) |
+| 0.27.0 | 19-12-2026 | Duas pendências novas acrescentadas: confirmação ao vivo das sete peças genéricas de convenção de projeto (decisions/0039 a 0049); decisão futura sobre `.claude/agents/*.md`/prompt de gancho `agent` continuarem hardcoded, fora de escopo desta rodada. | Implementação das sete peças genéricas de convenção de projeto |
+| 0.28.0 | 19-12-2026 | Pendência de confirmação ao vivo das sete peças atualizada (nomes de arquivo trocados pelos dois despachantes); pendência nova acrescentada: confirmação ao vivo dos dois despachantes (decisions/0050). | Resolução de [decisions/0050](<../decisions/0050-despachante-unico-por-evento-substitui-script-por-responsabilidade.md>) |
+| 0.29.0 | 19-12-2026 | Duas pendências novas acrescentadas, fora de escopo de toda esta rodada: mecanizar a transição de pendência resolvida pra ponteiro de ADR; avaliar a lacuna entre conformidade real e conformidade-proxy nos mecanismos já existentes. | Frentes identificadas na auditoria que também deu origem ao contrato de convenção central (decisions/0039 a 0050), deferidas desde o início |
+| 0.30.0 | 19-12-2026 | Pendência de decidir sobre `.claude/agents/*.md`/prompt de gancho `agent` resolvida, movida pra Resolvidas; pendência nova acrescentada: confirmação ao vivo dos quatro ganchos `agent` e cinco assistentes generalizados; pendência nova acrescentada, fora de escopo desta rodada: lembrete do `SessionStart` (`compact`) ainda cita nome fixo de projeto. | Resolução de [decisions/0051](<../decisions/0051-ganchos-de-julgamento-e-revisores-de-pr-descobrem-convencao-em-tempo-de-execucao.md>) |
+| 0.31.0 | 19-12-2026 | Três pendências resolvidas, movidas pra Resolvidas (lembrete do `SessionStart`; mecanizar pendência-vira-ADR; lacuna real-vs-proxy); pendência nova acrescentada: confirmação ao vivo das duas peças novas (branch protegida, pendência resolvida) e dos oito arquivos adicionais corrigidos na mesma auditoria de agnosticismo. | Resolução de [decisions/0052](<../decisions/0052-pendencia-resolvida-vira-ponteiro-declaravel.md>) a [decisions/0054](<../decisions/0054-mitigacao-da-lacuna-entre-portao-de-codigo-e-escolha-real.md>) |
+| 0.32.0 | 19-12-2026 | Pendência de confirmação do modo automático sem ganchos `agent` resolvida, movida pra Resolvidas (deixou de fazer sentido -- nenhum gancho nativo `agent` sobra); pendência dos quatro ganchos `agent`/cinco assistentes reescrita pra citar os dois ganchos `command` novos, que exigem subagente real; pendência nova acrescentada: confirmação ao vivo de `depende-de-escrita=`. | Resolução de [decisions/0055](<../decisions/0055-dependencia-de-escrita-distingue-de-dependencia-de-leitura.md>) a [decisions/0057](<../decisions/0057-ganchos-de-julgamento-restantes-chamam-subagente-real.md>) |
+| 0.33.0 | 21-12-2026 | Quatro pendências resolvidas (junção das duas versões, nenhuma regra de projeto no código, isolamento do formato de entrada, corpo do PR em arquivo); seis pendências novas (liberar verificadores das travas do módulo, critério de frescor da leitura, dois alarmes falsos, confirmação ao vivo do vocabulário novo, segundo projeto hospedeiro, teste ao vivo do corpo do PR em arquivo); pendência dos assistentes ajustada (mecanismos de subagente saíram). | Resolução de [decisions/0060](<../decisions/0060-unificacao-das-duas-versoes-paralelas-do-modulo.md>) e [decisions/0061](<../decisions/0061-nenhuma-regra-de-projeto-no-codigo-do-modulo.md>) |

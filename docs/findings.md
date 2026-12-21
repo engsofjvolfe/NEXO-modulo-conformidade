@@ -4,8 +4,8 @@
 |---|---|
 | Módulo | Conformidade |
 | Documento | Findings |
-| Versão | 0.18.0 |
-| Data | 10-09-2026 |
+| Versão | 0.23.0 |
+| Data | 21-12-2026 |
 | Licença | Todos os direitos reservados — ver [LICENSE](../LICENSE) |
 
 > Achados confirmados (por leitura de código, teste ao vivo, ou os dois)
@@ -775,6 +775,195 @@ que deve valer sem exceção nenhuma, inclusive dentro deste módulo. A
 isenção passa a valer só pra exigência de leitura obrigatória do
 projeto hospedeiro, nunca pra regra geral de frescor.
 
+### 2026-12-19-chave-de-frescor-por-basename-vazava-entre-escopos-diferentes
+
+**Confirmado por:** leitura de código.
+
+*Em resumo:* a chave usada pra registrar "este arquivo foi lido por
+completo" guardava só o nome do arquivo (`basename`), sem a pasta --
+dois arquivos de mesmo nome, em escopos (pastas) diferentes do mesmo
+projeto hospedeiro, "emprestavam" frescor um pro outro: ler um contava,
+por engano, como se o outro também tivesse acabado de ser lido.
+
+*Em detalhe técnico:* achado ao desenhar a chave de dependência entre
+artefatos (peça 2, `artefato_pai_nao_fresco`, `lib/convencao.sh`), que
+precisa resolver, por template de caminho, qual arquivo concreto conta
+como "o pai" de cada escopo -- duas instâncias do mesmo template (ex.:
+dois módulos diferentes, cada um com um artefato de mesmo nome de
+arquivo) resolvem pra caminhos concretos distintos, mas a chave de
+frescor por `basename`, já existente antes desta rodada, não distingue
+os dois. Corrigido em duas pontas: `post_read_track.sh` para de gravar
+a chave `leitura.$(path_key "$(basename ...)")`/
+`leitura_bytes.$(path_key "$(basename ...)")` -- as duas linhas por
+`basename` removidas, nenhum leitor interno dependia delas sozinho; só
+a chave por caminho completo (absoluto, já existente, usada pela
+releitura do próprio arquivo editado) sobrevive, mais uma segunda
+chave nova, pelo caminho relativo à raiz do projeto/worktree (o mesmo
+formato que todo template de artefato usa pra resolver caminho
+concreto) -- sem essa segunda chave, `artefato_pai_nao_fresco` nunca
+encontraria a leitura de um documento-pai resolvido por template. A
+checagem de citação solta por nome de arquivo (item 4 antigo de
+`pre_edit_safety.sh`, que também comparava só por nome) deixa de
+existir como mecanismo universal na mesma rodada -- ver
+[decisions/0040](<../decisions/0040-motor-de-artefatos-com-template-de-caminho-e-dependencia.md>).
+
+### 2026-12-19-portao-geral-de-autorizo-trava-pulava-checagens-absolutas-na-edicao
+
+**Confirmado por:** teste integrado (duas estruturas de projeto hospedeiro distintas).
+
+*Em resumo:* na segurança de edição (`Write`/`Edit`), a checagem geral
+de `AUTORIZO-TRAVA` (um `exit 0` só, no topo da seção) saía antes mesmo
+de chegar nas checagens marcadas "sem exceção, não é autorizável" --
+emoji, padrão com `absoluto=sim`, e ponteiro-só-aponta em modo
+bloqueio. Qualquer `AUTORIZO-TRAVA` ativo bloqueava TUDO nessa seção,
+inclusive o que nunca deveria ser liberável.
+
+*Em detalhe técnico:* bug pré-existente, não introduzido por esta
+rodada -- confirmado presente no `pre_edit_safety.sh` já commitado (a
+mesma ordem de checagens, com o mesmo `exit 0` cedo demais). A seção
+equivalente de higiene de commit (`pre_commit_hygiene.sh`, hoje seção
+3 de `dispatch_pretooluse.sh`) sempre teve a ordem certa -- checagens
+absolutas (padrão, emoji) antes do `exit 0` geral -- confirmando que a
+seção de edição divergia por engano, não por design. Revelado só agora
+porque o teste integrado que exercitaria isso (duas estruturas de
+projeto fabricadas, chamando os ganchos reais com JSON de entrada
+real) nunca tinha rodado de ponta a ponta antes desta rodada -- tinha
+um bug de harness separado (variáveis exportadas dentro de uma função
+chamada via `$(...)`, perdidas ao sair da subshell) que mascarava
+qualquer asserção real. Em `dispatch_pretooluse.sh`, os itens 9
+(emoji), 10/11 (padrão) e 17 (ponteiro-só-aponta) rodam antes do
+`exit 0` geral, de propósito -- nenhum pode depender de uma trava
+geral que, quando ativa, pularia tudo que vem depois dela. O modo
+"julgamento" do item 17 (que defere a um portão, overridable) checa
+`is_authorized` explicitamente, por não poder depender de posição
+relativa a um `exit 0` geral que agora vem depois dos itens absolutos.
+
+### 2026-12-19-ganchos-agent-citavam-caminho-fixo-de-instalacao-do-proprio-modulo
+
+**Confirmado por:** leitura de código.
+
+*Em resumo:* os quatro ganchos tipo `agent` (um em `PreToolUse`, três
+em `Stop`) se autorreferenciavam como `modulos/conformidade/decisions/0014`
+e `modulos/conformidade/docs/concept.md` -- presumindo que este módulo
+sempre fica instalado em `modulos/conformidade/`, dentro do projeto
+hospedeiro. [decisions/0036](<../decisions/0036-localizacao-de-instalacao-livre-marcador-substitui-caminho-fixo.md>)
+já tinha decidido o oposto (localização de instalação livre, gravada em
+`.claude/conformidade-caminho`) -- divergência pré-existente, não
+introduzida pela rodada de hoje, só revelada ao revisar os quatro
+prompts por completo.
+
+*Em detalhe técnico:* corrigido junto com
+[decisions/0051](<../decisions/0051-ganchos-de-julgamento-e-revisores-de-pr-descobrem-convencao-em-tempo-de-execucao.md>)
+-- as quatro menções trocadas por referência sem caminho fixo ("achado
+já registrado nas decisões deste módulo"), já que servem só de
+justificativa pro formato de resposta exigido, nunca de instrução pro
+gancho navegar até lá.
+
+### 2026-12-19-hardcode-de-develop-main-ia-muito-alem-do-lembrete-de-sessionstart
+
+**Confirmado por:** leitura de código.
+
+*Em resumo:* o achado que motivou a pendência original (lembrete do
+evento `SessionStart` citando `develop`/`main`/`CLAUDE.md` por nome
+fixo) era só a ponta visível -- grep completo por `\bdevelop\b`/
+`\bmain\b`/`CLAUDE\.md` em todo `.claude/hooks/*.sh`,
+`.claude/settings.json` e `scripts/hooks/*` encontrou o mesmo problema
+em mais oito arquivos: `dispatch_pretooluse.sh` (seção 3b inteira --
+regras de git), `dispatch_posttooluse.sh` (lembrete de pós-merge),
+`user_prompt_submit.sh` (a própria frase de autorização,
+`AUTORIZO-SOBRESCREVER-DEVELOP-OU-MAIN`), `statusline.sh`,
+`stop_fact_check.sh`, `worktree_create_setup.sh`,
+`post_enterworktree_fix.sh`, e os dois hooks nativos do git
+`scripts/hooks/pre-push`/`pre-rebase`. `concept.md` e `COMO-USAR.md`
+(este próprio módulo, não um arquivo de projeto hospedeiro) também
+citavam `CLAUDE.md` como exemplo do arquivo de instruções, em vários
+pontos da prosa.
+
+*Em detalhe técnico:* corrigido junto com
+[decisions/0053](<../decisions/0053-branch-protegida-por-papel-substitui-nome-fixo.md>)
+-- nova peça (`branch-protegida:`, por papel) substitui todo nome
+fixo encontrado. Pontos que ficaram de fora, de propósito, por serem
+comentário explicando histórico/contexto (nunca comportamento nem
+mensagem voltada a quem usa o módulo): `FRASES-DE-CONFIRMACAO.md`
+ainda cita `pre_git_rules.sh` por nome em duas linhas da tabela (esse
+arquivo não existe mais desde decisions/0050, virou seção de
+`dispatch_pretooluse.sh`) -- staleness pré-existente, não introduzida
+nem corrigida nesta rodada, fora do escopo de agnosticismo de nome de
+projeto (é sobre nome de ARQUIVO DO PRÓPRIO MÓDULO desatualizado, não
+sobre nome de projeto hospedeiro).
+
+### 2026-12-21-duas-versoes-paralelas-do-modulo-sem-referencia-uma-a-outra
+
+**Confirmado por:** leitura de código.
+
+*Em resumo:* o módulo estava em duas versões paralelas, nenhuma
+juntada na versão principal: uma em uso pelo projeto de origem, outra
+numa pasta de trabalho separada. Nenhuma citava a outra, e as duas
+usavam os mesmos números de decisão (0039 a 0041) pra coisas
+diferentes.
+
+*Em detalhe técnico:* `generaliza-projeto-hospedeiro` (um commit,
+21-12-2026) e `convencao-generica-peca-projeto` (sete commits, 19 e
+20-12-2026), as duas a partir de `ab05cdd`. `lib/convencao.sh` quase
+idêntico nas duas (só o nome da variável do projeto hospedeiro
+mudava); a primeira ligava só parte das peças aos scripts e mantinha
+regras de um projeto específico fixas no código. Nenhum processo nem
+sessão usava a pasta da segunda no momento da conferência. Juntadas
+por [decisions/0060](<../decisions/0060-unificacao-das-duas-versoes-paralelas-do-modulo.md>).
+
+### 2026-12-21-verificadores-agent-barrados-pelas-travas-do-proprio-modulo
+
+**Confirmado por:** teste ao vivo.
+
+*Em resumo:* os verificadores tipo `agent` do fim da resposta não
+conseguiam abrir arquivo nem rodar comando: as travas do próprio
+módulo (leitura obrigatória, regras de git) tratavam cada verificador
+como uma sessão que ainda não tinha lido nada.
+
+*Em detalhe técnico:* respostas reais dos verificadores, numa sessão
+do projeto de origem, citando `pre_mandatory_reading_guard.sh` ("o
+Bash está travado pelo guarda de leitura obrigatória") e
+`pre_git_rules.sh` (comandos `git status`/`log`/`branch`/
+`worktree list` barrados como reescrita de histórico). Cada
+verificador ganha uma pasta de sessão própria em
+`.claude/hooks/state/sessions/`, sem nenhuma leitura registrada --
+mesmo com a sessão principal já tendo feito toda a leitura
+obrigatória. O limite antes registrado em `concept.md` (acesso a
+ferramenta perdido no modo automático) pode ter tido essa mesma causa;
+não confirmado. Pendência em [tasks.md](tasks.md).
+
+### 2026-12-21-frescor-por-tamanho-do-arquivo-da-conversa-expira-cedo-demais
+
+**Confirmado por:** teste ao vivo.
+
+*Em resumo:* a trava de leitura obrigatória exigiu reler os documentos
+da lista duas vezes na mesma conversa, poucos passos depois de cada
+leitura completa.
+
+*Em detalhe técnico:* o frescor
+([decisions/0023](<../decisions/0023-frescor-por-tokens-estimados-substitui-janela-por-numero-de-acoes.md>))
+compara o crescimento do arquivo de transcrição (bytes ÷ 4) com 150
+mil tokens. Esse arquivo guarda cada resultado de ferramenta mais de
+uma vez, com metadados e escape de texto, e cresce várias vezes mais
+rápido que o contexto real da conversa -- a leitura vence muito antes
+do volume que a regra pretende medir. Critério novo pendente, a ser
+decidido com quem conduz o trabalho -- ver [tasks.md](tasks.md).
+
+### 2026-12-21-antes-de-remover-worktree-nunca-rodava-no-projeto-de-origem
+
+**Confirmado por:** leitura de código.
+
+*Em resumo:* o comando de parar o processo de fundo do Gradle antes de
+remover uma pasta de trabalho nunca rodava no projeto de origem: o
+código procurava o arquivo na raiz da pasta, e lá ele não existe.
+
+*Em detalhe técnico:* `worktree_remove_cleanup.sh` e a seção 3b de
+`dispatch_pretooluse.sh` checavam `<worktree>/gradlew`; no projeto de
+origem o arquivo fica numa subpasta de módulo. Com a regra declarada
+pelo projeto (`worktree: antes-de-remover se-existir=<caminho>`,
+[decisions/0061](<../decisions/0061-nenhuma-regra-de-projeto-no-codigo-do-modulo.md>)),
+o caminho certo passa a ser dele.
+
 ## Controle de versão
 
 | Versão | Data | Alteração | Origem da alteração |
@@ -793,3 +982,8 @@ projeto hospedeiro, nunca pra regra geral de frescor.
 | 0.10.0 | 29-08-2026 | Achado novo registrado: frases de confirmação exigiam pontuação exata (vírgula), sem aviso de quase-acerto quando faltava. | Correção de falsos bloqueios reportados de outra sessão + pedido de janela de frescor maior |
 | 0.11.0 | 29-08-2026 | Achado novo registrado: `scripts/hooks/pre-commit` nunca detectava subida de versão de verdade em documento só com a tabela "Controle de versão", sem tabela de cabeçalho. | Resolução de [decisions/0019](<../decisions/0019-deteccao-de-versao-subida-em-documento-so-com-changelog.md>) |
 | 0.12.0 | 04-09-2026 | Achado novo registrado: worktree nova nunca via `.claude/agents`, `.claude/hooks` nem `modulos/conformidade`, por ficarem fora do controle de versão. | Resolução de [decisions/0021](<../decisions/0021-atalho-de-pasta-liga-material-local-em-toda-worktree.md>) |
+| 0.19.0 | 19-12-2026 | Achado novo registrado: chave de frescor por `basename` vazava entre escopos diferentes com arquivo de mesmo nome -- corrigida junto com o motor de artefatos (peça 2). | Resolução de [decisions/0040](<../decisions/0040-motor-de-artefatos-com-template-de-caminho-e-dependencia.md>) |
+| 0.20.0 | 19-12-2026 | Achado novo registrado: portão geral de `AUTORIZO-TRAVA`, na segurança de edição, pulava checagens marcadas "sem exceção" (emoji, padrão absoluto, ponteiro-só-aponta em modo bloqueio) -- revelado pelo primeiro teste integrado de ponta a ponta contra os dois despachantes. | Resolução de [decisions/0050](<../decisions/0050-despachante-unico-por-evento-substitui-script-por-responsabilidade.md>) |
+| 0.21.0 | 19-12-2026 | Achado novo registrado: os quatro ganchos `agent` citavam caminho fixo de instalação do próprio módulo (`modulos/conformidade/`), incompatível com decisions/0036. | Resolução de [decisions/0051](<../decisions/0051-ganchos-de-julgamento-e-revisores-de-pr-descobrem-convencao-em-tempo-de-execucao.md>) |
+| 0.22.0 | 19-12-2026 | Achado novo registrado: hardcode de `develop`/`main`/`CLAUDE.md` ia muito além do lembrete de `SessionStart` -- mais oito arquivos afetados. | Resolução de [decisions/0053](<../decisions/0053-branch-protegida-por-papel-substitui-nome-fixo.md>) |
+| 0.23.0 | 21-12-2026 | Quatro achados novos: duas versões paralelas do módulo; verificadores `agent` barrados pelas travas do próprio módulo; frescor por tamanho do arquivo da conversa expirando cedo demais; comando antes de remover worktree que nunca rodava no projeto de origem. | Resolução de [decisions/0060](<../decisions/0060-unificacao-das-duas-versoes-paralelas-do-modulo.md>) e [decisions/0061](<../decisions/0061-nenhuma-regra-de-projeto-no-codigo-do-modulo.md>) |

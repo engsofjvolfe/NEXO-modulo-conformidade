@@ -8,7 +8,9 @@ projeto de software durante a própria construção dele.
 Não é garantia de que isso nunca vai acontecer. E não é específico de
 um projeto -- nenhum arquivo aqui dentro sabe o nome de nenhum projeto
 que venha a usá-lo (ver [Sobre este projeto](#sobre-este-projeto)
-e [`COMO-USAR.md`](COMO-USAR.md) pra instalar em outro projeto).
+e [`COMO-USAR.md`](COMO-USAR.md) pra instalar em outro projeto; ou
+[`GUIA-RAPIDO.md`](GUIA-RAPIDO.md), sem termo técnico, pra configurar
+sem precisar entender a referência completa).
 
 Feito especificamente pro Claude Code (a ferramenta de IA da
 Anthropic) -- os mecanismos de trava usam o sistema de "ganchos" que

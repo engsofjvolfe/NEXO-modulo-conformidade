@@ -4,8 +4,8 @@
 |---|---|
 | Módulo | Conformidade |
 | Documento | Handoff |
-| Versão | 0.27.0 |
-| Data | 18-12-2026 |
+| Versão | 0.35.0 |
+| Data | 21-12-2026 |
 | Licença | Todos os direitos reservados — ver [LICENSE](../LICENSE) |
 
 > Resumo curto de "onde este módulo está" e "o que fazer a seguir" nele.
@@ -177,6 +177,108 @@
 - [decisions/0038-copia-substitui-atalho-de-pasta-para-hooks-e-agents.md](<../decisions/0038-copia-substitui-atalho-de-pasta-para-hooks-e-agents.md>) —
   `.claude/hooks`/`.claude/agents` voltam a ser cópia simples, nunca
   mais atalho de pasta.
+- `.claude/hooks/lib/convencao.sh` (novo) — sete peças genéricas de
+  convenção de projeto, ver
+  [decisions/0039](<../decisions/0039-marcador-dedicado-descobre-arquivo-de-instrucoes-do-hospedeiro.md>)
+  a
+  [decisions/0049](<../decisions/0049-commit-msg-nativo-generalizado-exceto-estrutura-de-bullets.md>),
+  e a sintaxe de cada peça em [`COMO-USAR.md`](<../COMO-USAR.md>).
+- [decisions/0039-marcador-dedicado-descobre-arquivo-de-instrucoes-do-hospedeiro.md](<../decisions/0039-marcador-dedicado-descobre-arquivo-de-instrucoes-do-hospedeiro.md>) —
+  marcador dedicado substitui adivinhação de nome pro arquivo de
+  instruções do projeto hospedeiro.
+- [decisions/0040-motor-de-artefatos-com-template-de-caminho-e-dependencia.md](<../decisions/0040-motor-de-artefatos-com-template-de-caminho-e-dependencia.md>) —
+  cascata fixa concept→architecture→schemas→código vira artefato
+  declarável, com template de caminho e `depende-de=`.
+- [decisions/0041-comando-vira-artefato-sem-escopo-fecha-auto-portao-do-preview.md](<../decisions/0041-comando-vira-artefato-sem-escopo-fecha-auto-portao-do-preview.md>) —
+  comando de teste isolado vira artefato sem escopo, fechando o
+  auto-portão que faltava em `post_preview_track.sh`.
+- [decisions/0042-ponteiro-so-aponta-declaravel-com-estrita-opcional.md](<../decisions/0042-ponteiro-so-aponta-declaravel-com-estrita-opcional.md>) —
+  `so-ponteiro=sim` generaliza a regra "handoff.md só aponta".
+- [decisions/0043-ultimo-do-escopo-generaliza-handoff-sempre-por-ultimo.md](<../decisions/0043-ultimo-do-escopo-generaliza-handoff-sempre-por-ultimo.md>) —
+  `ultimo-do-escopo=sim` generaliza "handoff.md é sempre o último".
+- [decisions/0044-padrao-exigido-ou-proibido-substitui-listas-fixas.md](<../decisions/0044-padrao-exigido-ou-proibido-substitui-listas-fixas.md>) —
+  trailer/esquema/licença/narrativa viram uma única declaração
+  (`padrao:`), lida nos dois momentos (edição, commit) pela mesma
+  função.
+- [decisions/0045-sincronia-de-estado-generaliza-tasks-e-modulos-readme.md](<../decisions/0045-sincronia-de-estado-generaliza-tasks-e-modulos-readme.md>) —
+  `sincronia:` generaliza as duas sincronias hoje hardcoded
+  (módulo novo, pendência raiz).
+- [decisions/0046-portao-de-julgamento-declaravel-substitui-tabela-fixa-de-confirmacao.md](<../decisions/0046-portao-de-julgamento-declaravel-substitui-tabela-fixa-de-confirmacao.md>) —
+  `portao:` e a generalização de `CONFIRMATION_PHRASES` em
+  `user_prompt_submit.sh`.
+- [decisions/0047-esquema-puro-e-padrao-proibido-nao-propriedade-nova.md](<../decisions/0047-esquema-puro-e-padrao-proibido-nao-propriedade-nova.md>) —
+  pureza de esquema é declaração de `padrao:`, não propriedade nova do
+  artefato.
+- [decisions/0048-antes-e-depois-fica-fora-desta-rodada.md](<../decisions/0048-antes-e-depois-fica-fora-desta-rodada.md>) —
+  checagem de histórico de versionamento fica fora desta rodada, sem
+  mudança.
+- [decisions/0049-commit-msg-nativo-generalizado-exceto-estrutura-de-bullets.md](<../decisions/0049-commit-msg-nativo-generalizado-exceto-estrutura-de-bullets.md>) —
+  `scripts/hooks/commit-msg` lê a mesma declaração de `padrao:`, com
+  parser POSIX próprio.
+- [findings.md](findings.md) — achado novo: chave de frescor por
+  `basename` vazava entre escopos diferentes, corrigida junto com o
+  motor de artefatos.
+- [pitfalls.md](pitfalls.md) — armadilha nova: divisão por `/` em bash
+  descarta o campo vazio antes da primeira barra.
+- [decisions/0050-despachante-unico-por-evento-substitui-script-por-responsabilidade.md](<../decisions/0050-despachante-unico-por-evento-substitui-script-por-responsabilidade.md>) —
+  doze scripts por responsabilidade dos eventos `PreToolUse`/
+  `PostToolUse` viram dois despachantes únicos
+  (`dispatch_pretooluse.sh`, `dispatch_posttooluse.sh`).
+- [findings.md](findings.md) — achado novo: portão geral de
+  `AUTORIZO-TRAVA`, na segurança de edição, pulava checagens marcadas
+  "sem exceção" -- revelado pelo primeiro teste integrado de ponta a
+  ponta contra os dois despachantes (duas estruturas de projeto
+  hospedeiro distintas, dezoito asserções, todas passando).
+- [decisions/0051-ganchos-de-julgamento-e-revisores-de-pr-descobrem-convencao-em-tempo-de-execucao.md](<../decisions/0051-ganchos-de-julgamento-e-revisores-de-pr-descobrem-convencao-em-tempo-de-execucao.md>) —
+  os quatro ganchos `agent` e os cinco assistentes de `.claude/agents/`
+  passam a descobrir a convenção declarada em tempo de execução, em vez
+  de citar nome de pasta/documento/branch fixo.
+- [findings.md](findings.md) — achado novo: os quatro ganchos `agent`
+  citavam caminho fixo de instalação do próprio módulo, incompatível
+  com decisions/0036.
+- [decisions/0052-pendencia-resolvida-vira-ponteiro-declaravel.md](<../decisions/0052-pendencia-resolvida-vira-ponteiro-declaravel.md>) —
+  nona peça genérica: pendência resolvida sem ponteiro curto bloqueia
+  o commit.
+- [decisions/0053-branch-protegida-por-papel-substitui-nome-fixo.md](<../decisions/0053-branch-protegida-por-papel-substitui-nome-fixo.md>) —
+  oitava peça genérica (branch protegida por papel) substitui
+  `develop`/`main` em nove arquivos adicionais.
+- [findings.md](findings.md) — achado novo: hardcode de
+  `develop`/`main`/`CLAUDE.md` ia muito além do lembrete de
+  `SessionStart` que motivou a pendência original.
+- [decisions/0054-mitigacao-da-lacuna-entre-portao-de-codigo-e-escolha-real.md](<../decisions/0054-mitigacao-da-lacuna-entre-portao-de-codigo-e-escolha-real.md>) —
+  lacuna conformidade-real vs. proxy mitigada ao máximo mecanicamente
+  possível, limite reconhecido por escrito em `concept.md`.
+- [GUIA-RAPIDO.md](<../GUIA-RAPIDO.md>) — guia de configuração em
+  linguagem simples, sem termo técnico, pra qualquer pessoa ou agente
+  configurar o módulo sozinho.
+- [decisions/0055-dependencia-de-escrita-distingue-de-dependencia-de-leitura.md](<../decisions/0055-dependencia-de-escrita-distingue-de-dependencia-de-leitura.md>) —
+  peça 2 ganha `depende-de-escrita=`, distinta de `depende-de=`
+  (leitura).
+- [decisions/0056-dois-ganchos-de-julgamento-removidos-por-inutilidade.md](<../decisions/0056-dois-ganchos-de-julgamento-removidos-por-inutilidade.md>) —
+  checador geral do `Stop` e checagem de termo técnico removidos, sem
+  substituto, por inutilidade confirmada.
+- [decisions/0057-ganchos-de-julgamento-restantes-chamam-subagente-real.md](<../decisions/0057-ganchos-de-julgamento-restantes-chamam-subagente-real.md>) —
+  nenhum gancho nativo `"type": "agent"` sobra no módulo -- auditor
+  final e conteúdo repetido passam a exigir subagente real, chamado
+  pela ferramenta Agent, nunca gancho nativo.
+- [pitfalls.md](<pitfalls.md#2026-12-19-gancho-agent-trava-sozinho-quando-transcript-fica-grande-demais>) —
+  achado ao vivo que motivou a correção: gancho `agent` trava sozinho
+  com transcript grande, somado ao limite já conhecido de modo
+  automático.
+- [decisions/0057, nota de acompanhamento](<../decisions/0057-ganchos-de-julgamento-restantes-chamam-subagente-real.md>) —
+  `revisor-conteudo-duplicado.md` apagado; `revisor-referencias-cruzadas.md`
+  passa a cobrir os dois alcances (repositório inteiro; módulo atual)
+  num arquivo de agente só.
+- [decisions/0058-isolamento-do-formato-de-entrada-da-ferramenta-hospedeira.md](<../decisions/0058-isolamento-do-formato-de-entrada-da-ferramenta-hospedeira.md>) —
+  formato de entrada da ferramenta de IA isolado em tradutores `hook_*`.
+- [decisions/0059-checagem-do-corpo-do-pr-tambem-via-body-file.md](<../decisions/0059-checagem-do-corpo-do-pr-tambem-via-body-file.md>) —
+  corpo do PR conferido também quando vem de arquivo.
+- [decisions/0060-unificacao-das-duas-versoes-paralelas-do-modulo.md](<../decisions/0060-unificacao-das-duas-versoes-paralelas-do-modulo.md>) —
+  as duas versões paralelas do módulo juntadas numa só; saem os
+  verificadores que liam a conversa.
+- [decisions/0061-nenhuma-regra-de-projeto-no-codigo-do-modulo.md](<../decisions/0061-nenhuma-regra-de-projeto-no-codigo-do-modulo.md>) —
+  nenhuma regra de projeto no código do módulo; peças 10 e 11 novas.
+- [findings.md](findings.md) — achados confirmados até agora.
 - [tasks.md, Em aberto](<tasks.md#em-aberto>) — pendências abertas,
   todas com data explícita, nunca "hoje" ou "esta sessão".
 
@@ -188,11 +290,13 @@ controle de versão; ver
 
 ## Próximo passo
 
-- [tasks.md, Em aberto](<tasks.md#em-aberto>) — pendências abertas,
-  incluindo confirmação de ponta a ponta, numa sessão nova, dos
-  mecanismos corrigidos e acrescentados até aqui, e as três pendências
-  novas sobre aviso de bloqueio, reforço do `AUTORIZO-TRAVA` e falso
-  positivo de `stop_fact_check.sh`.
+- [tasks.md, Em aberto](<tasks.md#em-aberto>) — pendências abertas;
+  as primeiras são de desenho (verificadores livres das travas do
+  módulo, critério de frescor da leitura, dois alarmes falsos), o
+  resto é confirmação ao vivo numa sessão nova. Quem for configurar um
+  projeto hospedeiro pela primeira vez começa por
+  [GUIA-RAPIDO.md](<../GUIA-RAPIDO.md>), não por `COMO-USAR.md`
+  (referência técnica completa).
 
 ## Controle de versão
 
@@ -226,3 +330,11 @@ controle de versão; ver
 | 0.25.0 | 10-09-2026 | Linha nova sobre o relato de `pre_git_rules.sh` finalmente reproduzido ao vivo. | Fechamento de pendência aberta desde 29-08-2026 |
 | 0.26.0 | 16-09-2026 | Nenhum ponteiro novo (`tasks.md` já citado). Commit de recuperação (`recuperacao-10-09-2026`) emendado com a reconstrução de 10 a 16-09-2026, antes solta sem commit. | Achado durante correção dos ganchos de PR/commit do projeto hospedeiro NEXO |
 | 0.27.0 | 18-12-2026 | Acrescentados ponteiros para decisions/0037 e 0038. | Resolução de [decisions/0037](<../decisions/0037-excecao-para-sobrescrever-develop-ou-main.md>) e [decisions/0038](<../decisions/0038-copia-substitui-atalho-de-pasta-para-hooks-e-agents.md>) |
+| 0.28.0 | 19-12-2026 | Acrescentados ponteiros para `lib/convencao.sh`, decisions/0039 a 0049, e os achados/armadilhas novos de findings.md/pitfalls.md. | Implementação das sete peças genéricas de convenção de projeto |
+| 0.29.0 | 19-12-2026 | Acrescentado ponteiro para decisions/0050 e o achado novo de findings.md. | Resolução de [decisions/0050](<../decisions/0050-despachante-unico-por-evento-substitui-script-por-responsabilidade.md>) |
+| 0.30.0 | 19-12-2026 | Próximo passo reescrito pra citar as três frentes deferidas desde o início desta generalização (hardcode de `.claude/agents`, transição de pendência pra ADR, lacuna real-vs-proxy), em vez de pendências antigas já resolvidas. | Registro das duas pendências novas em `tasks.md` |
+| 0.31.0 | 19-12-2026 | Acrescentado ponteiro para decisions/0051 e o achado novo de findings.md; próximo passo atualizado. | Resolução de [decisions/0051](<../decisions/0051-ganchos-de-julgamento-e-revisores-de-pr-descobrem-convencao-em-tempo-de-execucao.md>) |
+| 0.32.0 | 19-12-2026 | Acrescentados ponteiros para decisions/0052 a 0054, os dois achados novos de findings.md e `GUIA-RAPIDO.md`; próximo passo reescrito -- nenhuma frente estrutural segue deferida. | Resolução de [decisions/0052](<../decisions/0052-pendencia-resolvida-vira-ponteiro-declaravel.md>) a [decisions/0054](<../decisions/0054-mitigacao-da-lacuna-entre-portao-de-codigo-e-escolha-real.md>) |
+| 0.33.0 | 19-12-2026 | Acrescentados ponteiros para decisions/0055 a 0057 e a armadilha nova de pitfalls.md; próximo passo reescrito -- o bloqueio real de gancho `agent` sob modo automático, nunca resolvido antes (só mitigado), foi resolvido de vez removendo todo gancho nativo desse tipo. | Resolução de [decisions/0055](<../decisions/0055-dependencia-de-escrita-distingue-de-dependencia-de-leitura.md>) a [decisions/0057](<../decisions/0057-ganchos-de-julgamento-restantes-chamam-subagente-real.md>) |
+| 0.34.0 | 20-12-2026 | Acrescentado ponteiro para a nota de acompanhamento de decisions/0057; contagem de assistentes corrigida de sete pra seis no próximo passo. | Unificação de `revisor-conteudo-duplicado.md` dentro de `revisor-referencias-cruzadas.md`, por dois alcances -- risco de divergência já registrado em decisions/0057 |
+| 0.35.0 | 21-12-2026 | Acrescentados ponteiros para decisions/0058 a 0061 e para findings.md; próximo passo reescrito. | Resolução de [decisions/0060](<../decisions/0060-unificacao-das-duas-versoes-paralelas-do-modulo.md>) e [decisions/0061](<../decisions/0061-nenhuma-regra-de-projeto-no-codigo-do-modulo.md>) |

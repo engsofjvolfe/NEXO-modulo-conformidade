@@ -10,6 +10,7 @@
 # cada item da lista existe de verdade no caminho declarado.
 
 source "$(dirname "$0")/lib/common.sh"
+source "$(dirname "$0")/lib/convencao.sh"
 read_input
 
 MISSING=""
