@@ -51,6 +51,16 @@ fi
 if [[ -n "$(hook_agent_id)" && "$TOOL_NAME" =~ ^(Read|Grep|Glob)$ ]]; then
   exit 0
 fi
+# O comando da cadeia do fluxo deste modulo (scripts/cadeia.sh) so le a
+# declaracao e o disco -- o julgamento de edicao de cada projeto chama
+# ele (decisions/0068). Passa so quando todo pedaco do comando e ele.
+if [[ -n "$(hook_agent_id)" && "$TOOL_NAME" == "Bash" ]]; then
+  SO_CADEIA=true
+  while IFS= read -r SEG; do
+    [[ "$SEG" =~ ^(bash[[:space:]]+)?[^[:space:]]*scripts/cadeia\.sh([[:space:]]|$) ]] || SO_CADEIA=false
+  done < <(comando_segmentos "$COMMAND")
+  $SO_CADEIA && exit 0
+fi
 
 ALVO_FERRAMENTA="$(normalize_path "$(hook_file_path)")$(hook_command)$(normalize_path "$(hook_search_path)")$(hook_search_pattern)"
 if command_touches_internal_tooling "$ALVO_FERRAMENTA"; then
@@ -95,8 +105,8 @@ if [[ "$TOOL_NAME" == "Read" ]]; then
   OFFSET_PARCIAL=$(hook_read_offset)
   LIMIT_PARCIAL=$(hook_read_limit)
   if [[ -n "$OFFSET_PARCIAL" || -n "$LIMIT_PARCIAL" ]]; then
-    if ! synthesis_fresh_bytes "leitura_bytes.$(path_key "$REQUESTED_FILE")" "$TRANSCRIPT" "$LIMIAR_TOKENS_FRESCOR"; then
-      block "leitura parcial sem leitura completa fresca" "leitura parcial de '$REQUESTED_FILE' sem leitura completa fresca dele nesta sessão. Leia o arquivo inteiro primeiro. Se isso for engano, use AUTORIZO-TRAVA: <motivo>."
+    if ! leitura_valida "$REQUESTED_FILE"; then
+      block "leitura parcial sem leitura completa" "leitura parcial de '$REQUESTED_FILE' sem leitura completa válida dele nesta sessão (uma leitura vale até a conversa ser resumida). Leia o arquivo inteiro primeiro. Se isso for engano, use AUTORIZO-TRAVA: <motivo>."
     fi
   fi
 
@@ -267,12 +277,8 @@ fi
 
 # 1) Reler antes de editar/sobrescrever.
 if [[ -n "$FILE_PATH" ]] && { [[ "$TOOL_NAME" == "Edit" ]] || { [[ "$TOOL_NAME" == "Write" ]] && [[ -f "$FILE_PATH" ]]; }; }; then
-  if ! synthesis_fresh_bytes "leitura_bytes.$(path_key "$FILE_PATH")" "$TRANSCRIPT" "$LIMIAR_TOKENS_FRESCOR"; then
-    if [[ -n "$(synthesis_get_bytes "leitura_bytes.$(path_key "$FILE_PATH")")" ]]; then
-      block "releitura" "$FILE_PATH foi lido nesta sessão, mas não está fresco o bastante -- pode estar desatualizado na memória. Releia antes de editar/sobrescrever, ou use AUTORIZO-TRAVA: <motivo>."
-    else
-      block "releitura" "não encontrei rastro de que $FILE_PATH foi lido (via Read) nesta sessão antes desta edição/escrita. Se já leu de outro jeito, use AUTORIZO-TRAVA: <motivo>."
-    fi
+  if ! leitura_valida "$FILE_PATH"; then
+    block "releitura" "editando $FILE_PATH sem leitura completa válida dele nesta sessão (uma leitura vale até a conversa ser resumida). Leia antes de editar/sobrescrever. Se já leu de outro jeito, use AUTORIZO-TRAVA: <motivo>."
   fi
 fi
 
@@ -294,7 +300,7 @@ fi
 # 4) Citacao exige leitura (peca 5, tipo=citacao-exige-leitura,
 # superficie=edicao): toda referencia no texto novo que bate com valor=
 # (regex declarada pelo projeto) precisa ter sido lida por inteiro, de
-# forma fresca, nesta sessao. Procura a leitura pelo caminho resolvido
+# forma valida, nesta sessao (decisions/0068). Procura a leitura pelo caminho resolvido
 # (pasta do arquivo editado, pasta de trabalho, caminho como escrito) e,
 # por fim, por qualquer arquivo lido com o mesmo nome. Heuristica --
 # autorizavel.
@@ -317,18 +323,14 @@ if [[ -n "$NEW_FRAGMENT" && -n "$FILE_PATH" ]]; then
       FRESCO=false
       for CANDIDATO in "$(resolve_path_string "$(dirname "$FILE_PATH")" "$CITADO")" "$(resolve_path_string "$CWD" "$CITADO")" "$CITADO"; do
         [[ -z "$CANDIDATO" ]] && continue
-        synthesis_fresh_bytes "leitura_bytes.$(path_key "$CANDIDATO")" "$TRANSCRIPT" "$LIMIAR_TOKENS_FRESCOR" && { FRESCO=true; break; }
+        leitura_valida "$CANDIDATO" && { FRESCO=true; break; }
       done
       if ! $FRESCO; then
-        SUFIXO="/$(path_key "$CITADO_BASE")"
-        while IFS= read -r CHAVE; do
-          [[ -z "$CHAVE" ]] && continue
-          synthesis_fresh_bytes "$CHAVE" "$TRANSCRIPT" "$LIMIAR_TOKENS_FRESCOR" && { FRESCO=true; break; }
-        done < <(jq -r --arg s "$SUFIXO" '.fatos | keys[] | select(startswith("leitura_bytes.") and endswith($s))' "$SYNTHESIS_FILE" 2>/dev/null)
+        leitura_valida_com_sufixo "/$(path_key "$CITADO_BASE")" && FRESCO=true
       fi
       if ! $FRESCO; then
         PADRAO_MOTIVO=$(padrao_campo "$PADRAO_LINHA" "motivo")
-        block "citação sem leitura fresca" "${PADRAO_MOTIVO:-este texto cita '$CITADO', sem leitura completa e fresca dele nesta sessão (padrão '$PADRAO_ID', declarado no arquivo de instruções).} Releia '$CITADO' antes, ou, se a citação não depende do conteúdo dele, use AUTORIZO-TRAVA: <motivo>."
+        block "citação sem leitura" "${PADRAO_MOTIVO:-este texto cita '$CITADO', sem leitura completa válida dele nesta sessão (uma leitura vale até a conversa ser resumida) (padrão '$PADRAO_ID', declarado no arquivo de instruções).} Releia '$CITADO' antes, ou, se a citação não depende do conteúdo dele, use AUTORIZO-TRAVA: <motivo>."
       fi
     done < <(echo "$NEW_FRAGMENT" | grep -oE -- "$REGEX_CITACAO" | sort -u)
   done < <(padrao_ids_por_superficie "edicao")
@@ -336,10 +338,10 @@ fi
 
 # 4/5) Dependencia entre artefatos (peca 2, depende-de=).
 if [[ -n "$FILE_PATH" ]]; then
-  PAI_NAO_FRESCO=$(artefato_pai_nao_fresco "$REL_PATH" "$TRANSCRIPT" "$LIMIAR_TOKENS_FRESCOR")
+  PAI_NAO_FRESCO=$(artefato_pai_nao_fresco "$REL_PATH")
   if [[ -n "$PAI_NAO_FRESCO" ]]; then
     read -r PAI_ID PAI_CAMINHO <<< "$PAI_NAO_FRESCO"
-    block "ordem de escrita" "editando $FILE_PATH, que depende de '$PAI_ID' ($PAI_CAMINHO, declarado via depende-de= no arquivo de instruções), sem leitura fresca dele nesta sessão. Releia $PAI_CAMINHO antes, ou use AUTORIZO-TRAVA: <motivo>."
+    block "ordem de escrita" "editando $FILE_PATH, que depende de '$PAI_ID' ($PAI_CAMINHO, declarado via depende-de= no arquivo de instruções), sem leitura completa válida dele nesta sessão (uma leitura vale até a conversa ser resumida). Leia $PAI_CAMINHO antes, ou use AUTORIZO-TRAVA: <motivo>."
   fi
 fi
 
@@ -363,8 +365,8 @@ if [[ -n "$FILE_PATH" ]]; then
     block "ordem de escrita" "'$ULTIMO_VIOLADO' já foi tocado nesta sessão, no mesmo escopo de $FILE_PATH -- '$ULTIMO_VIOLADO' é marcado como o último artefato do escopo (ultimo-do-escopo=sim), deveria ser sempre a última coisa tocada. Se isso for engano, use AUTORIZO-TRAVA: <motivo>."
   fi
   if [[ -n "$ARTEFATO_ID" ]] && artefato_ultimo_do_escopo "$ARTEFATO_ID" && [[ -f "$FILE_PATH" ]]; then
-    if ! synthesis_fresh_bytes "leitura_bytes.$(path_key "$FILE_PATH")" "$TRANSCRIPT" "$LIMIAR_TOKENS_FRESCOR"; then
-      block "releitura" "escrevendo $FILE_PATH ('$ARTEFATO_ID', último do escopo) sem leitura fresca dele nesta sessão -- confirme o estado atual antes de sobrescrever. Releia $FILE_PATH antes, ou use AUTORIZO-TRAVA: <motivo>."
+    if ! leitura_valida "$FILE_PATH"; then
+      block "releitura" "escrevendo $FILE_PATH ('$ARTEFATO_ID', último do escopo) sem leitura completa válida dele nesta sessão (uma leitura vale até a conversa ser resumida) -- confirme o estado atual antes de sobrescrever. Releia $FILE_PATH antes, ou use AUTORIZO-TRAVA: <motivo>."
     fi
   fi
 fi
@@ -498,10 +500,10 @@ if ! is_internal_tooling_path "$CWD"; then
 fi
 
 for f in $STAGED_FILES; do
-  PAI_NAO_FRESCO=$(artefato_pai_nao_fresco "$f" "$TRANSCRIPT" "$LIMIAR_TOKENS_FRESCOR")
+  PAI_NAO_FRESCO=$(artefato_pai_nao_fresco "$f")
   if [[ -n "$PAI_NAO_FRESCO" ]]; then
     read -r PAI_ID PAI_CAMINHO <<< "$PAI_NAO_FRESCO"
-    block "ordem de escrita" "$f depende de '$PAI_ID' ($PAI_CAMINHO, declarado via depende-de= no arquivo de instruções), sem leitura fresca dele nesta sessão. Se isso for engano, use AUTORIZO-TRAVA: <motivo>."
+    block "ordem de escrita" "$f depende de '$PAI_ID' ($PAI_CAMINHO, declarado via depende-de= no arquivo de instruções), sem leitura completa válida dele nesta sessão (uma leitura vale até a conversa ser resumida). Se isso for engano, use AUTORIZO-TRAVA: <motivo>."
   fi
   PAI_NAO_ESCRITO=$(artefato_pai_nao_escrito "$f")
   if [[ -n "$PAI_NAO_ESCRITO" ]]; then

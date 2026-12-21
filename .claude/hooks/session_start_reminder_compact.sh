@@ -12,6 +12,11 @@
 
 source "$(dirname "$0")/lib/common.sh"
 source "$(dirname "$0")/lib/convencao.sh"
+read_input
+
+# A conversa acabou de ser resumida: toda leitura da sessão deixa de
+# valer (decisions/0068).
+leituras_invalidar
 
 INSTRUCOES=$(instructions_file_relpath)
 BRANCHES=$(branches_protegidas_nomes | tr '\n' '/' | sed 's#/$##')

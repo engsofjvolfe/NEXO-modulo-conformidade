@@ -61,11 +61,8 @@ if [[ -n "$FILE_PATH" ]]; then
     echo "$(date -u +%FT%TZ) $FILE_PATH" >> "$READ_LOG"
     synthesis_bump >/dev/null
     synthesis_set "leitura.$(path_key "$FILE_PATH")"
-    BYTES_AGORA=$(transcript_chars "$TRANSCRIPT")
-    synthesis_set_bytes "leitura_bytes.$(path_key "$FILE_PATH")" "$BYTES_AGORA"
-    if [[ "$FILE_PATH_REL" != "$FILE_PATH" ]]; then
-      synthesis_set_bytes "leitura_bytes.$(path_key "$FILE_PATH_REL")" "$BYTES_AGORA"
-    fi
+    leitura_registrar "$FILE_PATH"
+    [[ "$FILE_PATH_REL" != "$FILE_PATH" ]] && leitura_registrar "$FILE_PATH_REL"
   fi
 fi
 

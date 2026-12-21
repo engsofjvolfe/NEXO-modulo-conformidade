@@ -89,8 +89,8 @@ artefato: codigo caminho=projetos/{nome}/codigo.md depende-de=resumo
 ```
 
 Isso diz: "existe um `resumo.md` e um `codigo.md`, dentro de uma pasta
-de projeto; o `codigo.md` depende do `resumo.md` já ter sido lido de
-fresco antes."
+de projeto; o `codigo.md` depende do `resumo.md` já ter sido lido
+antes, nesta conversa."
 
 **E se eu quiser exigir que o arquivo anterior tenha sido de verdade
 ESCRITO, não só lido?** Troque `depende-de=` por `depende-de-escrita=`:

@@ -4,7 +4,7 @@
 |---|---|
 | Módulo | Conformidade |
 | Documento | Architecture |
-| Versão | 0.18.0 |
+| Versão | 0.19.0 |
 | Data | 21-12-2026 |
 | Licença | Todos os direitos reservados — ver [LICENSE](../LICENSE) |
 
@@ -99,7 +99,8 @@ checklist, do lado de fora (ver
   [decisions/0060](<../decisions/0060-unificacao-das-duas-versoes-paralelas-do-modulo.md>).
   Cobre, em seções isoladas por subshell: leitura manual obrigatória
   (e a pergunta ao ler artefato `fluxo=sim` -- assistente que só lê,
-  identificado por `hook_agent_id`, passa direto, ver
+  identificado por `hook_agent_id`, passa direto, assim como o comando
+  da cadeia do fluxo (`scripts/cadeia.sh`), ver
   [decisions/0067](<../decisions/0067-assistente-so-lendo-passa-pelas-travas-de-leitura.md>)), padrões declarados sobre
   comando de terminal (por formato de chamada -- qualquer ferramenta
   com `tool_input.command`; bloqueia ou pergunta, conforme a
@@ -131,7 +132,9 @@ checklist, do lado de fora (ver
 - `.claude/hooks/lib/common.sh` -- funções compartilhadas (tradutores
   `hook_*` do formato de entrada, `HOST_PROJECT_DIR`, `AUTORIZO-TRAVA`, normalização de caminho, detecção
   de emoji e de esquema impuro, recorte de um comando de terminal nos
-  pedaços que rodam como comando separado (decisions/0062), e a
+  pedaços que rodam como comando separado (decisions/0062), validade
+  de uma leitura -- vale até a conversa ser resumida, nunca medida pela
+  conversa ([decisions/0068](<../decisions/0068-leitura-vale-ate-o-resumo-e-a-cadeia-e-julgada-a-cada-edicao.md>)) --, e a
   ficha/síntese: um resumo compacto
   do estado atual da sessão -- "isto já foi lido/editado, há quantas
   ações" -- mantido incrementalmente, pra checagens não precisarem
@@ -189,6 +192,10 @@ checklist, do lado de fora (ver
   própria tarefa, nunca com o último commit -- um documento sobe de
   versão uma vez por tarefa (ver
   [decisions/0064](<../decisions/0064-versao-sobe-uma-vez-por-tarefa.md>)).
+- `scripts/cadeia.sh` -- imprime, pela declaração do projeto, a cadeia
+  do fluxo de um arquivo (`artefato_cadeia`, `lib/convencao.sh`): o
+  comando que o julgamento de edição de cada projeto chama pra saber
+  quais documentos ler -- ver [decisions/0068](<../decisions/0068-leitura-vale-ate-o-resumo-e-a-cadeia-e-julgada-a-cada-edicao.md>).
 - `scripts/instalar.sh` -- liga o módulo a um projeto, um comando só,
   rodado da raiz do projeto: escreve só configuração do lado do
   projeto (marcador, `settings.json` montado por `settings_do_projeto`
@@ -254,3 +261,4 @@ checklist, do lado de fora (ver
 | 0.16.0 | 21-12-2026 | Junção das duas versões paralelas: sem `stop_auditor_final_check.sh` nem `auditor-final.md`; `stop_emoji_check.sh` vira `stop_padroes_resposta.sh`; `session_start_reminder_compact.sh` acrescentado; modelo de `settings.json` sem permissões nem ganchos de julgamento; `lib/convencao.sh` com onze peças; biblioteca achada pelo marcador de instalação; tradutores `hook_*` em toda leitura de entrada. | Resolução de [decisions/0060](<../decisions/0060-unificacao-das-duas-versoes-paralelas-do-modulo.md>) e [decisions/0061](<../decisions/0061-nenhuma-regra-de-projeto-no-codigo-do-modulo.md>) |
 | 0.17.0 | 21-12-2026 | Reescrita de histórico e abertura de PR reconhecidas só no pedaço git/gh do comando; entrega no comando de abrir PR, com pasta limpa e etiqueta exigida na resposta (`tipo=exigido-apos-comando`); `pre-commit` compara a versão com o começo da tarefa; funções da própria tarefa em `lib/convencao.sh`, usadas também pelos revisores; o projeto chama o módulo, nada copiado: `settings.json` do módulo só do repositório dele (com o julgamento de commit dele), `settings_do_projeto`, instalador sem cópia, sem `session_start_sync_modulo.sh`, modelo de PR do módulo como padrão. | Resolução de [decisions/0062](<../decisions/0062-reescrita-de-historico-reconhecida-so-no-pedaco-git-do-comando.md>) a [decisions/0066](<../decisions/0066-projeto-chama-o-modulo-nada-copiado.md>) |
 | 0.18.0 | 21-12-2026 | Assistente só lendo passa pela seção 1 de `dispatch_pretooluse.sh` e não entra no rastro de leitura; `settings.json` do módulo libera os comandos de leitura do git do julgamento dele; `settings_do_projeto` sem `permissions`. | Resolução de [decisions/0067](<../decisions/0067-assistente-so-lendo-passa-pelas-travas-de-leitura.md>) |
+| 0.19.0 | 21-12-2026 | Validade de leitura até a conversa ser resumida, sem medida de conversa; `scripts/cadeia.sh` e `artefato_cadeia` dão a cadeia do fluxo de um arquivo pro julgamento de edição; assistente pode rodar o comando da cadeia antes da leitura obrigatória. | Resolução de [decisions/0068](<../decisions/0068-leitura-vale-ate-o-resumo-e-a-cadeia-e-julgada-a-cada-edicao.md>) |

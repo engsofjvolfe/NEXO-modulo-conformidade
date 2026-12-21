@@ -4,7 +4,7 @@
 |---|---|
 | Módulo | Conformidade |
 | Documento | Handoff |
-| Versão | 0.37.0 |
+| Versão | 0.38.0 |
 | Data | 21-12-2026 |
 | Licença | Todos os direitos reservados — ver [LICENSE](../LICENSE) |
 
@@ -293,6 +293,8 @@
   o projeto chama o módulo na pasta dele, nada copiado.
 - [decisions/0067-assistente-so-lendo-passa-pelas-travas-de-leitura.md](<../decisions/0067-assistente-so-lendo-passa-pelas-travas-de-leitura.md>) —
   assistente só lendo passa pelas travas de leitura.
+- [decisions/0068-leitura-vale-ate-o-resumo-e-a-cadeia-e-julgada-a-cada-edicao.md](<../decisions/0068-leitura-vale-ate-o-resumo-e-a-cadeia-e-julgada-a-cada-edicao.md>) —
+  leitura vale até o resumo da conversa; cadeia julgada a cada edição.
 - [findings.md](findings.md) — achados confirmados até agora.
 - [tasks.md, Em aberto](<tasks.md#em-aberto>) — pendências abertas,
   todas com data explícita, nunca "hoje" ou "esta sessão".
@@ -306,8 +308,8 @@ controle de versão; ver
 ## Próximo passo
 
 - [tasks.md, Em aberto](<tasks.md#em-aberto>) — pendências abertas;
-  a primeira é de desenho (critério de frescor da leitura), o resto é
-  confirmação ao vivo numa sessão nova. Quem for configurar um
+  confirmação ao vivo numa sessão nova e instalação num segundo
+  projeto hospedeiro. Quem for configurar um
   projeto hospedeiro pela primeira vez começa por
   [GUIA-RAPIDO.md](<../GUIA-RAPIDO.md>), não por `COMO-USAR.md`
   (referência técnica completa).
@@ -354,3 +356,4 @@ controle de versão; ver
 | 0.35.0 | 21-12-2026 | Acrescentados ponteiros para decisions/0058 a 0061 e para findings.md; próximo passo reescrito. | Resolução de [decisions/0060](<../decisions/0060-unificacao-das-duas-versoes-paralelas-do-modulo.md>) e [decisions/0061](<../decisions/0061-nenhuma-regra-de-projeto-no-codigo-do-modulo.md>) |
 | 0.36.0 | 21-12-2026 | Acrescentados ponteiros para decisions/0062 a 0066; próximo passo sem a pendência dos dois alarmes falsos, já resolvida. | Resolução de [decisions/0062](<../decisions/0062-reescrita-de-historico-reconhecida-so-no-pedaco-git-do-comando.md>) a [decisions/0066](<../decisions/0066-projeto-chama-o-modulo-nada-copiado.md>) |
 | 0.37.0 | 21-12-2026 | Acrescentado ponteiro para decisions/0067; próximo passo sem a pendência dos verificadores, já resolvida. | Resolução de [decisions/0067](<../decisions/0067-assistente-so-lendo-passa-pelas-travas-de-leitura.md>) |
+| 0.38.0 | 21-12-2026 | Acrescentado ponteiro para decisions/0068; próximo passo sem pendência de desenho. | Resolução de [decisions/0068](<../decisions/0068-leitura-vale-ate-o-resumo-e-a-cadeia-e-julgada-a-cada-edicao.md>) |

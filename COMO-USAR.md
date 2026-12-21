@@ -105,6 +105,12 @@ declaração, nenhuma delas exige nada.
   lê, as travas de leitura deste módulo deixam passar, e a leitura
   dele nunca conta como da sessão principal (ver
   [decisions/0067](<decisions/0067-assistente-so-lendo-passa-pelas-travas-de-leitura.md>)).
+  Pra julgar se o texto novo está de acordo com o fluxo, o julgador
+  roda `/caminho/do/modulo/scripts/cadeia.sh <arquivo editado>`, que
+  lista, pela declaração do projeto, os documentos de que o arquivo
+  depende, e lê só as partes pertinentes deles (libere esse comando em
+  `permissions.allow`; ver
+  [decisions/0068](<decisions/0068-leitura-vale-ate-o-resumo-e-a-cadeia-e-julgada-a-cada-edicao.md>)).
 
 - **Configuração local fora do controle de versão.** Se o projeto não
   quiser versionar a própria configuração deste módulo, crie um bloco
@@ -185,8 +191,10 @@ escopo-ignorado: <nome>[,<nome>...]
 - `comando=` -- alternativa a `caminho=`: artefato sem escopo, casado
   contra o texto de um comando `Bash` inteiro (ex.: um script de teste
   isolado).
-- `depende-de=` -- lista de outro(s) `<id>` que precisam de leitura
-  fresca antes de editar este artefato.
+- `depende-de=` -- lista de outro(s) `<id>` que precisam ter sido
+  lidos nesta sessão antes de editar este artefato. Uma leitura vale
+  até a conversa ser resumida (ver
+  [decisions/0068](<decisions/0068-leitura-vale-ate-o-resumo-e-a-cadeia-e-julgada-a-cada-edicao.md>)).
 - `depende-de-escrita=` -- mais forte que `depende-de=`: exige que o
   pai tenha sido de fato ESCRITO (Write/Edit bem-sucedido) nesta
   sessão, não só lido -- pro caso em que a etapa anterior precisa ser
@@ -257,7 +265,8 @@ padrao: <id> tipo=exigido-se gatilho=<regex> valor=<regex> superficie=<lista> [c
   (a etiqueta é escolha de cada projeto).
 - Tipos a mais: `tipo=citacao-exige-leitura valor=<regex>
   superficie=edicao` (cada trecho do texto novo que bate precisa ter
-  sido lido por inteiro, de forma fresca, nesta sessão);
+  sido lido por inteiro nesta sessão, depois do último resumo da
+  conversa);
   `tipo=exige-companheiro caminho=<glob> valor=<glob>[,<glob>...]
   superficie=commit-diff` (arquivo que, mudando no commit, exige outro
   mudando junto).

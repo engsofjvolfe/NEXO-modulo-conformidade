@@ -11,9 +11,7 @@ projeto hospedeiro define como obrigatórios.
 
 ## Status
 
-Aceito. Substitui `ADR 0013` na parte de contagem de frescor (a
-separação entre "quais documentos exigem isso" e "como frescor é
-medido", que `ADR 0013` também decidiu, continua valendo).
+Substituído pelo [ADR-0068](<0068-leitura-vale-ate-o-resumo-e-a-cadeia-e-julgada-a-cada-edicao.md>).
 
 ## Contexto
 
