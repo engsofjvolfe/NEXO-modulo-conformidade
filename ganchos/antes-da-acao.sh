@@ -14,13 +14,27 @@
 #
 # Cobre tudo que roda antes de uma ação: leitura obrigatória, guarda de
 # busca ampla, segurança de edição, higiene de commit, regras de
-# git/gh, revisão/descrição de PR e checagem de preview.
+# git/gh, revisão de PR, gabaritos de commit e de PR (peça 14) e
+# checagem de preview.
 
 source "$(dirname "$0")/lib/common.sh"
 source "$(dirname "$0")/lib/convencao.sh"
 read_input
 
 COMMAND=$(entrada comando)
+
+# Bloqueia pela condição de gabarito que falta (peça 14,
+# gabarito_pendencia em lib/convencao.sh). $1: momento (commit, pr);
+# $2: nome do momento na mensagem; $3: a pendência.
+bloquear_gabarito() {
+  local momento="$1" nome="$2" tipo dado
+  read -r tipo dado <<< "$3"
+  case "$tipo" in
+    ausente) block "gabarito de $nome" "o gabarito de $nome declarado pelo projeto não existe ($dado). Se isso for engano, use AUTORIZO-TRAVA: <motivo>." ;;
+    sem-leitura) block "gabarito de $nome" "leia por inteiro o gabarito de $nome do projeto ($dado) antes -- o texto segue esse modelo. Se isso for engano, use AUTORIZO-TRAVA: <motivo>." ;;
+    sem-secao) block "gabarito de $nome" "o texto não tem a seção '$dado' do gabarito de $nome do projeto ($(gabarito_caminho "$momento")). Reescreva com todas as seções do gabarito. Se isso for engano, use AUTORIZO-TRAVA: <motivo>." ;;
+  esac
+}
 
 # ===================================================================
 # SECAO 0 -- padroes declarados sobre a acao (peca 5): o nome da acao
@@ -492,6 +506,12 @@ if is_authorized; then
   exit 0
 fi
 
+# Gabarito de commit declarado pelo projeto (peça 14, decisions/0070):
+# lido por inteiro nesta sessão antes do commit; com secao=, cada seção
+# presente na mensagem (o texto do comando).
+PEND_GABARITO=$(gabarito_pendencia "commit" "$COMMAND")
+[[ -n "$PEND_GABARITO" ]] && bloquear_gabarito "commit" "commit" "$PEND_GABARITO"
+
 if ! is_internal_tooling_path "$CWD"; then
   UNREAD_DOC=$(first_unread_mandatory_doc)
   if [[ -n "$UNREAD_DOC" ]]; then
@@ -725,10 +745,15 @@ if [[ "$(regra_git_campo "pr-exige-revisao")" == "sim" && -s "$EDIT_LOG" ]]; the
   fi
 fi
 
+# Gabarito de PR declarado pelo projeto (peça 14, decisions/0070) --
+# nenhum caminho nem formato de modelo no código. Sem gabarito
+# declarado, nada a conferir no corpo.
+[[ -z "$(gabarito_caminho "pr")" ]] && exit 0
+
 # --body-file le o arquivo de verdade, resolvendo caminho relativo
 # contra o cwd do proprio comando (resolve_path_string, lib/common.sh)
 # -- decisions/0059. Sem --body nem --body-file, nao ha corpo nenhum pra
-# seguir o modelo: bloqueia igual a corpo fora do modelo.
+# seguir o gabarito: bloqueia igual a corpo fora do gabarito.
 CWD_PR=$(normalize_path "$(entrada pasta-atual)")
 SOURCE_TEXT=""
 if echo "$COMMAND" | grep -Eq -- '--body-file\b'; then
@@ -741,31 +766,19 @@ if echo "$COMMAND" | grep -Eq -- '--body-file\b'; then
     BODY_FILE_PATH=$(resolve_path_string "$CWD_PR" "$BODY_FILE_RAW")
   fi
   if [[ ! -f "$BODY_FILE_PATH" ]]; then
-    block "corpo do PR (arquivo) não encontrado" "o comando usa --body-file apontando pra '$BODY_FILE_RAW', mas nenhum arquivo foi encontrado em '$BODY_FILE_PATH' -- sem conseguir ler o conteúdo, não dá pra confirmar se segue o modelo do projeto (.github/pull_request_template.md). Se isso for engano, use AUTORIZO-TRAVA: <motivo>."
+    block "corpo do PR (arquivo) não encontrado" "o comando usa --body-file apontando pra '$BODY_FILE_RAW', mas nenhum arquivo foi encontrado em '$BODY_FILE_PATH' -- sem conseguir ler o conteúdo, não dá pra confirmar se segue o gabarito de PR do projeto. Se isso for engano, use AUTORIZO-TRAVA: <motivo>."
   fi
   SOURCE_TEXT=$(cat "$BODY_FILE_PATH")
 elif echo "$COMMAND" | grep -Eq -- '--body\b'; then
   SOURCE_TEXT="$COMMAND"
 else
-  block "corpo do PR ausente" "o comando 'gh pr create' não usa --body nem --body-file -- sem corpo nenhum, não tem como seguir o modelo do projeto (.github/pull_request_template.md). Se isso for engano, use AUTORIZO-TRAVA: <motivo>."
+  block "corpo do PR ausente" "o comando 'gh pr create' não usa --body nem --body-file -- sem corpo nenhum, não tem como seguir o gabarito de PR do projeto. Se isso for engano, use AUTORIZO-TRAVA: <motivo>."
 fi
 
-# Secoes exigidas lidas do modelo de PR do proprio projeto (linhas
-# "## " de .github/pull_request_template.md, convencao do GitHub) --
-# nunca uma lista fixa aqui. Sem modelo, nao ha o que conferir.
-MODELO_PR="$(git -C "$CWD_PR" rev-parse --show-toplevel 2>/dev/null)/.github/pull_request_template.md"
-# Sem modelo proprio do projeto, vale o do modulo, lido da pasta dele
-# (o projeto chama o modulo, nada copiado -- decisions/0066).
-[[ -f "$MODELO_PR" ]] || MODELO_PR="$(cd "$(dirname "$0")/.." && pwd)/.github/pull_request_template.md"
-if [[ -f "$MODELO_PR" ]]; then
-  while IFS= read -r heading; do
-    heading="${heading%$'\r'}"
-    [[ -z "$heading" ]] && continue
-    if ! echo "$SOURCE_TEXT" | grep -qF -- "$heading"; then
-      block "corpo do PR fora do modelo" "o corpo do PR não segue o modelo do projeto ($MODELO_PR) -- falta a seção '$heading'. Reescreva o corpo com todas as seções do modelo. Se isso for engano, use AUTORIZO-TRAVA: <motivo>."
-    fi
-  done < <(grep -E '^## ' "$MODELO_PR")
-fi
+# Gabarito lido por inteiro nesta sessão; com secao=, cada seção
+# presente no corpo.
+PEND_GABARITO=$(gabarito_pendencia "pr" "$SOURCE_TEXT")
+[[ -n "$PEND_GABARITO" ]] && bloquear_gabarito "pr" "PR" "$PEND_GABARITO"
 
 exit 0
 )

@@ -4,7 +4,7 @@
 |---|---|
 | Módulo | Conformidade |
 | Documento | Handoff |
-| Versão | 0.36.0 |
+| Versão | 0.37.0 |
 | Data | 21-12-2026 |
 | Licença | Todos os direitos reservados — ver [LICENSE](../LICENSE) |
 
@@ -299,6 +299,9 @@
   leitura vale até o resumo da conversa; cadeia julgada a cada edição.
 - [decisions/0069-vigias-do-git-acham-a-biblioteca-pela-propria-pasta.md](<../decisions/0069-vigias-do-git-acham-a-biblioteca-pela-propria-pasta.md>) —
   vigias do git acham a biblioteca pela própria pasta.
+- [decisions/0070-gabaritos-de-commit-e-de-pr-declarados-pelo-projeto.md](<../decisions/0070-gabaritos-de-commit-e-de-pr-declarados-pelo-projeto.md>) —
+  gabaritos de commit e de PR declarados pelo projeto, nenhum gabarito
+  no módulo.
 - [MANUAL.md](<../MANUAL.md>) — passo a passo curto pra ligar o
   módulo a qualquer projeto e qualquer ferramenta de IA.
 - [findings.md](findings.md) — achados confirmados até agora.
@@ -361,3 +364,4 @@ controle de versão; ver
 | 0.34.0 | 20-12-2026 | Acrescentado ponteiro para a nota de acompanhamento de decisions/0057; contagem de assistentes corrigida de sete pra seis no próximo passo. | Unificação de `revisor-conteudo-duplicado.md` dentro de `revisor-referencias-cruzadas.md`, por dois alcances -- risco de divergência já registrado em decisions/0057 |
 | 0.35.0 | 21-12-2026 | Acrescentados ponteiros para decisions/0058 a 0061 e para findings.md; próximo passo reescrito. | Resolução de [decisions/0060](<../decisions/0060-unificacao-das-duas-versoes-paralelas-do-modulo.md>) e [decisions/0061](<../decisions/0061-nenhuma-regra-de-projeto-no-codigo-do-modulo.md>) |
 | 0.36.0 | 21-12-2026 | Acrescentados ponteiros para decisions/0062 a 0069; ponteiro de decisions/0066 cobre a interface própria do módulo, sem ferramenta de IA; ponteiro para `MANUAL.md`; próximo passo só com confirmação ao vivo e segundo projeto hospedeiro, e aponta o `MANUAL.md` pra quem configura um projeto pela primeira vez. | Resolução de [decisions/0062](<../decisions/0062-reescrita-de-historico-reconhecida-so-no-pedaco-git-do-comando.md>) a [decisions/0069](<../decisions/0069-vigias-do-git-acham-a-biblioteca-pela-propria-pasta.md>) |
+| 0.37.0 | 21-12-2026 | Acrescentado ponteiro para decisions/0070. | Resolução de [decisions/0070](<../decisions/0070-gabaritos-de-commit-e-de-pr-declarados-pelo-projeto.md>) |

@@ -4,7 +4,7 @@
 |---|---|
 | Módulo | Conformidade |
 | Documento | Tasks |
-| Versão | 0.34.0 |
+| Versão | 0.35.0 |
 | Data | 21-12-2026 |
 | Licença | Todos os direitos reservados — ver [LICENSE](../LICENSE) |
 
@@ -31,6 +31,22 @@
 - [Controle de versão](#controle-de-versão)
 
 ## Em aberto
+
+- [ ] **Confirmar ao vivo, numa sessão real, a peça 14 (gabaritos de
+      commit e de PR, decisions/0070).**
+
+      *Resumo simples:* testada em 21-12-2026 num projeto de teste
+      descartável, com declaração e entrada fabricadas (13 casos,
+      inclusive de dentro de uma pasta de trabalho de tarefa), nunca
+      dentro do fluxo real de uma sessão.
+
+      *Detalhe técnico:* confirmar, num projeto hospedeiro real com o
+      bloco `gabaritos` declarado: (1) `git commit` e `gh pr create`
+      barram antes da leitura do gabarito e passam depois; (2) corpo de
+      PR sem uma seção declarada em `secao=` barra; (3) a leitura do
+      gabarito da pasta principal vale de dentro de uma pasta de
+      trabalho de tarefa. Ver
+      [decisions/0070](<../decisions/0070-gabaritos-de-commit-e-de-pr-declarados-pelo-projeto.md>).
 
 - [ ] **Confirmar ao vivo, numa sessão nova, decisions/0062 a 0069.**
 
@@ -732,3 +748,4 @@
 | 0.32.0 | 19-12-2026 | Pendência de confirmação do modo automático sem ganchos `agent` resolvida, movida pra Resolvidas (deixou de fazer sentido -- nenhum gancho nativo `agent` sobra); pendência dos quatro ganchos `agent`/cinco assistentes reescrita pra citar os dois ganchos `command` novos, que exigem subagente real; pendência nova acrescentada: confirmação ao vivo de `depende-de-escrita=`. | Resolução de [decisions/0055](<../decisions/0055-dependencia-de-escrita-distingue-de-dependencia-de-leitura.md>) a [decisions/0057](<../decisions/0057-ganchos-de-julgamento-restantes-chamam-subagente-real.md>) |
 | 0.33.0 | 21-12-2026 | Quatro pendências resolvidas (junção das duas versões, nenhuma regra de projeto no código, isolamento do formato de entrada, corpo do PR em arquivo); seis pendências novas (liberar verificadores das travas do módulo, critério de frescor da leitura, dois alarmes falsos, confirmação ao vivo do vocabulário novo, segundo projeto hospedeiro, teste ao vivo do corpo do PR em arquivo); pendência dos assistentes ajustada (mecanismos de subagente saíram). | Resolução de [decisions/0060](<../decisions/0060-unificacao-das-duas-versoes-paralelas-do-modulo.md>) e [decisions/0061](<../decisions/0061-nenhuma-regra-de-projeto-no-codigo-do-modulo.md>) |
 | 0.34.0 | 21-12-2026 | Pendências resolvidas: dois alarmes falsos; liberar os ganchos tipo `agent` das travas do módulo; critério de quando uma leitura deixa de valer; sincronização das cópias e instalador que copiava (de outra forma). Pendência nova: confirmação ao vivo de decisions/0062 a 0069, inclusive a interface própria do módulo, sem ferramenta de IA (peça 12), e o juiz das perguntas declaradas (peça 13). | Resolução de [decisions/0062](<../decisions/0062-reescrita-de-historico-reconhecida-so-no-pedaco-git-do-comando.md>) a [decisions/0069](<../decisions/0069-vigias-do-git-acham-a-biblioteca-pela-propria-pasta.md>) |
+| 0.35.0 | 21-12-2026 | Pendência nova: confirmação ao vivo da peça 14 (gabaritos de commit e de PR). | Resolução de [decisions/0070](<../decisions/0070-gabaritos-de-commit-e-de-pr-declarados-pelo-projeto.md>) |

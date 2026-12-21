@@ -4,7 +4,7 @@
 |---|---|
 | Módulo | Conformidade |
 | Documento | Findings |
-| Versão | 0.24.0 |
+| Versão | 0.25.0 |
 | Data | 21-12-2026 |
 | Licença | Todos os direitos reservados — ver [LICENSE](../LICENSE) |
 
@@ -1090,6 +1090,27 @@ e os dois vigias saem com sucesso. Repetido num projeto de teste
 genérico, de dentro de uma pasta de trabalho sem o marcador. Resolvido
 por [decisions/0069](<../decisions/0069-vigias-do-git-acham-a-biblioteca-pela-propria-pasta.md>).
 
+### 2026-12-21-modelo-de-pr-com-caminho-fixo-no-codigo
+
+**Confirmado por:** leitura de código.
+
+*Em resumo:* a checagem do corpo do PR tinha o caminho do modelo
+escrito no código do módulo, contra a regra de nenhuma opinião de
+projeto no código ([concept.md](concept.md)). O modelo era procurado na
+pasta de trabalho da tarefa, nunca na pasta principal; sem ele, valia
+um modelo guardado dentro do próprio módulo. Nenhum modelo de mensagem
+de commit do projeto chegava à IA antes do commit.
+
+*Em detalhe técnico:* seção 3c de `ganchos/antes-da-acao.sh`: o caminho
+do modelo era a raiz do repositório da pasta do comando
+(`git rev-parse --show-toplevel`) mais um caminho fixo dentro de
+`.github/`; sem esse arquivo, o da pasta do módulo. Num projeto que
+guarda o modelo só na pasta principal, fora do controle de versão, uma
+pasta de trabalho de tarefa nunca tem o arquivo, e a checagem caía
+sempre no modelo do módulo. As seções eram reconhecidas pelo início de
+linha fixo `## `. Resolvido por
+[decisions/0070](<../decisions/0070-gabaritos-de-commit-e-de-pr-declarados-pelo-projeto.md>).
+
 ## Controle de versão
 
 | Versão | Data | Alteração | Origem da alteração |
@@ -1114,3 +1135,4 @@ por [decisions/0069](<../decisions/0069-vigias-do-git-acham-a-biblioteca-pela-pr
 | 0.22.0 | 19-12-2026 | Achado novo registrado: hardcode de `develop`/`main`/`CLAUDE.md` ia muito além do lembrete de `SessionStart` -- mais oito arquivos afetados. | Resolução de [decisions/0053](<../decisions/0053-branch-protegida-por-papel-substitui-nome-fixo.md>) |
 | 0.23.0 | 21-12-2026 | Quatro achados novos: duas versões paralelas do módulo; verificadores `agent` barrados pelas travas do próprio módulo; frescor por tamanho do arquivo da conversa expirando cedo demais; comando antes de remover worktree que nunca rodava no projeto de origem. | Resolução de [decisions/0060](<../decisions/0060-unificacao-das-duas-versoes-paralelas-do-modulo.md>) e [decisions/0061](<../decisions/0061-nenhuma-regra-de-projeto-no-codigo-do-modulo.md>) |
 | 0.24.0 | 21-12-2026 | Seis achados novos: trava de git e de PR lendo o comando inteiro como um texto só; entrega com repositório limpo disparando por palavra comum; trava de versão exigindo versão nova dentro da mesma tarefa; revisores usando a branch padrão do remoto como base; cópias do módulo dentro do projeto de origem e revisores ausentes nele; vigias do git sem efeito nas pastas de trabalho de tarefa. | Resolução de [decisions/0062](<../decisions/0062-reescrita-de-historico-reconhecida-so-no-pedaco-git-do-comando.md>) a [decisions/0069](<../decisions/0069-vigias-do-git-acham-a-biblioteca-pela-propria-pasta.md>) |
+| 0.25.0 | 21-12-2026 | Achado novo: modelo de PR com caminho fixo no código, procurado na pasta de trabalho da tarefa, com reserva no próprio módulo; nenhum modelo de mensagem de commit do projeto chegava à IA. | Resolução de [decisions/0070](<../decisions/0070-gabaritos-de-commit-e-de-pr-declarados-pelo-projeto.md>) |

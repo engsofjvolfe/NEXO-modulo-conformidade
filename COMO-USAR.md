@@ -55,10 +55,6 @@ valer sozinho, porque o projeto chama a pasta do módulo. Mover a pasta
 do módulo de lugar exige rodar `scripts/instalar.sh` de novo e
 atualizar o caminho no arquivo do projeto que chama os ganchos.
 
-Sem modelo próprio de corpo de PR (`.github/pull_request_template.md`
-do projeto), a checagem do corpo do PR usa o modelo do módulo, lido da
-pasta dele.
-
 Nenhum gancho, assistente ou script deste módulo conhece projeto ou
 ferramenta de IA -- tudo que é próprio de cada projeto (ver próxima
 seção) é lido da declaração dele, nunca escrito dentro do módulo.
@@ -110,15 +106,9 @@ projeto, e cada peça exige a própria declaração explícita.
   cada worktree: o módulo lê a declaração e guarda o estado na pasta
   principal do repositório.
 
-- **Modelo de corpo de PR.** `antes-da-acao.sh` (seção 3c)
-  confere se o corpo de `gh pr create` (`--body "..."` ou
-  `--body-file <arquivo>`) contém cada título `## ` do modelo de PR do
-  próprio projeto (`.github/pull_request_template.md`, convenção do
-  GitHub); sem ele, do modelo do módulo.
+## Catorze peças genéricas de convenção de projeto
 
-## Treze peças genéricas de convenção de projeto
-
-Além do que a seção anterior cobre, o módulo oferece treze peças
+Além do que a seção anterior cobre, o módulo oferece catorze peças
 genéricas -- nenhuma delas conhece nome de pasta, nome de documento,
 quantidade ou ordem de artefato, frase proibida, ou exemplo de projeto
 algum. Toda declaração mora dentro do arquivo de declaração do projeto
@@ -448,6 +438,32 @@ julgamento: <id> momento=<edicao|commit|resposta>[,...] pergunta="<texto; respos
 - `contexto=tarefa` -- o juiz olha o que a tarefa já fez (git, desde o
   começo da tarefa); `contexto=cadeia` -- o juiz lê os documentos de
   que o arquivo depende (`scripts/cadeia.sh`).
+
+### Peça 14 — gabaritos de texto, por momento
+
+```
+<!-- conformidade-gabaritos-inicio -->
+gabarito: <momento> caminho=<arquivo do projeto> [secao="<regex>"]
+<!-- conformidade-gabaritos-fim -->
+```
+
+- `momento` -- vocabulário fixo: `commit` (mensagem de commit) ou `pr`
+  (corpo do PR).
+- `caminho=` -- arquivo do projeto, relativo à pasta principal do
+  repositório, ou absoluto; pode ficar fora do controle de versão. O
+  módulo não guarda gabarito nenhum.
+- Antes de `git commit` e de `gh pr create`, com gabarito declarado pro
+  momento: o arquivo precisa existir e ter sido lido por inteiro nesta
+  sessão (vale até a conversa ser resumida); senão bloqueia (liberável
+  com `AUTORIZO-TRAVA`).
+- `secao=` -- regex que reconhece, no gabarito, as linhas de título de
+  seção; cada uma precisa aparecer, literal, no texto do momento: a
+  mensagem (texto do comando) no commit, o corpo (`--body "..."` ou
+  `--body-file <arquivo>`) no PR. Sem `secao=`, só a leitura é
+  exigida.
+- Sem gabarito declarado pro momento, nada é exigido -- nem corpo de
+  PR. Ver
+  [decisions/0070](<decisions/0070-gabaritos-de-commit-e-de-pr-declarados-pelo-projeto.md>).
 
 ## Prática recomendada, fora do que o módulo checa sozinho
 

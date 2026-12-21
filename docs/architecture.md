@@ -4,7 +4,7 @@
 |---|---|
 | Módulo | Conformidade |
 | Documento | Architecture |
-| Versão | 0.17.0 |
+| Versão | 0.18.0 |
 | Data | 21-12-2026 |
 | Licença | Todos os direitos reservados — ver [LICENSE](../LICENSE) |
 
@@ -119,8 +119,10 @@ checklist, do lado de fora (ver
   reescrever histórico ou commitar direto numa branch protegida),
   revisão de PR (confere se a revisão de PR está em dia -- ver
   [decisions/0031](<../decisions/0031-revisao-de-pr-fica-desatualizada-e-fato-mecanico.md>)),
-  descrição de PR (confere se o corpo segue o modelo oficial -- ver
-  [decisions/0022](<../decisions/0022-checagem-do-corpo-do-pr-contra-o-modelo-oficial.md>)),
+  gabaritos de commit e de PR declarados pelo projeto (peça 14: leitura
+  do gabarito antes do commit e do PR, e cada seção declarada presente
+  no texto -- ver
+  [decisions/0070](<../decisions/0070-gabaritos-de-commit-e-de-pr-declarados-pelo-projeto.md>)),
   e checagem antes de rodar um comando declarado (artefato `comando=`
   com `depende-de=` -- ver
   [decisions/0014](<../decisions/0014-remocao-dos-ganchos-tipo-agent-substituidos-por-script-mais-confirmacao.md>)).
@@ -144,7 +146,7 @@ checklist, do lado de fora (ver
   ações" -- mantido incrementalmente, pra checagens não precisarem
   reler o diário completo a cada chamada; o diário completo continua
   existindo do lado, como prova bruta).
-- `ganchos/lib/convencao.sh` -- treze peças genéricas de
+- `ganchos/lib/convencao.sh` -- catorze peças genéricas de
   convenção de projeto: descoberta do arquivo de declaração do
   projeto hospedeiro (sem adivinhar nome de arquivo), artefato com
   template de caminho e dependência de leitura (`depende-de=`) ou de
@@ -157,8 +159,9 @@ checklist, do lado de fora (ver
   livres, branch protegida por papel (com frase extra e regras de
   fluxo de git opcionais), pendência resolvida que vira ponteiro,
   pasta de trabalho separada, lembretes, a chamada (como o projeto
-  chama o módulo) e os julgamentos por IA (perguntas por momento e
-  arquivo) -- mais as funções da
+  chama o módulo), os julgamentos por IA (perguntas por momento e
+  arquivo) e os gabaritos de texto por momento (mensagem de commit,
+  corpo de PR) -- mais as funções da
   própria tarefa (branch de integração, ponto onde a tarefa começou,
   arquivos que ela mexeu, salvos em commit ou não), usadas pela trava
   de versão e pelos revisores (ver
@@ -214,10 +217,8 @@ checklist, do lado de fora (ver
   `scripts/instalar-hooks.sh` faz o mesmo no repositório atual, sem a
   checagem de raiz -- usado pro próprio repositório do módulo, com
   `regras-proprias.md` como arquivo de declaração.
-- `.github/pull_request_template.md` -- modelo de corpo de PR do
-  módulo, usado pela checagem do corpo do PR quando o projeto não tem
-  modelo próprio; `.vale.ini`/`.vale/` -- estilo de prosa opcional do
-  repositório do módulo.
+- `.vale.ini`/`.vale/` -- estilo de prosa opcional do repositório do
+  módulo. Nenhum gabarito de commit ou de PR mora no módulo (peça 14).
 - `decisions/` — uma ADR por escolha real entre
   alternativas feita neste módulo (momento de gancho, forma de
   comparar caminho, heurística de detecção, onde uma checagem nova
@@ -276,3 +277,4 @@ checklist, do lado de fora (ver
 | 0.14.0 | 19-12-2026 | Duas peças novas em `lib/convencao.sh` (branch protegida por papel; pendência resolvida vira ponteiro), nove no total; `statusline.sh`, `stop_fact_check.sh`, `worktree_create_setup.sh`, `post_enterworktree_fix.sh` e os hooks nativos `scripts/hooks/pre-push`/`pre-rebase` passam a consumi-las, em vez de nome de branch fixo. | Resolução de [decisions/0052](<../decisions/0052-pendencia-resolvida-vira-ponteiro-declaravel.md>) a [decisions/0054](<../decisions/0054-mitigacao-da-lacuna-entre-portao-de-codigo-e-escolha-real.md>) |
 | 0.16.0 | 21-12-2026 | Junção das duas versões paralelas: sem `stop_auditor_final_check.sh` nem `auditor-final.md`; `stop_emoji_check.sh` vira `stop_padroes_resposta.sh`; `session_start_reminder_compact.sh` acrescentado; modelo de `settings.json` sem permissões nem ganchos de julgamento; `lib/convencao.sh` com onze peças; biblioteca achada pelo marcador de instalação; tradutores `hook_*` em toda leitura de entrada. | Resolução de [decisions/0060](<../decisions/0060-unificacao-das-duas-versoes-paralelas-do-modulo.md>) e [decisions/0061](<../decisions/0061-nenhuma-regra-de-projeto-no-codigo-do-modulo.md>) |
 | 0.17.0 | 21-12-2026 | Reescrita de histórico e abertura de PR reconhecidas só no pedaço git/gh do comando; entrega no comando de abrir PR, com pasta limpa e etiqueta exigida na resposta (`tipo=exigido-apos-comando`); `pre-commit` compara a versão com o começo da tarefa; funções da própria tarefa e cadeia do fluxo (`scripts/cadeia.sh`) em `lib/convencao.sh`; o projeto chama o módulo, nada copiado, e o módulo não conhece ferramenta de IA nenhuma -- ganchos em `ganchos/` com nome de momento, assistentes em texto puro em `assistentes/`, entrada lida e saída embrulhada pelo bloco `chamada` do projeto (peça 12), arquivo de declaração pela configuração do git, `scripts/consulta.sh` pros assistentes, juiz das perguntas declaradas (peça 13), padrões sobre o nome da ação, pasta de estado protegida, nada em pasta de ferramenta de IA, declaração e estado lidos da pasta principal do repositório, sem atalho nem cópia em cada worktree; sem `session_start_sync_modulo.sh`; modelo de PR do módulo como padrão; assistente só lendo passa pelas travas de leitura; leitura vale até a conversa ser resumida; vigias do git acham a biblioteca pela própria pasta. | Resolução de [decisions/0062](<../decisions/0062-reescrita-de-historico-reconhecida-so-no-pedaco-git-do-comando.md>) a [decisions/0069](<../decisions/0069-vigias-do-git-acham-a-biblioteca-pela-propria-pasta.md>) |
+| 0.18.0 | 21-12-2026 | `lib/convencao.sh` com catorze peças: gabaritos de texto por momento (mensagem de commit, corpo de PR), declarados pelo projeto; a checagem do corpo do PR deixa de ter caminho e formato de modelo fixos, e o modelo de PR do módulo sai. | Resolução de [decisions/0070](<../decisions/0070-gabaritos-de-commit-e-de-pr-declarados-pelo-projeto.md>) |
