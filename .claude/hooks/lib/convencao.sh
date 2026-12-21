@@ -11,7 +11,7 @@
 #
 # Depende de lib/common.sh já carregado (HOST_PROJECT_DIR,
 # normalize_path, resolve_path_string, path_key, synthesis_age,
-# synthesis_fresh_bytes, confirmation_confirmed). Todo script que usar
+# leitura_valida, confirmation_confirmed). Todo script que usar
 # qualquer função deste arquivo precisa dar source nos dois arquivos
 # (lib/common.sh e lib/convencao.sh) -- a ordem entre os dois `source`
 # não importa, só a presença dos dois antes da primeira chamada.
@@ -111,7 +111,7 @@ portao_campo() { convencao_campo "$1" "$2"; }
 # {escopo}) não é validado em tempo de leitura -- tende a não casar
 # nada (falha fechada).
 #
-# depende-de= exige leitura fresca do pai; depende-de-escrita= exige
+# depende-de= exige leitura válida do pai; depende-de-escrita= exige
 # que o pai tenha sido de fato ESCRITO (Write/Edit) nesta sessão, não
 # só lido -- pro caso em que o fluxo do projeto hospedeiro exige que
 # uma etapa seja efetivamente feita, não só revisitada. Os dois campos
@@ -241,7 +241,7 @@ artefato_pais() {
 
 # Lista (uma por linha) dos ids em depende-de-escrita= do artefato
 # indicado -- irmão de artefato_pais, campo separado: um projeto pode
-# exigir só leitura fresca de um pai (depende-de=) e exigir escrita de
+# exigir só leitura válida de um pai (depende-de=) e exigir escrita de
 # verdade de outro (depende-de-escrita=), nunca os dois no mesmo id.
 artefato_pais_escrita() {
   local id="$1" linha valor
@@ -250,6 +250,38 @@ artefato_pais_escrita() {
   valor=$(convencao_campo "$linha" "depende-de-escrita")
   [[ -z "$valor" ]] && return 0
   echo "$valor" | tr ',' '\n'
+}
+
+# Cadeia do fluxo de um arquivo (decisions/0068): todo artefato de que
+# o artefato do arquivo depende, direta ou indiretamente (depende-de= e
+# depende-de-escrita=), no mesmo escopo -- só pela declaração do
+# projeto, nunca por escolha do módulo. Uma linha por documento,
+# "<id> <caminho relativo à raiz>"; artefato catálogo ("/**") lista cada
+# arquivo existente dentro dele; artefato de comando (sem caminho=) fica
+# de fora. Uso: scripts/cadeia.sh.
+artefato_cadeia() {
+  local caminho_rel="$1" raiz="${2:-.}" match id escopo atual pai caminho base f
+  match=$(artefato_casar_caminho "$caminho_rel")
+  [[ -z "$match" ]] && return 0
+  read -r id escopo <<< "$match"
+  local -a fila=("$id") vistos=("$id")
+  while ((${#fila[@]})); do
+    atual="${fila[0]}"; fila=("${fila[@]:1}")
+    while IFS= read -r pai; do
+      [[ -z "$pai" ]] && continue
+      [[ " ${vistos[*]} " == *" $pai "* ]] && continue
+      vistos+=("$pai"); fila+=("$pai")
+      caminho=$(artefato_caminho_resolvido "$pai" "$escopo")
+      [[ -z "$caminho" ]] && continue
+      if [[ "$caminho" == *"/**" ]]; then
+        base="${caminho%/\*\*}"
+        [[ -d "$raiz/$base" ]] || continue
+        while IFS= read -r f; do echo "$pai $f"; done < <(cd "$raiz" && find "$base" -type f | sort)
+      elif [[ -f "$raiz/$caminho" ]]; then
+        echo "$pai $caminho"
+      fi
+    done < <({ artefato_pais "$atual"; artefato_pais_escrita "$atual"; } | sort -u)
+  done
 }
 
 artefato_ultimo_do_escopo() {
@@ -276,14 +308,14 @@ artefato_so_ponteiro_modo() {
 
 # Gate de dependência (tempo de edição) -- casa caminho_rel; sem match
 # ou sem depende-de -> vazio (passa). Pra cada pai em artefato_pais,
-# resolve o caminho concreto (mesmo escopo) e testa synthesis_fresh_bytes
-# "leitura_bytes.$(path_key <caminho-pai>)" -- chave sempre pelo
+# resolve o caminho concreto (mesmo escopo) e testa leitura_valida
+# (lib/common.sh, decisions/0068) -- chave sempre pelo
 # caminho relativo COMPLETO e resolvido, nunca basename (fecha o
 # vazamento de frescor entre instâncias: cada escopo tem chave
 # distinta por construção). Primeiro pai não fresco: stdout
 # "<id-pai> <caminho-pai-resolvido>".
 artefato_pai_nao_fresco() {
-  local caminho_rel="$1" transcript="$2" limiar="$3"
+  local caminho_rel="$1"
   local match id escopo pai caminho_pai
   match=$(artefato_casar_caminho "$caminho_rel")
   [[ -z "$match" ]] && return 0
@@ -292,7 +324,7 @@ artefato_pai_nao_fresco() {
     [[ -z "$pai" ]] && continue
     caminho_pai=$(artefato_caminho_resolvido "$pai" "$escopo")
     [[ -z "$caminho_pai" ]] && continue
-    if ! synthesis_fresh_bytes "leitura_bytes.$(path_key "$caminho_pai")" "$transcript" "$limiar"; then
+    if ! leitura_valida "$caminho_pai"; then
       echo "$pai $caminho_pai"
       return 0
     fi
@@ -301,7 +333,7 @@ artefato_pai_nao_fresco() {
 }
 
 # Irmão de artefato_pai_nao_fresco, pra depende-de-escrita= em vez de
-# depende-de=: em vez de exigir leitura fresca do pai, exige que o pai
+# depende-de=: em vez de exigir leitura válida do pai, exige que o pai
 # tenha sido de fato ESCRITO (Write/Edit bem-sucedido) nesta sessão,
 # neste escopo -- reaproveita a mesma marca de edição que
 # artefato_ultimo_do_escopo_violado já usa (synthesis_age

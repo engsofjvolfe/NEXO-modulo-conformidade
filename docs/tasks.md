@@ -4,7 +4,7 @@
 |---|---|
 | Módulo | Conformidade |
 | Documento | Tasks |
-| Versão | 0.35.0 |
+| Versão | 0.36.0 |
 | Data | 21-12-2026 |
 | Licença | Todos os direitos reservados — ver [LICENSE](../LICENSE) |
 
@@ -32,19 +32,7 @@
 
 ## Em aberto
 
-- [ ] **Definir o critério objetivo de quando uma leitura deixa de
-      valer.**
-
-      *Resumo simples:* a trava de leitura obrigatória pede pra reler
-      depois de poucos passos, porque mede o tempo pelo tamanho do
-      arquivo da conversa. O critério precisa ser objetivo, sem o
-      módulo escolher sozinho o que é importante, e decidido com quem
-      conduz o trabalho antes de mudar.
-
-      *Detalhe técnico:* ver
-      [findings.md](<findings.md#2026-12-21-frescor-por-tamanho-do-arquivo-da-conversa-expira-cedo-demais>).
-
-- [ ] **Confirmar ao vivo, numa sessão nova, decisions/0062 a 0067.**
+- [ ] **Confirmar ao vivo, numa sessão nova, decisions/0062 a 0068.**
 
       *Resumo simples:* trava de git olhando só o pedaço git do
       comando, etiqueta e pasta limpa conferidas ao abrir PR, versão
@@ -69,10 +57,14 @@
       conseguem rodar `git` de leitura com o modo automático ligado;
       (7) o verificador de um gancho tipo `agent` traz `agent_id` nas
       próprias chamadas, lê arquivo sem ser barrado pela leitura
-      obrigatória, e a leitura dele não libera a sessão principal. Ver
+      obrigatória, e a leitura dele não libera a sessão principal; (8)
+      o julgador de edição roda `scripts/cadeia.sh`, lê as partes
+      pertinentes da cadeia e barra texto que contraria um documento de
+      que o arquivo depende; depois de a conversa ser resumida, editar
+      exige ler de novo. Ver
       [decisions/0062](<../decisions/0062-reescrita-de-historico-reconhecida-so-no-pedaco-git-do-comando.md>)
       a
-      [decisions/0067](<../decisions/0067-assistente-so-lendo-passa-pelas-travas-de-leitura.md>).
+      [decisions/0068](<../decisions/0068-leitura-vale-ate-o-resumo-e-a-cadeia-e-julgada-a-cada-edicao.md>).
 
 - [ ] **Confirmar ao vivo, numa sessão nova, as peças 10 e 11 e o
       vocabulário novo de declaração (decisions/0061).**
@@ -549,6 +541,9 @@
 
 ## Resolvidas
 
+- [x] **Definir o critério objetivo de quando uma leitura deixa de
+      valer.** Ver
+      [decisions/0068](<../decisions/0068-leitura-vale-ate-o-resumo-e-a-cadeia-e-julgada-a-cada-edicao.md>).
 - [x] **Liberar os ganchos tipo `agent` das travas do próprio módulo.**
       Ver
       [decisions/0067](<../decisions/0067-assistente-so-lendo-passa-pelas-travas-de-leitura.md>).
@@ -728,3 +723,4 @@
 | 0.33.0 | 21-12-2026 | Quatro pendências resolvidas (junção das duas versões, nenhuma regra de projeto no código, isolamento do formato de entrada, corpo do PR em arquivo); seis pendências novas (liberar verificadores das travas do módulo, critério de frescor da leitura, dois alarmes falsos, confirmação ao vivo do vocabulário novo, segundo projeto hospedeiro, teste ao vivo do corpo do PR em arquivo); pendência dos assistentes ajustada (mecanismos de subagente saíram). | Resolução de [decisions/0060](<../decisions/0060-unificacao-das-duas-versoes-paralelas-do-modulo.md>) e [decisions/0061](<../decisions/0061-nenhuma-regra-de-projeto-no-codigo-do-modulo.md>) |
 | 0.34.0 | 21-12-2026 | Pendência dos dois alarmes falsos resolvida, movida pra Resolvidas; pendência de sincronização das cópias e do instalador que copiava resolvida de outra forma, ficando aberta só a isenção de leitura obrigatória; pendência nova: confirmação ao vivo de decisions/0062 a 0066. | Resolução de [decisions/0062](<../decisions/0062-reescrita-de-historico-reconhecida-so-no-pedaco-git-do-comando.md>) a [decisions/0066](<../decisions/0066-projeto-chama-o-modulo-nada-copiado.md>) |
 | 0.35.0 | 21-12-2026 | Pendência de liberar os ganchos tipo `agent` das travas do módulo resolvida, movida pra Resolvidas; pendência de confirmação ao vivo estendida a decisions/0067. | Resolução de [decisions/0067](<../decisions/0067-assistente-so-lendo-passa-pelas-travas-de-leitura.md>) |
+| 0.36.0 | 21-12-2026 | Pendência do critério de quando uma leitura deixa de valer resolvida, movida pra Resolvidas; pendência de confirmação ao vivo estendida a decisions/0068. | Resolução de [decisions/0068](<../decisions/0068-leitura-vale-ate-o-resumo-e-a-cadeia-e-julgada-a-cada-edicao.md>) |

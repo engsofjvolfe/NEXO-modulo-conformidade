@@ -4,7 +4,7 @@
 |---|---|
 | Módulo | Conformidade |
 | Documento | Concept |
-| Versão | 0.13.0 |
+| Versão | 0.14.0 |
 | Data | 21-12-2026 |
 | Licença | Todos os direitos reservados — ver [LICENSE](../LICENSE) |
 
@@ -169,10 +169,12 @@ script.
 Motivo completo da forma atual:
 [decisions/0060](<../decisions/0060-unificacao-das-duas-versoes-paralelas-do-modulo.md>).
 
-**Provar entendimento genuíno.** Dá pra forçar a ação -- reler o
+**Provar entendimento genuíno.** Dá pra forçar a ação -- ler o
 arquivo antes de editar -- mas não dá pra garantir que quem leu
 entendeu de verdade o que leu. Limite epistêmico, não algo que uma
-ferramenta resolve.
+ferramenta resolve. O que dá pra conferir é o resultado: a cada
+edição, um agente julga o texto novo contra a cadeia do fluxo daquele
+documento, dada pela declaração do projeto -- ver [decisions/0068](<../decisions/0068-leitura-vale-ate-o-resumo-e-a-cadeia-e-julgada-a-cada-edicao.md>).
 
 **Confirmar que o teste no preview funcionou de verdade.** Quando o
 arquivo de instruções do projeto hospedeiro não define nenhum sinal
@@ -214,3 +216,4 @@ completo: [decisions/0054](<../decisions/0054-mitigacao-da-lacuna-entre-portao-d
 | 0.11.0 | 21-12-2026 | Junção das duas versões paralelas do módulo numa só: julgamento de edição volta a ser gancho tipo `agent`, sem leitura da conversa e sem subagente a mando de script; formato de entrada isolado em tradutores (`hook_*`); projeto hospedeiro só configura, nunca carrega o módulo; nenhuma regra de projeto fica no código -- peças 10 (pasta de trabalho) e 11 (lembretes) novas, vocabulário de padrões ampliado. | Resolução de [decisions/0060](<../decisions/0060-unificacao-das-duas-versoes-paralelas-do-modulo.md>) e [decisions/0061](<../decisions/0061-nenhuma-regra-de-projeto-no-codigo-do-modulo.md>) |
 | 0.12.0 | 21-12-2026 | Escopo: o projeto chama o módulo na pasta dele, nada copiado pra dentro do projeto; o `settings.json` do módulo é só a configuração do repositório do módulo. | Resolução de [decisions/0066](<../decisions/0066-projeto-chama-o-modulo-nada-copiado.md>) |
 | 0.13.0 | 21-12-2026 | Limites reconhecidos: assistente só lendo passa pelas travas de leitura, e a leitura dele nunca conta como da sessão principal. | Resolução de [decisions/0067](<../decisions/0067-assistente-so-lendo-passa-pelas-travas-de-leitura.md>) |
+| 0.14.0 | 21-12-2026 | Limites reconhecidos: a coerência do texto novo com a cadeia do fluxo é conferida a cada edição por um agente, nunca pela memória da IA. | Resolução de [decisions/0068](<../decisions/0068-leitura-vale-ate-o-resumo-e-a-cadeia-e-julgada-a-cada-edicao.md>) |

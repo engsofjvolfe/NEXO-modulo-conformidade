@@ -413,12 +413,12 @@ paths_equal() {
 
 # Mesma normalização de paths_equal (barra + minúscula), em forma de
 # chave -- usar sempre que um caminho de arquivo vira chave de
-# leitura/frescor na síntese (synthesis_set, synthesis_set_bytes,
-# synthesis_fresh_bytes, synthesis_any_fresh_bytes_with_prefix).
+# leitura na síntese (synthesis_set, leitura_registrar, leitura_valida,
+# leitura_valida_com_sufixo).
 # Sem isso, duas grafias do mesmo caminho (ex.: letra de unidade do
 # Windows em caixas diferentes -- ver paths_equal) geram chaves
 # diferentes para o mesmo arquivo, e uma releitura de verdade não é
-# reconhecida como fresca.
+# reconhecida como válida.
 path_key() {
   local n
   n=$(normalize_path "$1")
@@ -434,8 +434,8 @@ path_key() {
 # sem o bloco dentro do arquivo, a lista vem vazia e este mecanismo
 # não exige nada. Formato único dentro do trecho marcado: link
 # markdown ("[texto](caminho)"), exigindo sempre uma chamada de Read
-# real e registrada, mesma regra de frescor por token de qualquer
-# outro arquivo do projeto (ver decisions/0023) -- inclusive os itens
+# real e registrada, mesma regra de validade de leitura de qualquer
+# outro arquivo do projeto (ver decisions/0068) -- inclusive os itens
 # que o Claude Code também importa sozinho no início da sessão (esse
 # import automático não tem forma mecânica confiável de ser
 # confirmado por fora, então a exigência é sempre a mesma pra todo
@@ -503,15 +503,14 @@ mandatory_reading_doc_paths() {
 }
 
 # Devolve, por stdout, o primeiro documento de leitura obrigatória
-# ainda sem leitura completa *fresca* (por tokens estimados,
-# decisions/0023) nesta sessão. Consulta a ficha (síntese), nunca
-# relendo o diário inteiro. Vazio se todos foram lidos, de forma
-# fresca -- ou se a lista veio vazia.
+# ainda sem leitura completa válida nesta sessão (decisions/0068).
+# Consulta a ficha (síntese), nunca relendo o diário inteiro. Vazio se
+# todos foram lidos -- ou se a lista veio vazia.
 first_unread_mandatory_doc() {
   local doc
   while IFS= read -r doc; do
     [[ -z "$doc" ]] && continue
-    if ! synthesis_fresh_bytes "leitura_bytes.$(path_key "$doc")" "$TRANSCRIPT" "$LIMIAR_TOKENS_FRESCOR"; then
+    if ! leitura_valida "$doc"; then
       echo "$doc"
       return 0
     fi
@@ -713,42 +712,17 @@ ensure_worktree_links() {
   done < <(worktree_link_paths)
 }
 
-# --- Frescor por volume de conversa (tokens estimados) --------------
+# --- Validade de uma leitura (decisions/0068) ------------------------
 #
-# synthesis_fresh (acima) mede frescor contando AÇÕES da ficha -- bom
-# pra saber "já fiz X nesta sessão", mas não pra saber "ainda lembro do
-# CONTEÚDO de um arquivo que li", porque uma única ação pode ficar
-# separada da leitura por uma quantidade enorme de texto (resposta
-# longa, investigação extensa, ou a compactação nativa do Claude Code
-# -- o resumo automático que a própria ferramenta gera quando a
-# conversa fica comprida demais pra caber na janela de contexto do
-# modelo). O número de ações não muda com isso; o volume de texto sim.
-#
-# Esta medida conta bytes do arquivo de transcrição da sessão desde a
-# última leitura completa de um arquivo específico, converte pra uma
-# estimativa de tokens (~4 caracteres por token, aproximação padrão da
-# indústria) e compara contra um limite real, documentado: a Anthropic
-# usa 150 mil tokens como padrão pra disparar compactação automática em
-# conversas longas. Depois desse volume de conversa, o conteúdo de uma
-# leitura anterior deixa de estar garantido palavra por palavra no
-# contexto do modelo -- pode ter virado resumo.
-#
-# Regra geral deste projeto: não existe "já li antes, não precisa
-# mais" -- toda leitura vale só enquanto estiver fresca, mesma
-# pergunta sempre, pra todo arquivo, sem exceção pros documentos
-# obrigatórios. Esta é a medida de frescor usada pra decidir se uma
-# releitura completa é exigida antes de editar/escrever ou de ler só
-# um pedaço (offset/limit) de qualquer arquivo.
-CHARS_POR_TOKEN_ESTIMADO=4
-LIMIAR_TOKENS_FRESCOR=150000
-
-transcript_chars() {
-  local transcript="$1"
-  [[ -n "$transcript" && -f "$transcript" ]] || { echo 0; return; }
-  wc -c < "$transcript" | tr -d ' '
-}
-
-synthesis_set_bytes() {
+# Uma leitura completa de um arquivo vale até a conversa ser resumida
+# (a compactação do Claude Code, o momento em que a IA certamente perde
+# o que leu): session_start_reminder_compact.sh apaga todas as leituras
+# da sessão nesse momento. Nada aqui lê nem mede a conversa. Que o que
+# a IA escreve bate com os documentos de que ele depende não fica a
+# cargo da memória dela -- é julgado a cada edição, contra a cadeia do
+# fluxo declarada pelo projeto (artefato_cadeia, lib/convencao.sh;
+# scripts/cadeia.sh).
+synthesis_set_valor() {
   local chave="$1" valor="$2"
   synthesis_lock
   synthesis_init
@@ -762,42 +736,36 @@ synthesis_set_bytes() {
   synthesis_unlock
 }
 
-synthesis_get_bytes() {
+synthesis_get_valor() {
   local chave="$1"
   synthesis_init
   jq -r --arg k "$chave" '.fatos[$k] // empty' "$SYNTHESIS_FILE" 2>/dev/null
 }
 
-# Uma leitura completa anterior de um arquivo ainda está dentro do
-# limite de tokens estimados desde que foi feita? Falha (devolve 1) se
-# nunca houve leitura completa registrada pra essa chave.
-synthesis_fresh_bytes() {
-  local chave="$1" transcript="$2" limite_tokens="$3"
-  local bytes_na_leitura bytes_agora tokens_passados
-  bytes_na_leitura=$(synthesis_get_bytes "$chave")
-  [[ -z "$bytes_na_leitura" ]] && return 1
-  bytes_agora=$(transcript_chars "$transcript")
-  tokens_passados=$(( (bytes_agora - bytes_na_leitura) / CHARS_POR_TOKEN_ESTIMADO ))
-  [[ "$tokens_passados" -lt 0 ]] && tokens_passados=0
-  [[ "$tokens_passados" -le "$limite_tokens" ]]
+leitura_registrar() { synthesis_set_valor "leitura_valida.$(path_key "$1")" 1; }
+
+leitura_valida() { [[ -n "$(synthesis_get_valor "leitura_valida.$(path_key "$1")")" ]]; }
+
+# Alguma leitura válida de arquivo cujo caminho termina com o sufixo?
+leitura_valida_com_sufixo() {
+  local sufixo="$1"
+  synthesis_init
+  [[ -n "$(jq -r --arg s "$sufixo" '.fatos | keys[] | select(startswith("leitura_valida.") and endswith($s))' "$SYNTHESIS_FILE" 2>/dev/null | head -n 1)" ]]
 }
 
-# Igual synthesis_any_fresh_with_prefix, mas usando frescor por bytes
-# em vez de por número de ações -- pra quando o "documento anterior" da
-# cadeia não tem nome de arquivo fixo (ex.: schemas/, que pode ter
-# qualquer nome de arquivo dentro).
-synthesis_any_fresh_bytes_with_prefix() {
-  local prefixo="$1" transcript="$2" limite_tokens="$3"
+# Apaga toda leitura registrada na sessão (chamada quando a conversa é
+# resumida).
+leituras_invalidar() {
+  synthesis_lock
   synthesis_init
-  local chave
-  while IFS= read -r chave; do
-    chave="${chave%$'\r'}"
-    [[ -z "$chave" ]] && continue
-    if synthesis_fresh_bytes "$chave" "$transcript" "$limite_tokens"; then
-      return 0
-    fi
-  done < <(jq -r --arg p "$prefixo" '.fatos | keys[] | select(startswith($p))' "$SYNTHESIS_FILE" 2>/dev/null)
-  return 1
+  local tmp
+  tmp=$(synthesis_tmp_path)
+  if jq '.fatos |= with_entries(select(.key | startswith("leitura") | not))' "$SYNTHESIS_FILE" > "$tmp" 2>/dev/null && [[ -s "$tmp" ]]; then
+    mv "$tmp" "$SYNTHESIS_FILE"
+  else
+    rm -f "$tmp"
+  fi
+  synthesis_unlock
 }
 
 # --- Reescrita de histórico num comando de terminal -----------------
