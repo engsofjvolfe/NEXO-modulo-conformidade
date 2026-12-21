@@ -1,23 +1,22 @@
 # Como usar este módulo em outro projeto
 
-Guia curto de instalação. Para o que o módulo faz e por que existe,
-ver [README.md](README.md). Pra configurar sem termo técnico, em
-linguagem simples, ver [GUIA-RAPIDO.md](GUIA-RAPIDO.md) -- este
-documento aqui é a referência técnica completa, com a sintaxe exata de
-cada peça.
+Referência técnica completa, com a sintaxe exata de cada peça. Para o
+que o módulo faz e por que existe, ver [README.md](README.md); pra
+ligar o módulo a um projeto, passo a passo, ver [MANUAL.md](MANUAL.md);
+pra exemplos de regra sem termo técnico, ver
+[GUIA-RAPIDO.md](GUIA-RAPIDO.md).
 
 ## Pré-requisito
 
-Feito especificamente pro [Claude Code](https://claude.com/product/claude-code)
-(CLI ou extensão VSCode/JetBrains) -- os scripts de trava são shell
-comum (`bash`, `jq`), mas o jeito de ligá-los a cada momento do
-trabalho (leitura de arquivo, edição, fim da resposta, etc.) usa o
-sistema de "ganchos" (hooks) que só essa ferramenta reconhece. Adaptar
-pra outra ferramenta de IA é possível em princípio -- os scripts em si
-não dependem do Claude Code pra rodar -- mas não é testado nem
-documentado aqui.
+Precisa de `bash`, `git` e `jq` instalados e disponíveis no terminal.
 
-Precisa de `bash` e `jq` instalados e disponíveis no terminal.
+Funciona com qualquer ferramenta de IA capaz de rodar um comando em
+cada momento do trabalho (antes de uma ação, depois dela, no fim de
+uma resposta...) e de ler o código de saída e a saída do comando. O
+módulo não conhece ferramenta de IA nenhuma: como a ferramenta do
+projeto entrega cada dado, e qual comando roda em cada momento, é
+configuração do próprio projeto (ver
+[decisions/0066](<decisions/0066-projeto-chama-o-modulo-nada-copiado.md>)).
 
 ## Instalação
 
@@ -26,67 +25,57 @@ projeto (ver
 [decisions/0066](<decisions/0066-projeto-chama-o-modulo-nada-copiado.md>)).
 O módulo fica na pasta dele, em qualquer lugar da máquina.
 
-1. Da RAIZ do projeto hospedeiro, rodar uma única vez, apontando pro
-   script na pasta do módulo:
+Passo a passo (arquivo de declaração, `scripts/instalar.sh`, ligação
+de cada momento da ferramenta de IA ao gancho, com a variável
+`CONFORMIDADE_PROJETO`): [MANUAL.md](MANUAL.md). O módulo nunca faz
+essa ligação pelo projeto; `scripts/instalar.sh` só escreve, na
+configuração do git do projeto, a chave `conformidade.declaracoes` e o
+`core.hooksPath` apontando pros vigias nativos do git, na pasta do
+módulo.
 
-   ```
-   /caminho/do/modulo/scripts/instalar.sh
-   ```
+O módulo trabalha sempre a partir da pasta principal do repositório,
+achada pelo git de qualquer worktree: o arquivo de declaração, a pasta
+de estado e a pasta de tarefas são dela, e nada é copiado nem ligado em
+cada worktree. A leitura obrigatória feita na worktree onde a sessão
+trabalha vale pelo mesmo documento.
 
-   O comando só escreve configuração do lado do projeto: o marcador
-   `.claude/conformidade-caminho` (onde o módulo está, relativo à raiz
-   do projeto); `.claude/settings.json`, com cada gancho chamado direto
-   da pasta do módulo e sem nenhum gancho de julgamento (julgamento é
-   regra de cada projeto) -- só quando o projeto ainda não tem esse
-   arquivo; a pasta do módulo em `permissions.additionalDirectories`,
-   no `.claude/settings.local.json` do projeto, pro Claude Code carregar
-   dali os assistentes de revisão e o comando `/revisar-pr` (Claude
-   Code v2.1.349 ou mais novo); e o `core.hooksPath` do git apontando
-   pros vigias nativos do módulo. Não precisa de privilégio de
-   administrador.
-2. Uma vez só, exigência do Claude Code pra carregar assistentes de uma
-   pasta listada: abrir o Claude Code na pasta do módulo e aceitar a
-   confiança na pasta; depois abrir na raiz do projeto e, se pedir
-   confiança, aceitar e reabrir.
+Contrato de cada gancho: recebe a entrada da ferramenta na entrada
+padrão, como ela vier (lida pelo bloco `chamada` do projeto); bloqueio
+é código de saída 2 com o motivo na saída de erro; aviso pra IA sai na
+saída padrão, no formato que o projeto declarar pra aquele momento.
+
+Os **assistentes** (`assistentes/*.md`: o juiz, a revisão de PR e os
+quatro revisores que ela chama, o fiscal de meio de tarefa) são instruções em
+texto puro; o projeto os registra na própria ferramenta de IA, cada
+um apontando pro arquivo na pasta do módulo. Eles usam
+`scripts/consulta.sh` pra ler a declaração e o git da tarefa.
 
 Atualizar o módulo (puxar uma versão nova do repositório dele) passa a
 valer sozinho, porque o projeto chama a pasta do módulo. Mover a pasta
-do módulo de lugar exige rodar `scripts/instalar.sh` de novo.
+do módulo de lugar exige rodar `scripts/instalar.sh` de novo e
+atualizar o caminho no arquivo do projeto que chama os ganchos.
 
 Sem modelo próprio de corpo de PR (`.github/pull_request_template.md`
 do projeto), a checagem do corpo do PR usa o modelo do módulo, lido da
 pasta dele.
 
-Nenhum arquivo deste módulo cita o nome de nenhum projeto específico --
-tudo que precisa de dado próprio de cada projeto (ver próxima seção) é
-lido de fora, nunca escrito dentro do código deste módulo.
+Nenhum gancho, assistente ou script deste módulo conhece projeto ou
+ferramenta de IA -- tudo que é próprio de cada projeto (ver próxima
+seção) é lido da declaração dele, nunca escrito dentro do módulo.
 
 ## O que cada projeto precisa configurar, se quiser usar
 
-Tudo abaixo é opcional -- sem configurar nada, o módulo não aplica
-regra nenhuma: toda regra, inclusive "nunca usar emoji", é declaração
-do projeto. Leitura obrigatória e as onze peças genéricas da seção
-seguinte exigem, cada uma, a própria declaração explícita -- sem
-declaração, nenhuma delas exige nada.
-
-- **Arquivo de instruções do projeto hospedeiro.** Pré-requisito de
-  tudo o resto desta seção e da seção seguinte: crie
-  `.claude/instrucoes-caminho`, uma linha só, com o caminho relativo à
-  raiz do projeto até o arquivo de instruções (`CLAUDE.md`, ou
-  qualquer outro nome/pasta escolhido pelo projeto):
-
-  ```
-  CLAUDE.md
-  ```
-
-  Sem esse marcador, nenhum mecanismo que dependa dele aciona nada --
-  este módulo nunca adivinha nome de arquivo nem pasta.
+Fora a peça 12 (sem ela os ganchos não sabem ler a entrada nem onde
+guardar o estado, e bloqueiam avisando da configuração faltando), tudo
+abaixo é opcional -- sem configurar nada, o módulo não aplica regra
+nenhuma: toda regra, inclusive "nunca usar emoji", é declaração do
+projeto, e cada peça exige a própria declaração explícita.
 
 - **Lista de leitura manual obrigatória.** Se o projeto quiser que
   certos documentos sejam lidos por inteiro antes de qualquer trabalho
-  começar, marque o trecho da lista, dentro do arquivo de instruções
-  apontado pelo marcador acima, com estas duas linhas fixas, cada item
-  entre elas como link markdown:
+  começar, marque o trecho da lista, dentro do arquivo de declaração,
+  com estas duas linhas fixas, cada item entre elas como link markdown
+  (caminho relativo ao próprio arquivo de declaração):
 
   ```markdown
   <!-- conformidade-leitura-obrigatoria-inicio -->
@@ -97,73 +86,55 @@ declaração, nenhuma delas exige nada.
 
   Sem essa marcação, este mecanismo simplesmente não exige nada.
 
-- **Julgamento por gancho tipo `agent`.** É configuração de cada
-  projeto, no `settings.json` dele. O verificador roda no modo
-  `dontAsk` do Claude Code: comando que precisaria de aprovação é
-  negado, então libere em `permissions.allow` só os comandos de
-  leitura que ele usa (por exemplo `Bash(git diff *)`). Quando ele só
-  lê, as travas de leitura deste módulo deixam passar, e a leitura
-  dele nunca conta como da sessão principal (ver
+- **Julgamento.** Regra que depende de entendimento (tom do texto,
+  termo técnico sem explicação, conteúdo repetido entre documentos)
+  nunca vira script: o projeto declara a pergunta (peça 13) e liga, na
+  própria ferramenta de IA, o juiz do módulo (`assistentes/juiz.md`)
+  em cada momento (edição, commit, resposta). O juiz lê as perguntas
+  que valem, junta o contexto (o que a tarefa já fez; a cadeia do
+  fluxo, por `scripts/cadeia.sh` -- ver
+  [decisions/0068](<decisions/0068-leitura-vale-ate-o-resumo-e-a-cadeia-e-julgada-a-cada-edicao.md>))
+  e responde no formato declarado (peça 12). Como o juiz só lê, as
+  travas de leitura deixam passar, e a leitura dele nunca conta como
+  da sessão principal (dado `assistente` da peça 12; ver
   [decisions/0067](<decisions/0067-assistente-so-lendo-passa-pelas-travas-de-leitura.md>)).
-  Pra julgar se o texto novo está de acordo com o fluxo, o julgador
-  roda `/caminho/do/modulo/scripts/cadeia.sh <arquivo editado>`, que
-  lista, pela declaração do projeto, os documentos de que o arquivo
-  depende, e lê só as partes pertinentes deles (libere esse comando em
-  `permissions.allow`; ver
-  [decisions/0068](<decisions/0068-leitura-vale-ate-o-resumo-e-a-cadeia-e-julgada-a-cada-edicao.md>)).
 
 - **Configuração local fora do controle de versão.** Se o projeto não
   quiser versionar a própria configuração deste módulo, crie um bloco
   no `.gitignore` do projeto, começando com a linha exata
   `# Ferramentas internas de trabalho desta sessao`, listando cada
   caminho (uma barra `/` no início, sem comentário na mesma linha do
-  caminho). Os caminhos desse bloco nunca contam como parte do
-  produto, e são ligados em cada pasta de trabalho nova (worktree).
-  Bloco pronto pra copiar (cobre tudo que `scripts/instalar.sh`
-  escreve, mais o arquivo de declaração):
+  caminho) -- por exemplo, o arquivo de declaração, a pasta de estado
+  e o arquivo que configura a ferramenta de IA. Os caminhos desse
+  bloco nunca contam como parte do produto. Nada precisa existir em
+  cada worktree: o módulo lê a declaração e guarda o estado na pasta
+  principal do repositório.
 
-  ```gitignore
-  # Ferramentas internas de trabalho desta sessao
-  /.claude/settings.json
-  /.claude/conformidade-caminho
-  /.claude/instrucoes-caminho
-  /.claude/<arquivo-de-declaracao>
-  /.claude/hooks/
-  ```
-
-  `.claude/hooks/` aqui é só a pasta onde o módulo guarda o registro
-  das sessões deste projeto (`state/`), nunca cópia de gancho.
-
-- **Modelo de corpo de PR.** `dispatch_pretooluse.sh` (seção 3c)
+- **Modelo de corpo de PR.** `antes-da-acao.sh` (seção 3c)
   confere se o corpo de `gh pr create` (`--body "..."` ou
   `--body-file <arquivo>`) contém cada título `## ` do modelo de PR do
   próprio projeto (`.github/pull_request_template.md`, convenção do
-  GitHub). Sem esse arquivo, não há o que conferir.
+  GitHub); sem ele, do modelo do módulo.
 
-- **Julgamento.** Regra que depende de entendimento (tom do texto,
-  termo técnico sem explicação, conteúdo repetido entre documentos)
-  nunca vira script. O projeto liga, no próprio `settings.json`, um
-  gancho tipo `agent` por pergunta, curto, que olha só o pedaço que
-  recebe (a edição, ou a última resposta) e responde `{"ok": true}` ou
-  `{"ok": false, "reason": "..."}`. A pergunta é regra do projeto --
-  nenhuma mora no modelo de configuração deste módulo.
+## Treze peças genéricas de convenção de projeto
 
-## Onze peças genéricas de convenção de projeto
-
-Além do que a seção anterior cobre, o módulo oferece onze peças
+Além do que a seção anterior cobre, o módulo oferece treze peças
 genéricas -- nenhuma delas conhece nome de pasta, nome de documento,
 quantidade ou ordem de artefato, frase proibida, ou exemplo de projeto
-algum. Toda declaração mora dentro do arquivo de instruções apontado
-pelo marcador `.claude/instrucoes-caminho` (ver seção anterior), cada
-peça dentro do próprio par de comentário HTML -- sem o marcador, ou
+algum. Toda declaração mora dentro do arquivo de declaração do projeto
+(ver peça 1), cada peça dentro do próprio par de comentário HTML --
 sem o bloco correspondente, a peça não exige nada. Sintaxe abaixo:
 tudo entre `<...>` é preenchido pelo projeto; nada fora disso é valor
 sugerido, é parte fixa da sintaxe.
 
-### Peça 1 — arquivo de instruções
+### Peça 1 — arquivo de declaração
 
-Coberta na seção anterior (`.claude/instrucoes-caminho`), raiz de
-todas as outras.
+Achado pela chave `conformidade.declaracoes` da configuração do git do
+projeto (caminho relativo à pasta principal do repositório, ou
+absoluto), escrita por
+`scripts/instalar.sh` -- a mesma fonte pros ganchos, pros vigias do
+git e pros scripts de consulta. Sem a chave, nenhuma peça aciona nada;
+o módulo nunca adivinha nome de arquivo nem pasta.
 
 ### Peça 2 — artefato, com template de caminho e dependência
 
@@ -189,14 +160,14 @@ escopo-ignorado: <nome>[,<nome>...]
   "catálogo" (qualquer coisa que não bateu com nenhum template mais
   específico declarado antes dele).
 - `comando=` -- alternativa a `caminho=`: artefato sem escopo, casado
-  contra o texto de um comando `Bash` inteiro (ex.: um script de teste
+  contra o texto de um comando de terminal inteiro (ex.: um script de teste
   isolado).
 - `depende-de=` -- lista de outro(s) `<id>` que precisam ter sido
   lidos nesta sessão antes de editar este artefato. Uma leitura vale
   até a conversa ser resumida (ver
   [decisions/0068](<decisions/0068-leitura-vale-ate-o-resumo-e-a-cadeia-e-julgada-a-cada-edicao.md>)).
 - `depende-de-escrita=` -- mais forte que `depende-de=`: exige que o
-  pai tenha sido de fato ESCRITO (Write/Edit bem-sucedido) nesta
+  pai tenha sido de fato ESCRITO (escrita ou edição bem-sucedida) nesta
   sessão, não só lido -- pro caso em que a etapa anterior precisa ser
   efetivamente feita, não só revisitada. Os dois campos convivem, em
   ids diferentes da mesma declaração; nenhum substitui o outro.
@@ -241,11 +212,12 @@ padrao: <id> tipo=exigido-se gatilho=<regex> valor=<regex> superficie=<lista> [c
   do git: primeira linha da mensagem; cada linha do corpo),
   `esquema-embutido` (bloco de esquema cercado por acento grave
   triplo, linguagem `yaml` ou `json`, parametrizado por `valor=`),
-  `comando` (texto de um comando de terminal), `resposta` (texto final
-  da resposta da IA).
+  `comando` (texto de um comando de terminal), `acao` (nome da ação
+  da ferramenta -- proíbe ou pede confirmação antes de uma ação),
+  `resposta` (texto final da resposta da IA).
 - Campos opcionais: `absoluto=sim` (nem `AUTORIZO-TRAVA` libera),
   `motivo="<texto>"` (mensagem mostrada), `acao=perguntar` (só em
-  `comando`: pergunta à pessoa em vez de bloquear), `ate=<regex>` (só
+  `comando` e `acao`: pergunta à pessoa em vez de bloquear), `ate=<regex>` (só
   em `commit-corpo-linha`: para de checar a partir da linha que bate),
   `ignorar-maiusculas=sim`.
 - Valores especiais de `valor=`: `@emoji` (qualquer emoji) e
@@ -334,8 +306,8 @@ branch-protegida: <nome> [papel=integracao|estavel]
   `commit --amend`, `reset --hard`, `push --force`, `branch -f` --
   reconhecidos só no pedaço git do comando, ver
   [decisions/0062](<decisions/0062-reescrita-de-historico-reconhecida-so-no-pedaco-git-do-comando.md>)), nunca recebe
-  commit direto -- só `merge --no-ff`. Vale também fora do Claude Code,
-  nos ganchos nativos do git (`scripts/hooks/pre-push`, `pre-rebase`).
+  commit direto -- só `merge --no-ff`. Vale também fora da ferramenta de
+  IA, nos vigias nativos do git (`scripts/hooks/pre-push`, `pre-rebase`).
 - `papel=integracao` -- a branch onde todo trabalho de tarefa se
   acumula. Acrescenta: merge nela sempre usa `--no-ff`; mesclar exige
   PR já existente (aberto, fechado ou mesclado) com origem na branch
@@ -343,7 +315,7 @@ branch-protegida: <nome> [papel=integracao|estavel]
   da ref local (evita worktree nascer atrasada). É também a referência
   do começo de cada tarefa: a trava de versão (`scripts/hooks/pre-commit`)
   pede uma subida de versão por documento por tarefa, nunca por commit,
-  e os revisores (`/revisar-pr`) comparam a partir dela, enxergando o
+  e os revisores (`assistentes/revisar-pr.md`) comparam a partir dela, enxergando o
   que ainda não foi pro commit (ver
   [decisions/0064](<decisions/0064-versao-sobe-uma-vez-por-tarefa.md>) e
   [decisions/0065](<decisions/0065-revisores-enxergam-o-trabalho-ainda-nao-salvo.md>)).
@@ -359,8 +331,8 @@ branch-protegida: <nome> [papel=integracao|estavel]
   declarar outra frase aceita, no mesmo bloco:
   `frase-sobrescrever: <FRASE>`.
 - Regras de fluxo de git opcionais, no mesmo bloco:
-  `pr-exige-revisao: sim` (abrir PR exige `/revisar-pr` registrado
-  depois da última edição) e
+  `pr-exige-revisao: sim` (abrir PR exige a revisão de PR,
+  `assistentes/revisar-pr.md`, registrada depois da última edição) e
   `reescrita-exige-investigacao: regex="<regex>"` (reescrever histórico
   exige, antes, algum comando que bata com a regex já rodado na
   sessão).
@@ -388,11 +360,14 @@ pendencia-resolvida: <id> quando=<id-artefato-de-caminho> marcador="<regex-da-li
 
 ```
 <!-- conformidade-worktree-inicio -->
+worktree: pasta caminho=<pasta, relativa à pasta principal do repositório, onde cada worktree nasce>
 worktree: obrigatoria caminho=<glob-da-pasta-de-trabalho>
 worktree: antes-de-remover se-existir=<caminho-dentro-da-worktree> comando="<comando>"
 <!-- conformidade-worktree-fim -->
 ```
 
+- `pasta` -- onde `criar-pasta-de-tarefa.sh` cria cada worktree. Sem
+  ela, o gancho de criar recusa.
 - `obrigatoria` -- escrever arquivo ou trocar de branch só dentro de
   uma pasta cujo caminho bate com o glob.
 - `antes-de-remover` -- ao remover uma worktree, se o arquivo existir
@@ -412,6 +387,68 @@ lembrete: pos-merge texto="<texto>"
 - `pos-merge` -- mostrado depois de um push na branch de integração ou
   de um `gh pr merge`.
 
+### Peça 12 — chamada: como o projeto chama o módulo
+
+```
+<!-- conformidade-chamada-inicio -->
+estado: <pasta, relativa à pasta principal do repositório, onde o módulo guarda o que cada sessão leu, editou e autorizou>
+campo: <nome do dado> <expressão jq que acha esse dado na entrada que a ferramenta entrega>
+acao: <tipo de ação> <nome da ação na ferramenta>[ <outro nome>...]
+saida: <momento> <expressão jq que monta a saída, usando $texto>
+<!-- conformidade-chamada-fim -->
+```
+
+Única ligação entre a ferramenta de IA do projeto e o módulo -- o
+módulo não conhece formato de entrada, nome de ação nem formato de
+saída de ferramenta nenhuma.
+
+- `estado:` -- obrigatória; sem ela, todo gancho bloqueia avisando da
+  configuração faltando.
+- `campo:` -- um por dado que a ferramenta entrega. Nomes de dado do
+  módulo: `sessao`, `acao`, `assistente` (preenchido só quando quem
+  age é um assistente, nunca a sessão principal), `pasta-atual`,
+  `registro-da-conversa`, `comando`, `arquivo`, `conteudo-novo`
+  (arquivo inteiro), `trecho-antigo`, `trecho-novo` (edição de
+  trecho), `leitura-inicio`, `leitura-limite` (leitura parcial),
+  `busca-pasta`, `busca-padrao`, `codigo-de-saida`, `ultima-resposta`,
+  `mensagem-da-pessoa`, `nome-da-pasta-de-tarefa`,
+  `pasta-de-tarefa-pedida`, `caminho-da-pasta-de-tarefa`,
+  `pasta-de-tarefa-atual`, `pr-numero`, `pr-estado`. Dado não
+  declarado chega vazio.
+- `acao:` -- tipos de ação do módulo: `terminal`, `ler`, `escrever`
+  (arquivo inteiro), `editar` (trecho de arquivo), `buscar`, `livre`
+  (nenhuma checagem). Ação sem tipo declarado passa só pelas checagens
+  que valem pra qualquer ação.
+- `saida:` -- momentos: `perguntar` (pedir confirmação à pessoa antes
+  da ação, padrão com `acao=perguntar`) e o nome de cada gancho que
+  avisa algo à IA (`depois-da-acao`,
+  `depois-de-entrar-na-pasta-de-tarefa`, `conversa-resumida`,
+  `mensagem-da-pessoa`), mais `julgamento-aprovado` e
+  `julgamento-bloqueado` (resposta do juiz, peça 13). Sem formato
+  declarado, o aviso sai como texto puro, `perguntar` vira bloqueio e
+  o juiz responde `aprovado` ou `bloqueado: <motivo>`.
+- A pasta de estado só é escrita pelo módulo: escrita ou edição da IA
+  dentro dela é sempre barrada.
+
+### Peça 13 — julgamentos por IA
+
+```
+<!-- conformidade-julgamentos-inicio -->
+julgamento: <id> momento=<edicao|commit|resposta>[,...] pergunta="<texto; resposta sim bloqueia>" [caminho=<glob>] [exceto-caminho=<glob>[,<glob>...]] [contexto=tarefa|cadeia[,...]]
+<!-- conformidade-julgamentos-fim -->
+```
+
+- Pergunta que só entendimento responde. Quem responde é o juiz do
+  módulo (`assistentes/juiz.md`), que o projeto liga na própria
+  ferramenta de IA em cada momento: `edicao` (texto novo de uma
+  escrita ou edição), `commit` (mensagem e arquivos do commit),
+  `resposta` (texto final da resposta da IA).
+- `caminho=`/`exceto-caminho=` -- onde a pergunta vale, relativo à
+  raiz da pasta de trabalho.
+- `contexto=tarefa` -- o juiz olha o que a tarefa já fez (git, desde o
+  começo da tarefa); `contexto=cadeia` -- o juiz lê os documentos de
+  que o arquivo depende (`scripts/cadeia.sh`).
+
 ## Prática recomendada, fora do que o módulo checa sozinho
 
 Nem toda regra de um projeto dá pra virar checagem automática -- regra
@@ -421,8 +458,7 @@ abaixo). Uma prática que ajuda a não perder essa parte de vista:
 manter, no próprio projeto (nunca dentro deste módulo -- ver
 [Instalação](#instalação) acima, nenhum arquivo daqui cita nome de
 projeto nenhum), um documento-checklist cruzando cada regra do arquivo
-de instruções do projeto (o arquivo apontado por
-`.claude/instrucoes-caminho`) contra o mecanismo real que a aplica
+de instruções do projeto contra o mecanismo real que a aplica
 (gancho, ou "nenhum -- checagem manual"), servindo de prova de
 cobertura, não de narrativa. Formato sugerido: uma linha por regra (ou
 faixa de linhas) do arquivo de instruções, uma coluna com o

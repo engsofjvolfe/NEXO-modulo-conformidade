@@ -6,7 +6,7 @@
 | Documento | Decisions — 0065 |
 | Licença | Todos os direitos reservados — ver [LICENSE](../LICENSE) |
 
-*Em resumo:* os revisores (`/revisar-pr` e os quatro assistentes)
+*Em resumo:* os revisores (a revisão de PR e os quatro assistentes)
 enxergam tudo o que a tarefa mexeu, inclusive o que ainda não foi pro
 commit. Assim podem rodar antes do commit, e a tarefa segue a ordem:
 termina, revisores, ajuste, commit, PR. A branch usada como base é a
@@ -25,7 +25,7 @@ não é necessário pros revisores: ele existe pra aprovação de quem
 conduz o trabalho. A base vinha de
 `git symbolic-ref refs/remotes/origin/HEAD` -- achado em
 [findings.md](<../docs/findings.md#2026-12-21-revisores-usavam-a-branch-padrao-do-remoto-como-base>):
-no projeto de origem, esse valor aponta pra uma branch de tarefa
+num projeto real, esse valor apontava pra uma branch de tarefa
 antiga, não pra branch de integração.
 
 Alternativas reais:
@@ -44,16 +44,16 @@ Alternativas reais:
 
 ## Decisão
 
-`.claude/skills/revisar-pr/SKILL.md` e os quatro revisores
+`assistentes/revisar-pr.md` e os quatro revisores
 (`revisor-referencias-cruzadas`, `revisor-testes`,
-`revisor-visao-de-conjunto`, `revisor-valores-fixos`) carregam a
-biblioteca do módulo e usam `branch_integracao_da_tarefa` e
-`tarefa_arquivos_alterados` (`lib/convencao.sh`,
-[decisions/0064](<0064-versao-sobe-uma-vez-por-tarefa.md>)). O trecho
-que carrega a biblioteca define `HOST_PROJECT_DIR` antes -- sem isso, a
-declaração do projeto não é achada quando `CLAUDE_PROJECT_DIR` não
-existe no terminal. Branch de integração vazia continua virando
-pergunta a quem pediu a revisão.
+`revisor-visao-de-conjunto`, `revisor-valores-fixos`) usam
+`scripts/consulta.sh branch-de-integracao` e `arquivos-da-tarefa`
+(`branch_integracao_da_tarefa` e `tarefa_arquivos_alterados`,
+`lib/convencao.sh`,
+[decisions/0064](<0064-versao-sobe-uma-vez-por-tarefa.md>)), que acham
+a declaração do projeto pelo git, de qualquer pasta de trabalho.
+Branch de integração vazia continua virando pergunta a quem pediu a
+revisão.
 
 ## Consequências
 

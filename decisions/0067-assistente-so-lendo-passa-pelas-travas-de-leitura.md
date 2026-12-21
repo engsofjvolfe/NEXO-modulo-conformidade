@@ -7,7 +7,7 @@
 | Licença | Todos os direitos reservados — ver [LICENSE](../LICENSE) |
 
 *Em resumo:* quando quem chama a ferramenta é um assistente
-(subagente, ou o verificador de um gancho tipo `agent`), e não a sessão
+(chamado pela IA principal, ou um verificador de julgamento), e não a sessão
 principal, a leitura obrigatória, a leitura parcial e a pergunta de
 etapa do fluxo deixam ele ler à vontade -- ler não muda nada. Tudo que
 muda arquivo, e todo comando, continua passando pelas mesmas travas. A
@@ -24,20 +24,19 @@ Aceito.
 
 Achado em
 [findings.md](<../docs/findings.md#2026-12-21-verificadores-agent-barrados-pelas-travas-do-proprio-modulo>):
-os verificadores tipo `agent` não conseguiam abrir arquivo nem rodar
+os verificadores de julgamento não conseguiam abrir arquivo nem rodar
 comando, porque as travas do módulo tratavam cada um como uma sessão
-que ainda não tinha lido nada. Pela documentação oficial do Claude
-Code: quando um subagente usa uma ferramenta, os ganchos configurados
-disparam como na conversa principal, e a entrada traz `agent_id` e
-`agent_type`, que identificam o subagente; o verificador de um gancho
-tipo `agent` é um subagente, e roda no modo `dontAsk` -- comando que
-precisaria de aprovação é negado.
+que ainda não tinha lido nada. Pela documentação da ferramenta de IA
+em uso: quando um assistente age, os ganchos disparam como na conversa
+principal, e a entrada traz a identificação do assistente; o
+verificador de julgamento é um assistente, e só roda comando já
+liberado -- o que precisaria de aprovação é negado.
 
 Alternativas reais:
 
-- **Liberar só o verificador de gancho tipo `agent`, separado de
-  qualquer outro subagente** -- descartada: a documentação não traz
-  campo nenhum que separe os dois; e o que se libera é só ler.
+- **Liberar só o verificador de julgamento, separado de qualquer outro
+  assistente** -- descartada: a entrada não traz dado que separe os
+  dois; e o que se libera é só ler.
 - **Liberar toda chamada vinda de assistente** -- descartada: um
   assistente que escreve ou roda comando ficaria sem trava.
 - **Fazer o verificador herdar as leituras da sessão principal** --
@@ -49,36 +48,35 @@ Alternativas reais:
 
 ## Decisão
 
-- `lib/common.sh`: tradutor `hook_agent_id` (campo `agent_id` da
-  entrada).
-- `dispatch_pretooluse.sh`, seção 1: chamada com `agent_id` e
-  ferramenta `Read`, `Grep` ou `Glob` passa direto -- sem leitura
-  obrigatória, sem frescor de leitura parcial, sem a pergunta de
-  `fluxo=sim`. Comando `git` já passava pela leitura obrigatória;
-  qualquer outro comando, e toda edição, seguem barrados como antes.
-- `dispatch_posttooluse.sh`, seção 2: leitura com `agent_id` não é
+- Dado `assistente` da entrada (peça 12, `chamada`: o projeto declara
+  onde a ferramenta dele traz a identificação de quem age, quando é um
+  assistente).
+- `antes-da-acao.sh`, seção 1: chamada com o dado `assistente` e ação
+  do tipo `ler` ou `buscar` passa direto -- sem leitura obrigatória,
+  sem frescor de leitura parcial, sem a pergunta de `fluxo=sim`.
+  Comando `git` já passava pela leitura obrigatória; os comandos de
+  consulta do módulo (`scripts/cadeia.sh`, `scripts/consulta.sh`)
+  também passam; qualquer outro comando, e toda edição, seguem
+  barrados como antes.
+- `depois-da-acao.sh`, seção 2: leitura com o dado `assistente` não é
   registrada na síntese da sessão.
-- `settings_do_projeto` (`lib/common.sh`) não leva `permissions` pro
-  projeto: permissão é sempre configuração de cada projeto. O
-  `.claude/settings.json` do repositório do módulo libera
-  `git merge-base`, `git diff`, `git cat-file`, `git log` e `git show`
-  pro julgamento de commit dele; o projeto de origem libera os mesmos
-  no dele. Os julgadores rodam um comando git por vez, sem comando
-  dentro de comando.
+- Permissão é sempre configuração de cada projeto: cada um libera, pros
+  próprios julgadores, os comandos de leitura do git que eles usam
+  (`git merge-base`, `git diff`, `git cat-file`, `git log`,
+  `git show`). Os julgadores rodam um comando
+  git por vez, sem comando dentro de comando.
 
 ## Consequências
 
 - Teste pelo despachante inteiro, projeto de teste com leitura
-  obrigatória e artefato `fluxo=sim`, mesmo `session_id` pra sessão
+  obrigatória e artefato `fluxo=sim`, mesma sessão pra sessão
   principal e assistente (o pior caso), nove casos certos: a sessão
   principal continua barrada antes da leitura obrigatória; o
   assistente lê outro arquivo, um documento de etapa do fluxo e um
   trecho de arquivo, e consulta o git; o assistente continua barrado
   pra outro comando e pra escrever; a leitura do assistente não libera
   a sessão principal; a leitura da própria sessão principal libera.
-- `settings_do_projeto` gera o `settings.json` do projeto sem
-  `permissions` e sem gancho de julgamento.
-- Confirmação ao vivo pendente: o verificador de um gancho tipo
-  `agent` trazendo `agent_id` nas próprias chamadas (a documentação
-  garante pra subagentes, sem mostrar o caso do verificador) -- ver
+- Confirmação ao vivo pendente: o verificador de julgamento trazendo a
+  identificação de assistente nas próprias chamadas (documentado pra
+  assistentes, sem mostrar o caso do verificador) -- ver
   [tasks.md](../docs/tasks.md).

@@ -1,29 +1,29 @@
 #!/bin/bash
-# user_prompt_submit.sh -- evento: UserPromptSubmit
+# mensagem-da-pessoa.sh -- momento: a pessoa mandou uma mensagem
+# (roda antes de a IA processar a mensagem, em toda mensagem, sem
+# exceção).
 #
-# Roda antes de qualquer mensagem sua ser processada, em toda
-# mensagem, sem exceção. Bilhetes possíveis, cada um consultado pelos
-# outros hooks desta mesma resposta -- em vez de cada um vasculhar a
-# conversa inteira à procura da frase por conta própria (impreciso,
-# podia pegar uma autorização de mensagens atrás por engano):
-# "AUTORIZO-TRAVA:" (bypass geral, qualquer gancho), "nada a
-# registrar, confirmado" (item 13 do antigo pre_edit_safety.sh, hoje
-# dispatch_pretooluse.sh, seção 2, só esse item), "sem alternativas
-# reais, confirmado" (itens 14/15 da mesma seção, só esses), e a
-# marca de "pergunta já feita" (ver mais
-# abaixo). Autorização geral rejeita o caso em que o texto depois de
-# "AUTORIZO-TRAVA:" é só o placeholder do exemplo ("<motivo>", sem
-# nada real escrito) -- ver comentário mais abaixo.
+# Bilhetes possíveis, cada um consultado pelos outros ganchos desta
+# mesma resposta -- em vez de cada um vasculhar a conversa inteira à
+# procura da frase por conta própria (impreciso, podia pegar uma
+# autorização de mensagens atrás por engano): "AUTORIZO-TRAVA:" (bypass
+# geral, qualquer gancho), a frase de cada portão declarado (peça 7, só
+# aquele portão), a frase de sobrescrever branch protegida (peça 8), e
+# a marca de "pergunta já feita" (ver mais abaixo). Autorização geral
+# rejeita o caso em que o texto depois de "AUTORIZO-TRAVA:" é só o
+# placeholder do exemplo ("<motivo>", sem nada real escrito) -- ver
+# comentário mais abaixo.
 #
 # Todo bilhete é apagado a cada mensagem nova, tenha ou não a frase
 # correspondente -- uma autorização vale só pra tentativa imediata,
-# nunca fica "pendurada" indefinidamente.
+# nunca fica "pendurada" indefinidamente. O texto de confirmação sai
+# como aviso (saida_aviso "mensagem-da-pessoa", lib/common.sh).
 
 source "$(dirname "$0")/lib/common.sh"
 source "$(dirname "$0")/lib/convencao.sh"
 read_input
 
-PROMPT=$(hook_user_prompt)
+PROMPT=$(entrada mensagem-da-pessoa)
 
 # Achado ao vivo nesta rodada: uma mensagem que só CITA a frase
 # "AUTORIZO-TRAVA: <motivo>." -- por exemplo, colando o texto de um
@@ -61,18 +61,18 @@ if echo "$PROMPT" | grep -q "AUTORIZO-TRAVA:"; then
   # sem conteúdo" do placeholder, só com pontuação diferente.
   if echo "$RAZAO_LIMPA" | grep -qiE '^<[[:space:]]*motivo[[:space:]]*>' || echo "$RAZAO_LIMPA" | grep -qE '^\.{2,}'; then
     : > "$AUTH_FILE"
-    log_override "user_prompt_submit" "IGNORADO -- sem motivo real escrito: $MOTIVO"
+    log_override "mensagem-da-pessoa" "IGNORADO -- sem motivo real escrito: $MOTIVO"
   else
     echo "$MOTIVO" > "$AUTH_FILE"
-    log_override "user_prompt_submit" "$MOTIVO"
-    echo "Autorização registrada para esta mensagem: $MOTIVO"
+    log_override "mensagem-da-pessoa" "$MOTIVO"
+    saida_aviso "mensagem-da-pessoa" "Autorização registrada para esta mensagem: $MOTIVO"
   fi
 else
   : > "$AUTH_FILE"
 fi
 
 # Exceção própria, separada de AUTORIZO-TRAVA de propósito --
-# dispatch_pretooluse.sh, seção 3b (antigo pre_git_rules.sh), pontos 1
+# antes-da-acao.sh, seção 3b (antigo pre_git_rules.sh), pontos 1
 # e 1b (reescrever histórico ou commitar direto numa branch protegida,
 # peça 8 de lib/convencao.sh) nunca aceitam AUTORIZO-TRAVA: é a ação
 # mais difícil de desfazer deste projeto (reescrever/commitar direto
@@ -100,11 +100,11 @@ if echo "$PROMPT" | grep -Eq "$FRASE_DM"; then
   RAZAO_DM=$(echo "$MOTIVO_DM" | sed -E "s/^${FRASE_DM}[[:space:]]*//")
   if echo "$RAZAO_DM" | grep -qiE '^<[[:space:]]*motivo[[:space:]]*>' || echo "$RAZAO_DM" | grep -qE '^\.{2,}'; then
     : > "${CONFIRM_DIR}/sobrescrever-branch-protegida"
-    log_override "user_prompt_submit" "IGNORADO -- sem motivo real escrito (sobrescrever branch protegida): $MOTIVO_DM"
+    log_override "mensagem-da-pessoa" "IGNORADO -- sem motivo real escrito (sobrescrever branch protegida): $MOTIVO_DM"
   else
     echo "$MOTIVO_DM" > "${CONFIRM_DIR}/sobrescrever-branch-protegida"
-    log_override "user_prompt_submit" "SOBRESCREVER BRANCH PROTEGIDA: $MOTIVO_DM"
-    echo "Autorização registrada para ESTA mensagem (reescrever histórico ou commitar direto em branch protegida): $MOTIVO_DM"
+    log_override "mensagem-da-pessoa" "SOBRESCREVER BRANCH PROTEGIDA: $MOTIVO_DM"
+    saida_aviso "mensagem-da-pessoa" "Autorização registrada para ESTA mensagem (reescrever histórico ou commitar direto em branch protegida): $MOTIVO_DM"
   fi
 else
   : > "${CONFIRM_DIR}/sobrescrever-branch-protegida"
@@ -142,7 +142,7 @@ while IFS= read -r par; do
   frase_regex=$(echo "$frase" | sed -E 's/, /,? */g')
   if echo "$PROMPT" | grep -qiE "$frase_regex"; then
     echo "confirmado" > "$arquivo"
-    log_override "user_prompt_submit" "$frase"
+    log_override "mensagem-da-pessoa" "$frase"
   else
     : > "$arquivo"
   fi

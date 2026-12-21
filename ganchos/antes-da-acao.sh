@@ -1,73 +1,112 @@
 #!/bin/bash
-# dispatch_pretooluse.sh -- evento: PreToolUse, matcher: "*"
+# antes-da-acao.sh -- momento: antes de cada ação da IA (qualquer ação).
 #
-# UNICO arquivo deste sistema de sete pecas que fala com o Claude Code
-# (ou qualquer outra ferramenta que adote convencao equivalente de
-# evento+JSON na entrada padrao) para o momento PreToolUse. Nenhuma
-# peca (lib/convencao.sh) nem a logica de regra abaixo sabe que o
-# Claude Code existe -- a forma real do JSON de entrada so e conhecida
-# pelos tradutores hook_* de lib/common.sh (decisions/0058); este
-# arquivo so chama esses nomes genericos e decide o que rodar.
+# Nenhuma peça (lib/convencao.sh) nem a lógica de regra abaixo conhece
+# ferramenta de IA: cada dado da ação chega por entrada() e o tipo da
+# ação por $ACAO (lib/common.sh), sempre pelo que o projeto declarou no
+# bloco "chamada" (decisions/0066).
 #
-# Cada secao roda dentro de uma subshell -- um "exit" dentro dela
-# (block(), lib/common.sh) so termina aquela secao; o despachante
-# confere o codigo de saida logo depois e para na primeira que
-# bloquear, exit $EC propagando pro Claude Code, replicando "a
-# primeira trava que bloqueia, bloqueia" que existia com varios
-# ganchos encadeados no settings.json.
+# Cada seção roda dentro de uma subshell -- um "exit" dentro dela
+# (block(), lib/common.sh) só termina aquela seção; o despachante
+# confere o código de saída logo depois e para na primeira que
+# bloquear, propagando o código de saída a quem chamou o gancho: a
+# primeira trava que bloqueia, bloqueia.
 #
-# Cobre TUDO que hoje dispara em PreToolUse neste modulo -- nao so as
-# sete pecas: leitura obrigatoria, guarda de busca ampla, seguranca de
-# edicao, higiene de commit, regras de git/gh, revisao/descricao de PR
-# e checagem de preview. Nenhum arquivo separado continua ligado direto
-# no settings.json pra este evento.
+# Cobre tudo que roda antes de uma ação: leitura obrigatória, guarda de
+# busca ampla, segurança de edição, higiene de commit, regras de
+# git/gh, revisão/descrição de PR e checagem de preview.
 
 source "$(dirname "$0")/lib/common.sh"
 source "$(dirname "$0")/lib/convencao.sh"
 read_input
 
-TOOL_NAME=$(hook_tool_name)
-COMMAND=$(hook_command)
+COMMAND=$(entrada comando)
 
 # ===================================================================
-# SECAO 1 -- leitura manual obrigatoria (peca 1). Roda pra TODA
-# ferramenta -- equivalente ao antigo matcher "*" de
-# pre_mandatory_reading_guard.sh.
+# SECAO 0 -- padroes declarados sobre a acao (peca 5): o nome da acao
+# (superficie=acao) e o comando de terminal (superficie=comando, pra
+# toda acao que traga o dado "comando"). Qual acao ou comando e
+# proibido, ou so pede confirmacao (acao=perguntar), e sempre
+# declaracao do projeto hospedeiro. Todo padrao e conferido: uma
+# confirmacao pendente nunca pula um padrao que bloqueia; ela so sai no
+# fim, se nada bloquear. Roda antes de tudo, pra toda acao.
 # ===================================================================
 (
-TRANSCRIPT=$(hook_transcript_path)
+# Pasta onde o comando roda -- usada por valor=@git-status-limpo (ex.:
+# exigir pasta limpa ao abrir PR, decisions/0063).
+CONVENCAO_CWD=$(normalize_path "$(entrada pasta-atual)")
+export CONVENCAO_CWD
 
-ensure_worktree_links "$(hook_cwd)"
+PERGUNTA_PENDENTE=""
+conferir_padroes() {
+  local superficie="$1" texto="$2" padrao_id linha motivo
+  [[ -z "$texto" ]] && return 0
+  while IFS= read -r padrao_id; do
+    [[ -z "$padrao_id" ]] && continue
+    padrao_checar "$padrao_id" "$texto" && continue
+    linha=$(padrao_linha_por_id "$padrao_id")
+    motivo=$(padrao_campo "$linha" "motivo")
+    [[ -z "$motivo" ]] && motivo="esta ação bate com o padrão '$padrao_id', declarado no arquivo de instruções do projeto."
+    if [[ "$(padrao_campo "$linha" "acao")" == "perguntar" ]]; then
+      is_authorized && continue
+      [[ -z "$PERGUNTA_PENDENTE" ]] && PERGUNTA_PENDENTE="$motivo"
+      continue
+    fi
+    padrao_aplicar "$padrao_id" "$texto" && continue
+    if padrao_absoluto "$padrao_id"; then
+      block "padrão '$padrao_id'" "$motivo Sem exceção, não é autorizável."
+    else
+      block "padrão '$padrao_id'" "$motivo Se isso for engano, use AUTORIZO-TRAVA: <motivo>."
+    fi
+  done < <(padrao_ids_por_superficie "$superficie")
+}
 
-if [[ "$TOOL_NAME" == "TodoWrite" ]]; then
+conferir_padroes "acao" "$ACAO_NOME"
+conferir_padroes "comando" "$COMMAND"
+[[ -n "$PERGUNTA_PENDENTE" ]] && saida_perguntar "$PERGUNTA_PENDENTE"
+
+exit 0
+)
+EC=$?; [[ $EC -ne 0 ]] && exit $EC
+
+# ===================================================================
+# SECAO 1 -- leitura manual obrigatoria (peca 1). Roda pra TODA acao.
+# ===================================================================
+(
+TRANSCRIPT=$(entrada registro-da-conversa)
+
+
+if [[ "$ACAO" == "livre" ]]; then
   exit 0
 fi
 
-# Assistente (subagente ou verificador tipo agent) so lendo: leitura
+# Assistente (chamado pela IA principal, ou verificador de julgamento) so lendo: leitura
 # obrigatoria, leitura parcial e a pergunta de fluxo=sim sao regra de
 # quem trabalha na sessao principal, nunca de quem so confere uma parte
 # -- ler nao muda nada (decisions/0067). Tudo que muda arquivo, e todo
 # comando, continua passando pelas mesmas travas.
-if [[ -n "$(hook_agent_id)" && "$TOOL_NAME" =~ ^(Read|Grep|Glob)$ ]]; then
+if [[ -n "$(entrada assistente)" && "$ACAO" =~ ^(ler|buscar)$ ]]; then
   exit 0
 fi
-# O comando da cadeia do fluxo deste modulo (scripts/cadeia.sh) so le a
-# declaracao e o disco -- o julgamento de edicao de cada projeto chama
-# ele (decisions/0068). Passa so quando todo pedaco do comando e ele.
-if [[ -n "$(hook_agent_id)" && "$TOOL_NAME" == "Bash" ]]; then
+# Os comandos de consulta deste modulo (scripts/cadeia.sh,
+# scripts/consulta.sh) so leem a declaracao, o git e o disco -- o
+# julgamento de edicao de cada projeto e os assistentes de revisao
+# chamam eles (decisions/0068). Passa so quando todo pedaco do comando
+# e um deles.
+if [[ -n "$(entrada assistente)" && "$ACAO" == "terminal" ]]; then
   SO_CADEIA=true
   while IFS= read -r SEG; do
-    [[ "$SEG" =~ ^(bash[[:space:]]+)?[^[:space:]]*scripts/cadeia\.sh([[:space:]]|$) ]] || SO_CADEIA=false
+    [[ "$SEG" =~ ^(bash[[:space:]]+)?[^[:space:]]*scripts/(cadeia|consulta)\.sh([[:space:]]|$) ]] || SO_CADEIA=false
   done < <(comando_segmentos "$COMMAND")
   $SO_CADEIA && exit 0
 fi
 
-ALVO_FERRAMENTA="$(normalize_path "$(hook_file_path)")$(hook_command)$(normalize_path "$(hook_search_path)")$(hook_search_pattern)"
+ALVO_FERRAMENTA="$(normalize_path "$(entrada arquivo)")$(entrada comando)$(normalize_path "$(entrada busca-pasta)")$(entrada busca-padrao)"
 if command_touches_internal_tooling "$ALVO_FERRAMENTA"; then
   exit 0
 fi
 
-if [[ "$TOOL_NAME" == "Bash" ]]; then
+if [[ "$ACAO" == "terminal" ]]; then
   echo "$(date -u +%FT%TZ) ${COMMAND}" >> "$BASH_COMMAND_LOG"
   if echo "$COMMAND" | grep -Eq '\b(git|gh)\b'; then
     exit 0
@@ -75,19 +114,19 @@ if [[ "$TOOL_NAME" == "Bash" ]]; then
 fi
 
 if is_authorized; then
-  log_override "dispatch_pretooluse:leitura_obrigatoria" "$(authorized_reason)"
+  log_override "antes-da-acao:leitura_obrigatoria" "$(authorized_reason)"
   exit 0
 fi
 
 UNREAD_DOC=$(first_unread_mandatory_doc)
 
-if [[ "$TOOL_NAME" == "Read" ]]; then
-  REQUESTED_FILE=$(normalize_path "$(hook_file_path)")
+if [[ "$ACAO" == "ler" ]]; then
+  REQUESTED_FILE=$(normalize_path "$(entrada arquivo)")
 
-  CLAUDE_MD_PATH=$(normalize_path "$(instructions_file_path)")
+  DECLARACAO_PATH=$(normalize_path "$(instructions_file_path)")
   TRANSCRIPT_PATH=$(normalize_path "$TRANSCRIPT")
   if { [[ -n "$TRANSCRIPT_PATH" ]] && paths_equal "$REQUESTED_FILE" "$TRANSCRIPT_PATH"; } || \
-     { [[ -n "$CLAUDE_MD_PATH" ]] && paths_equal "$REQUESTED_FILE" "$CLAUDE_MD_PATH"; }; then
+     { [[ -n "$DECLARACAO_PATH" ]] && paths_equal "$REQUESTED_FILE" "$DECLARACAO_PATH"; }; then
     exit 0
   fi
 
@@ -95,15 +134,15 @@ if [[ "$TOOL_NAME" == "Read" ]]; then
     REQUESTED_BASENAME="${REQUESTED_FILE##*/}"
     IS_MANDATORY_DOC=false
     while IFS= read -r doc; do
-      paths_equal "$REQUESTED_FILE" "$doc" && { IS_MANDATORY_DOC=true; break; }
+      { paths_equal "$REQUESTED_FILE" "$doc" || paths_equal "$REQUESTED_FILE" "$(na_arvore_atual "$doc")"; } && { IS_MANDATORY_DOC=true; break; }
     done < <(mandatory_reading_doc_paths)
     if ! $IS_MANDATORY_DOC; then
-      block "Bloqueado: leitura manual obrigatória ainda não feita ('$UNREAD_DOC') -- enquanto sobrar documento da lista, só é permitido usar Read nesses documentos, nunca em outro arquivo primeiro (o arquivo de instruções do projeto exige a leitura deles antes de qualquer outra coisa, sem exceção). Leia '$UNREAD_DOC' antes de ler '$REQUESTED_BASENAME'. LEMBRETE PRA QUEM ESTÁ CONDUZINDO A IA: isso trava de verdade, sem negociação -- a IA deve te contar isso, em poucas palavras, e nunca tentar destravar sozinha. Só você decide se é engano (com AUTORIZO-TRAVA: <motivo>, digitado por você, nunca pela IA)."
+      block "Bloqueado: leitura manual obrigatória ainda não feita ('$UNREAD_DOC') -- enquanto sobrar documento da lista, só é permitido ler esses documentos, nunca em outro arquivo primeiro (o arquivo de instruções do projeto exige a leitura deles antes de qualquer outra coisa, sem exceção). Leia '$UNREAD_DOC' antes de ler '$REQUESTED_BASENAME'. LEMBRETE PRA QUEM ESTÁ CONDUZINDO A IA: isso trava de verdade, sem negociação -- a IA deve te contar isso, em poucas palavras, e nunca tentar destravar sozinha. Só você decide se é engano (com AUTORIZO-TRAVA: <motivo>, digitado por você, nunca pela IA)."
     fi
   fi
 
-  OFFSET_PARCIAL=$(hook_read_offset)
-  LIMIT_PARCIAL=$(hook_read_limit)
+  OFFSET_PARCIAL=$(entrada leitura-inicio)
+  LIMIT_PARCIAL=$(entrada leitura-limite)
   if [[ -n "$OFFSET_PARCIAL" || -n "$LIMIT_PARCIAL" ]]; then
     if ! leitura_valida "$REQUESTED_FILE"; then
       block "leitura parcial sem leitura completa" "leitura parcial de '$REQUESTED_FILE' sem leitura completa válida dele nesta sessão (uma leitura vale até a conversa ser resumida). Leia o arquivo inteiro primeiro. Se isso for engano, use AUTORIZO-TRAVA: <motivo>."
@@ -115,7 +154,7 @@ if [[ "$TOOL_NAME" == "Read" ]]; then
   # cada leitura e um evento novo. Caminho comparado relativo ao cwd,
   # mesma regra da secao 2. Escopo declarado em escopo-ignorado: nunca
   # casa artefato (lib/convencao.sh), entao nunca pergunta.
-  CWD_LEITURA=$(normalize_path "$(hook_cwd)")
+  CWD_LEITURA=$(normalize_path "$(entrada pasta-atual)")
   CAMINHO_REL_FLUXO="${REQUESTED_FILE#$CWD_LEITURA/}"
   MATCH_FLUXO=$(artefato_casar_caminho "$CAMINHO_REL_FLUXO")
   if [[ -n "$MATCH_FLUXO" ]]; then
@@ -129,7 +168,7 @@ if [[ "$TOOL_NAME" == "Read" ]]; then
 fi
 
 if [[ -n "$UNREAD_DOC" ]]; then
-  block "Bloqueado: leitura manual obrigatória ainda não feita ('$UNREAD_DOC') -- o arquivo de instruções do projeto exige isso antes de qualquer outra coisa, não só antes de código. Leia (via Read) os documentos da lista antes de usar '$TOOL_NAME'. LEMBRETE PRA QUEM ESTÁ CONDUZINDO A IA: isso trava de verdade, sem negociação -- a IA deve te contar isso, em poucas palavras, e nunca tentar destravar sozinha. Só você decide se é engano (com AUTORIZO-TRAVA: <motivo>, digitado por você, nunca pela IA)."
+  block "Bloqueado: leitura manual obrigatória ainda não feita ('$UNREAD_DOC') -- o arquivo de instruções do projeto exige isso antes de qualquer outra coisa, não só antes de código. Leia os documentos da lista, por inteiro, antes de usar '$ACAO_NOME'. LEMBRETE PRA QUEM ESTÁ CONDUZINDO A IA: isso trava de verdade, sem negociação -- a IA deve te contar isso, em poucas palavras, e nunca tentar destravar sozinha. Só você decide se é engano (com AUTORIZO-TRAVA: <motivo>, digitado por você, nunca pela IA)."
 fi
 
 exit 0
@@ -137,59 +176,13 @@ exit 0
 EC=$?; [[ $EC -ne 0 ]] && exit $EC
 
 # ===================================================================
-# SECAO 1b -- padroes declarados sobre comando de terminal (peca 5,
-# superficie=comando). Roda pra TODA ferramenta que aceite
-# tool_input.command -- reconhecida pelo proprio campo existir, nunca
-# por lista fixa de nome de ferramenta. Qual comando e proibido, ou so
-# pede confirmacao (acao=perguntar), e sempre declaracao do projeto
-# hospedeiro -- nenhum comando citado aqui.
+# SECAO 2 -- seguranca de edicao (pecas 2-7), so escrita e edicao.
 # ===================================================================
+if [[ "$ACAO" == "escrever" || "$ACAO" == "editar" ]]; then
 (
-[[ -z "$COMMAND" ]] && exit 0
-
-# Pasta onde o comando roda -- usada por valor=@git-status-limpo (ex.:
-# exigir pasta limpa ao abrir PR, decisions/0063).
-CONVENCAO_CWD=$(normalize_path "$(hook_cwd)")
-export CONVENCAO_CWD
-
-while IFS= read -r PADRAO_ID; do
-  [[ -z "$PADRAO_ID" ]] && continue
-  padrao_checar "$PADRAO_ID" "$COMMAND" && continue
-  PADRAO_LINHA=$(padrao_linha_por_id "$PADRAO_ID")
-  MOTIVO=$(padrao_campo "$PADRAO_LINHA" "motivo")
-  [[ -z "$MOTIVO" ]] && MOTIVO="este comando bate com o padrão '$PADRAO_ID', declarado no arquivo de instruções do projeto."
-  if [[ "$(padrao_campo "$PADRAO_LINHA" "acao")" == "perguntar" ]]; then
-    is_authorized && continue
-    jq -n --arg reason "$MOTIVO" '{
-      hookSpecificOutput: {
-        hookEventName: "PreToolUse",
-        permissionDecision: "ask",
-        permissionDecisionReason: $reason
-      }
-    }'
-    exit 0
-  fi
-  padrao_aplicar "$PADRAO_ID" "$COMMAND" && continue
-  if padrao_absoluto "$PADRAO_ID"; then
-    block "padrão '$PADRAO_ID'" "$MOTIVO Sem exceção, não é autorizável."
-  else
-    block "padrão '$PADRAO_ID'" "$MOTIVO Se isso for engano, use AUTORIZO-TRAVA: <motivo>."
-  fi
-done < <(padrao_ids_por_superficie "comando")
-
-exit 0
-)
-EC=$?; [[ $EC -ne 0 ]] && exit $EC
-
-# ===================================================================
-# SECAO 2 -- seguranca de edicao (pecas 2-7), so Write/Edit --
-# equivalente ao antigo pre_edit_safety.sh.
-# ===================================================================
-if [[ "$TOOL_NAME" == "Write" || "$TOOL_NAME" == "Edit" ]]; then
-(
-FILE_PATH=$(normalize_path "$(hook_file_path)")
-CWD=$(normalize_path "$(hook_cwd)")
-TRANSCRIPT=$(hook_transcript_path)
+FILE_PATH=$(normalize_path "$(entrada arquivo)")
+CWD=$(normalize_path "$(entrada pasta-atual)")
+TRANSCRIPT=$(entrada registro-da-conversa)
 
 REL_PATH="${FILE_PATH#$CWD/}"
 ARTEFATO_ID=""
@@ -200,12 +193,19 @@ if [[ -n "$FILE_PATH" ]]; then
 fi
 
 NEW_CONTENT=""
-if [[ "$TOOL_NAME" == "Write" ]]; then
-  NEW_CONTENT=$(hook_new_content)
-elif [[ "$TOOL_NAME" == "Edit" ]]; then
-  NEW_CONTENT=$(hook_new_string)
+if [[ "$ACAO" == "escrever" ]]; then
+  NEW_CONTENT=$(entrada conteudo-novo)
+elif [[ "$ACAO" == "editar" ]]; then
+  NEW_CONTENT=$(entrada trecho-novo)
 fi
 NEW_FRAGMENT="$NEW_CONTENT"
+
+# A pasta de estado do modulo (bloco "chamada", estado:) so e escrita
+# pelo proprio modulo -- nunca por uma escrita ou edicao da IA, com ou
+# sem autorizacao.
+if [[ -n "$FILE_PATH" ]] && [[ "$(path_key "$FILE_PATH")/" == "$(path_key "$STATE_DIR")/"* ]]; then
+  block "pasta de estado" "$FILE_PATH fica na pasta de estado do módulo de conformidade, que só o módulo escreve. Sem exceção, não é autorizável."
+fi
 
 # Itens absolutos (10/11, 17-bloqueio) rodam SEMPRE, antes do portão
 # geral de AUTORIZO-TRAVA abaixo -- nenhum deles pode ser pulado só
@@ -271,12 +271,12 @@ if [[ -n "$NEW_FRAGMENT" && -n "$ARTEFATO_ID" ]]; then
 fi
 
 if is_authorized; then
-  log_override "dispatch_pretooluse:edicao" "$(authorized_reason)"
+  log_override "antes-da-acao:edicao" "$(authorized_reason)"
   exit 0
 fi
 
 # 1) Reler antes de editar/sobrescrever.
-if [[ -n "$FILE_PATH" ]] && { [[ "$TOOL_NAME" == "Edit" ]] || { [[ "$TOOL_NAME" == "Write" ]] && [[ -f "$FILE_PATH" ]]; }; }; then
+if [[ -n "$FILE_PATH" ]] && { [[ "$ACAO" == "editar" ]] || { [[ "$ACAO" == "escrever" ]] && [[ -f "$FILE_PATH" ]]; }; }; then
   if ! leitura_valida "$FILE_PATH"; then
     block "releitura" "editando $FILE_PATH sem leitura completa válida dele nesta sessão (uma leitura vale até a conversa ser resumida). Leia antes de editar/sobrescrever. Se já leu de outro jeito, use AUTORIZO-TRAVA: <motivo>."
   fi
@@ -374,10 +374,10 @@ fi
 # 7/8) Sincronia de estado (peca 6).
 if [[ -n "$FILE_PATH" ]]; then
   OLD_TEXT_SYNC=""
-  if [[ "$TOOL_NAME" == "Write" ]]; then
+  if [[ "$ACAO" == "escrever" ]]; then
     [[ -f "$FILE_PATH" ]] && OLD_TEXT_SYNC=$(cat "$FILE_PATH" 2>/dev/null)
-  elif [[ "$TOOL_NAME" == "Edit" ]]; then
-    OLD_TEXT_SYNC=$(hook_old_string)
+  elif [[ "$ACAO" == "editar" ]]; then
+    OLD_TEXT_SYNC=$(entrada trecho-antigo)
   fi
   SINCRONIA_PENDENTE=$(sincronia_pendentes_para_arquivo "$REL_PATH" "$OLD_TEXT_SYNC" "$NEW_CONTENT" | head -n 1)
   if [[ -n "$SINCRONIA_PENDENTE" ]]; then
@@ -420,9 +420,9 @@ if [[ -n "$FILE_PATH" ]]; then
 fi
 
 # 18) Conteudo repetido entre documentos do mesmo escopo -- julgamento
-# de verdade, feito pelo gancho tipo "agent" ligado a Write|Edit no
-# settings.json (decisions/0060), nunca por script nem por subagente
-# chamado a mando de gancho. Nada a checar aqui.
+# de verdade, feito pelo julgamento de edicao que o projeto liga na
+# propria ferramenta de IA (decisions/0060), nunca por script. Nada a
+# checar aqui.
 
 exit 0
 )
@@ -431,13 +431,13 @@ fi
 
 # ===================================================================
 # SECAO 3 e 4 -- higiene de commit (peca 5/2/4/6/7, so "git commit") e
-# checagem de preview (peca 2, extensao comando=) -- ambas so Bash,
+# checagem de preview (peca 2, extensao comando=) -- ambas so terminal,
 # cada uma com auto-portao proprio (so agem se a condicao bater).
 # ===================================================================
-if [[ "$TOOL_NAME" == "Bash" ]]; then
+if [[ "$ACAO" == "terminal" ]]; then
 (
-CWD=$(hook_cwd)
-TRANSCRIPT=$(hook_transcript_path)
+CWD=$(entrada pasta-atual)
+TRANSCRIPT=$(entrada registro-da-conversa)
 
 if ! echo "$COMMAND" | grep -Eq '\bgit[[:space:]]+commit\b'; then
   exit 0
@@ -488,14 +488,14 @@ for f in $STAGED_FILES; do
 done
 
 if is_authorized; then
-  log_override "dispatch_pretooluse:commit" "$(authorized_reason)"
+  log_override "antes-da-acao:commit" "$(authorized_reason)"
   exit 0
 fi
 
 if ! is_internal_tooling_path "$CWD"; then
   UNREAD_DOC=$(first_unread_mandatory_doc)
   if [[ -n "$UNREAD_DOC" ]]; then
-    block "leitura obrigatória" "não encontrei rastro de leitura (via Read) de '$UNREAD_DOC' nesta sessão. Se isso for engano, use AUTORIZO-TRAVA: <motivo>."
+    block "leitura obrigatória" "não encontrei rastro de leitura completa de '$UNREAD_DOC' nesta sessão. Se isso for engano, use AUTORIZO-TRAVA: <motivo>."
   fi
 fi
 
@@ -603,14 +603,13 @@ EC=$?; [[ $EC -ne 0 ]] && exit $EC
 
 # -------------------------------------------------------------------
 # SECAO 3b -- regras de git (branch protegida/de integração/estável,
-# --no-ff, base do PR, etc.) -- equivalente a pre_git_rules.sh. Nome
-# de branch nunca fixo -- lido de branches_protegidas_linhas/
+# --no-ff, base do PR, etc.). Nome de branch nunca fixo -- lido de branches_protegidas_linhas/
 # branch_do_papel (peça 8, lib/convencao.sh), declarado no arquivo de
 # instruções do projeto hospedeiro.
 # -------------------------------------------------------------------
 (
-CWD=$(normalize_path "$(hook_cwd)")
-TRANSCRIPT=$(hook_transcript_path)
+CWD=$(normalize_path "$(entrada pasta-atual)")
+TRANSCRIPT=$(entrada registro-da-conversa)
 
 if ! echo "$COMMAND" | grep -Eq '\bgit\b|\bgh\b'; then
   exit 0
@@ -625,7 +624,7 @@ comando_reescreve_historico "$COMMAND" && IS_REWRITE=true
 
 if branch_e_protegida "$BRANCH" && $IS_REWRITE; then
   if confirmation_confirmed "sobrescrever-branch-protegida"; then
-    log_override "dispatch_pretooluse:git_rules" "reescrita de histórico em $BRANCH: $(cat "${CONFIRM_DIR}/sobrescrever-branch-protegida" 2>/dev/null)"
+    log_override "antes-da-acao:git_rules" "reescrita de histórico em $BRANCH: $(cat "${CONFIRM_DIR}/sobrescrever-branch-protegida" 2>/dev/null)"
   else
     block "reescrita de histórico" "reescrever histórico não é permitido em '$BRANCH' (branch protegida, declarada no arquivo de instruções) -- AUTORIZO-TRAVA não libera isso, de propósito (risco grande demais pra confirmação genérica de rotina). Só libera com a frase específica, escrita por você: AUTORIZO-SOBRESCREVER-BRANCH-PROTEGIDA: <motivo real>."
   fi
@@ -636,7 +635,7 @@ MERGE_EM_ANDAMENTO=false
 [[ -n "$GIT_DIR" && -f "$GIT_DIR/MERGE_HEAD" ]] && MERGE_EM_ANDAMENTO=true
 if branch_e_protegida "$BRANCH" && echo "$COMMAND" | grep -Eq '\bgit[[:space:]]+commit\b' && ! echo "$COMMAND" | grep -Eq '\bgit[[:space:]]+merge\b' && ! $MERGE_EM_ANDAMENTO; then
   if confirmation_confirmed "sobrescrever-branch-protegida"; then
-    log_override "dispatch_pretooluse:git_rules" "commit direto em $BRANCH: $(cat "${CONFIRM_DIR}/sobrescrever-branch-protegida" 2>/dev/null)"
+    log_override "antes-da-acao:git_rules" "commit direto em $BRANCH: $(cat "${CONFIRM_DIR}/sobrescrever-branch-protegida" 2>/dev/null)"
   else
     block "commit direto em branch protegida" "commit novo direto em '$BRANCH' (branch protegida) não é permitido -- AUTORIZO-TRAVA não libera isso, de propósito. '$BRANCH' só recebe conteúdo por 'git merge --no-ff', nunca por 'git commit' direto (branch protegida, declarada no arquivo de instruções). Se for mesmo necessário, só libera com a frase específica, escrita por você: AUTORIZO-SOBRESCREVER-BRANCH-PROTEGIDA: <motivo real>."
   fi
@@ -655,8 +654,8 @@ if [[ -n "$BRANCH_ESTAVEL" ]] && echo "$COMMAND" | grep -Eq '\bgh[[:space:]]+pr[
 fi
 
 # Remocao manual de worktree: roda o que o projeto declarou pra antes
-# de remover (peca 10, worktree: antes-de-remover) -- mesmo cuidado do
-# evento nativo WorktreeRemove (worktree_remove_cleanup.sh).
+# de remover (peca 10, worktree: antes-de-remover) -- mesmo cuidado de
+# remover-pasta-de-tarefa.sh.
 if echo "$COMMAND" | grep -Eq '\bgit[[:space:]]+worktree[[:space:]]+remove\b'; then
   WT_PATH=$(echo "$COMMAND" | sed -E 's#.*worktree[[:space:]]+remove[[:space:]]+##' | awk '{print $1}')
   if [[ "$WT_PATH" == /* ]]; then FULL_WT_PATH="$WT_PATH"; else FULL_WT_PATH="${CWD}/${WT_PATH}"; fi
@@ -664,7 +663,7 @@ if echo "$COMMAND" | grep -Eq '\bgit[[:space:]]+worktree[[:space:]]+remove\b'; t
 fi
 
 if is_authorized; then
-  log_override "dispatch_pretooluse:git_rules" "$(authorized_reason)"
+  log_override "antes-da-acao:git_rules" "$(authorized_reason)"
   exit 0
 fi
 
@@ -703,8 +702,7 @@ exit 0
 EC=$?; [[ $EC -ne 0 ]] && exit $EC
 
 # -------------------------------------------------------------------
-# SECAO 3c -- revisao e descricao de PR -- so "gh pr create" --
-# equivalente a pre_pr_review_check.sh + pre_pr_description_check.sh.
+# SECAO 3c -- revisao e descricao de PR -- so "gh pr create".
 # -------------------------------------------------------------------
 (
 if ! comando_tem_segmento 'gh[[:space:]]+pr[[:space:]]+create\b' "$COMMAND"; then
@@ -712,18 +710,18 @@ if ! comando_tem_segmento 'gh[[:space:]]+pr[[:space:]]+create\b' "$COMMAND"; the
 fi
 
 if is_authorized; then
-  log_override "dispatch_pretooluse:pr_review" "$(authorized_reason)"
+  log_override "antes-da-acao:pr_review" "$(authorized_reason)"
   exit 0
 fi
 
 if [[ "$(regra_git_campo "pr-exige-revisao")" == "sim" && -s "$EDIT_LOG" ]]; then
   LAST_EDIT=$(tail -n 1 "$EDIT_LOG" | awk '{print $1}')
   if [[ ! -s "$PR_REVIEW_LOG" ]]; then
-    block "revisão de PR faltando" "nenhuma revisão de PR (comando /revisar-pr) registrada nesta sessão -- rode /revisar-pr antes de abrir o PR. Se já revisou de outro jeito, use AUTORIZO-TRAVA: <motivo>."
+    block "revisão de PR faltando" "nenhuma revisão de PR (assistentes/revisar-pr.md, na pasta do módulo) registrada nesta sessão -- rode a revisão antes de abrir o PR. Se já revisou de outro jeito, use AUTORIZO-TRAVA: <motivo>."
   fi
   LAST_REVIEW=$(tail -n 1 "$PR_REVIEW_LOG" | awk '{print $1}')
   if [[ "$LAST_REVIEW" < "$LAST_EDIT" ]]; then
-    block "revisão de PR desatualizada" "a última revisão de PR (/revisar-pr) é anterior à última edição desta tarefa -- algo mudou depois da revisão. Rode /revisar-pr de novo, ou, se a mudança não afeta o que os revisores checam, use AUTORIZO-TRAVA: <motivo>."
+    block "revisão de PR desatualizada" "a última revisão de PR (assistentes/revisar-pr.md) é anterior à última edição desta tarefa -- algo mudou depois da revisão. Rode a revisão de novo, ou, se a mudança não afeta o que os revisores checam, use AUTORIZO-TRAVA: <motivo>."
   fi
 fi
 
@@ -731,7 +729,7 @@ fi
 # contra o cwd do proprio comando (resolve_path_string, lib/common.sh)
 # -- decisions/0059. Sem --body nem --body-file, nao ha corpo nenhum pra
 # seguir o modelo: bloqueia igual a corpo fora do modelo.
-CWD_PR=$(normalize_path "$(hook_cwd)")
+CWD_PR=$(normalize_path "$(entrada pasta-atual)")
 SOURCE_TEXT=""
 if echo "$COMMAND" | grep -Eq -- '--body-file\b'; then
   BODY_FILE_RAW=$(echo "$COMMAND" | sed -E 's/.*--body-file[[:space:]]+//' | awk '{print $1}')
@@ -758,7 +756,7 @@ fi
 MODELO_PR="$(git -C "$CWD_PR" rev-parse --show-toplevel 2>/dev/null)/.github/pull_request_template.md"
 # Sem modelo proprio do projeto, vale o do modulo, lido da pasta dele
 # (o projeto chama o modulo, nada copiado -- decisions/0066).
-[[ -f "$MODELO_PR" ]] || MODELO_PR="$(cd "$(dirname "$0")/../.." && pwd)/.github/pull_request_template.md"
+[[ -f "$MODELO_PR" ]] || MODELO_PR="$(cd "$(dirname "$0")/.." && pwd)/.github/pull_request_template.md"
 if [[ -f "$MODELO_PR" ]]; then
   while IFS= read -r heading; do
     heading="${heading%$'\r'}"
@@ -774,13 +772,13 @@ exit 0
 EC=$?; [[ $EC -ne 0 ]] && exit $EC
 
 (
-CWD=$(normalize_path "$(hook_cwd)")
+CWD=$(normalize_path "$(entrada pasta-atual)")
 
 CMD_ID=$(artefato_casar_comando "$COMMAND")
 [[ -z "$CMD_ID" ]] && exit 0
 
 if is_authorized; then
-  log_override "dispatch_pretooluse:preview" "$(authorized_reason)"
+  log_override "antes-da-acao:preview" "$(authorized_reason)"
   exit 0
 fi
 

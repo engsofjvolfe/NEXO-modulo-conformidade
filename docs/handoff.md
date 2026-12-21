@@ -4,7 +4,7 @@
 |---|---|
 | Módulo | Conformidade |
 | Documento | Handoff |
-| Versão | 0.38.0 |
+| Versão | 0.36.0 |
 | Data | 21-12-2026 |
 | Licença | Todos os direitos reservados — ver [LICENSE](../LICENSE) |
 
@@ -177,7 +177,7 @@
 - [decisions/0038-copia-substitui-atalho-de-pasta-para-hooks-e-agents.md](<../decisions/0038-copia-substitui-atalho-de-pasta-para-hooks-e-agents.md>) —
   `.claude/hooks`/`.claude/agents` voltam a ser cópia simples, nunca
   mais atalho de pasta.
-- `.claude/hooks/lib/convencao.sh` (novo) — sete peças genéricas de
+- `ganchos/lib/convencao.sh` (novo) — sete peças genéricas de
   convenção de projeto, ver
   [decisions/0039](<../decisions/0039-marcador-dedicado-descobre-arquivo-de-instrucoes-do-hospedeiro.md>)
   a
@@ -270,7 +270,8 @@
   passa a cobrir os dois alcances (repositório inteiro; módulo atual)
   num arquivo de agente só.
 - [decisions/0058-isolamento-do-formato-de-entrada-da-ferramenta-hospedeira.md](<../decisions/0058-isolamento-do-formato-de-entrada-da-ferramenta-hospedeira.md>) —
-  formato de entrada da ferramenta de IA isolado em tradutores `hook_*`.
+  formato de entrada da ferramenta de IA isolado em tradutores `hook_*`
+  (substituído por decisions/0066).
 - [decisions/0059-checagem-do-corpo-do-pr-tambem-via-body-file.md](<../decisions/0059-checagem-do-corpo-do-pr-tambem-via-body-file.md>) —
   corpo do PR conferido também quando vem de arquivo.
 - [decisions/0060-unificacao-das-duas-versoes-paralelas-do-modulo.md](<../decisions/0060-unificacao-das-duas-versoes-paralelas-do-modulo.md>) —
@@ -290,11 +291,16 @@
   revisores enxergam o trabalho ainda não salvo e usam a branch de
   integração declarada.
 - [decisions/0066-projeto-chama-o-modulo-nada-copiado.md](<../decisions/0066-projeto-chama-o-modulo-nada-copiado.md>) —
-  o projeto chama o módulo na pasta dele, nada copiado.
+  o projeto chama o módulo na pasta dele, nada copiado, e o módulo não
+  conhece ferramenta de IA nenhuma (interface própria, peça 12).
 - [decisions/0067-assistente-so-lendo-passa-pelas-travas-de-leitura.md](<../decisions/0067-assistente-so-lendo-passa-pelas-travas-de-leitura.md>) —
   assistente só lendo passa pelas travas de leitura.
 - [decisions/0068-leitura-vale-ate-o-resumo-e-a-cadeia-e-julgada-a-cada-edicao.md](<../decisions/0068-leitura-vale-ate-o-resumo-e-a-cadeia-e-julgada-a-cada-edicao.md>) —
   leitura vale até o resumo da conversa; cadeia julgada a cada edição.
+- [decisions/0069-vigias-do-git-acham-a-biblioteca-pela-propria-pasta.md](<../decisions/0069-vigias-do-git-acham-a-biblioteca-pela-propria-pasta.md>) —
+  vigias do git acham a biblioteca pela própria pasta.
+- [MANUAL.md](<../MANUAL.md>) — passo a passo curto pra ligar o
+  módulo a qualquer projeto e qualquer ferramenta de IA.
 - [findings.md](findings.md) — achados confirmados até agora.
 - [tasks.md, Em aberto](<tasks.md#em-aberto>) — pendências abertas,
   todas com data explícita, nunca "hoje" ou "esta sessão".
@@ -311,7 +317,7 @@ controle de versão; ver
   confirmação ao vivo numa sessão nova e instalação num segundo
   projeto hospedeiro. Quem for configurar um
   projeto hospedeiro pela primeira vez começa por
-  [GUIA-RAPIDO.md](<../GUIA-RAPIDO.md>), não por `COMO-USAR.md`
+  [MANUAL.md](<../MANUAL.md>), não por `COMO-USAR.md`
   (referência técnica completa).
 
 ## Controle de versão
@@ -354,6 +360,4 @@ controle de versão; ver
 | 0.33.0 | 19-12-2026 | Acrescentados ponteiros para decisions/0055 a 0057 e a armadilha nova de pitfalls.md; próximo passo reescrito -- o bloqueio real de gancho `agent` sob modo automático, nunca resolvido antes (só mitigado), foi resolvido de vez removendo todo gancho nativo desse tipo. | Resolução de [decisions/0055](<../decisions/0055-dependencia-de-escrita-distingue-de-dependencia-de-leitura.md>) a [decisions/0057](<../decisions/0057-ganchos-de-julgamento-restantes-chamam-subagente-real.md>) |
 | 0.34.0 | 20-12-2026 | Acrescentado ponteiro para a nota de acompanhamento de decisions/0057; contagem de assistentes corrigida de sete pra seis no próximo passo. | Unificação de `revisor-conteudo-duplicado.md` dentro de `revisor-referencias-cruzadas.md`, por dois alcances -- risco de divergência já registrado em decisions/0057 |
 | 0.35.0 | 21-12-2026 | Acrescentados ponteiros para decisions/0058 a 0061 e para findings.md; próximo passo reescrito. | Resolução de [decisions/0060](<../decisions/0060-unificacao-das-duas-versoes-paralelas-do-modulo.md>) e [decisions/0061](<../decisions/0061-nenhuma-regra-de-projeto-no-codigo-do-modulo.md>) |
-| 0.36.0 | 21-12-2026 | Acrescentados ponteiros para decisions/0062 a 0066; próximo passo sem a pendência dos dois alarmes falsos, já resolvida. | Resolução de [decisions/0062](<../decisions/0062-reescrita-de-historico-reconhecida-so-no-pedaco-git-do-comando.md>) a [decisions/0066](<../decisions/0066-projeto-chama-o-modulo-nada-copiado.md>) |
-| 0.37.0 | 21-12-2026 | Acrescentado ponteiro para decisions/0067; próximo passo sem a pendência dos verificadores, já resolvida. | Resolução de [decisions/0067](<../decisions/0067-assistente-so-lendo-passa-pelas-travas-de-leitura.md>) |
-| 0.38.0 | 21-12-2026 | Acrescentado ponteiro para decisions/0068; próximo passo sem pendência de desenho. | Resolução de [decisions/0068](<../decisions/0068-leitura-vale-ate-o-resumo-e-a-cadeia-e-julgada-a-cada-edicao.md>) |
+| 0.36.0 | 21-12-2026 | Acrescentados ponteiros para decisions/0062 a 0069; ponteiro de decisions/0066 cobre a interface própria do módulo, sem ferramenta de IA; ponteiro para `MANUAL.md`; próximo passo só com confirmação ao vivo e segundo projeto hospedeiro, e aponta o `MANUAL.md` pra quem configura um projeto pela primeira vez. | Resolução de [decisions/0062](<../decisions/0062-reescrita-de-historico-reconhecida-so-no-pedaco-git-do-comando.md>) a [decisions/0069](<../decisions/0069-vigias-do-git-acham-a-biblioteca-pela-propria-pasta.md>) |

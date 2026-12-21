@@ -303,6 +303,12 @@ tinha o mesmo problema -- pedido direto de quem conduz a sessão.
 inteiro (`*.md`) devolveu 29 documentos. Busca seguinte, por
 `\| Versão \|` nos mesmos arquivos, bateu nos 29 -- resultado esperado
 e inútil por si só, já que essa string aparece igual na linha de
+| 0.1.0 | 27-08-2026 | Criação inicial -- uma investigação registrada. | Criação inicial do módulo |
+| 0.2.0 | 28-08-2026 | Investigação nova registrada (falha aberta do filtro `if`, e observação separada sobre ganchos que parecem nunca rodar nesta sessão). | Teste isolado das checagens de emoji/esquema/licença/antes-e-depois movidas pro momento da edição |
+| 0.3.0 | 29-08-2026 | Investigação nova registrada (relato de outra sessão sobre falsos bloqueios; reprodução ao vivo do reset indevido da ficha no evento `resume`, com evidência em disco; correção da leitura obrigatória e do `AUTORIZO-TRAVA`; isenção de comandos `git`/`gh`). | Correção de falsos bloqueios reportados de outra sessão + pedido de janela de frescor maior |
+| 0.4.0 | 29-08-2026 | Investigação nova registrada (varredura dos 29 documentos do projeto com tabela "Controle de versão", pra achar quais dependiam do mesmo ponto cego do `pre-commit` achado em `MANUAL.md`). | Resolução de [decisions/0019](<../decisions/0019-deteccao-de-versao-subida-em-documento-so-com-changelog.md>) |
+| 0.5.0 | 21-12-2026 | Investigação nova registrada (dois alarmes falsos vistos ao vivo; trava de versão contra a regra da mesma tarefa; base e alcance dos revisores; cópias do módulo no projeto de origem). | Resolução de [decisions/0062](<../decisions/0062-reescrita-de-historico-reconhecida-so-no-pedaco-git-do-comando.md>) a [decisions/0069](<../decisions/0069-vigias-do-git-acham-a-biblioteca-pela-propria-pasta.md>) |
+
 título da própria tabela de changelog (`| Versão | Data | Alteração |
 Origem da alteração |`), presente em todo documento com essa tabela,
 tenha ele tabela de cabeçalho ou não. Distinção real feita por leitura

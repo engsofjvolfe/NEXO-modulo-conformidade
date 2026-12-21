@@ -22,11 +22,11 @@ Aceito.
 
 Achado em
 [findings.md](<../docs/findings.md#2026-12-21-trava-de-git-e-de-pr-liam-o-comando-inteiro-como-um-texto-so>):
-a seção 3b de `dispatch_pretooluse.sh` procurava `rebase`,
+a seção 3b de `antes-da-acao.sh` procurava `rebase`,
 `commit --amend`, `reset --hard`, `push --force` ou ` -f ` em qualquer
 ponto do comando inteiro, bastando a palavra `git` ou `gh` aparecer em
 algum lugar dele. Um comando que só lia o estado do repositório,
-terminado em `(test -f CLAUDE.md && wc -l CLAUDE.md)`, foi barrado
+terminado em `(test -f <arquivo> && wc -l <arquivo>)`, foi barrado
 numa branch protegida como reescrita de histórico. A mesma leitura
 deixava passar `git push origin main --force`, com a opção depois do
 destino. A seção 3c tratava qualquer texto contendo `gh pr create`
@@ -71,7 +71,7 @@ protegida quanto pra `reescrita-exige-investigacao:`); a seção 3c usa
   `git checkout -f` (passa), `git push origin main --force` (barra),
   `git push -uf`, `git -C <pasta> push -f`,
   `GIT_EDITOR=true git rebase --continue` (barram).
-- Teste pelo despachante inteiro (JSON fabricado, projeto de teste com
+- Teste pelo despachante inteiro (entrada fabricada, projeto de teste com
   branch protegida declarada), 10 casos, todos certos -- incluindo
   `echo "gh pr create"` (passa) e `gh pr create` sem corpo (continua
   barrando).

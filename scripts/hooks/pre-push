@@ -11,19 +11,17 @@
 # instalação, passo de configuração de proteção, e
 # configurar-protecao-branch.sh).
 
-HOST_PROJECT_DIR="$(git rev-parse --show-toplevel)"
-LIB_DIR="${HOST_PROJECT_DIR}/.claude/hooks/lib"
-# Projeto que chama os ganchos direto da pasta do modulo, sem copia
-# dentro dele, acha a biblioteca pelo marcador de instalacao
-# (.claude/conformidade-caminho, decisions/0036).
-MARCADOR_MODULO="${HOST_PROJECT_DIR}/.claude/conformidade-caminho"
-if [[ -f "$MARCADOR_MODULO" ]]; then
-  LIB_MARCADOR="${HOST_PROJECT_DIR}/$(head -n 1 "$MARCADOR_MODULO")/.claude/hooks/lib"
-  [[ -f "${LIB_MARCADOR}/common.sh" ]] && LIB_DIR="$LIB_MARCADOR"
-fi
+AQUI="$(git rev-parse --show-toplevel)"
+# A biblioteca mora na pasta do proprio modulo (core.hooksPath aponta
+# pra ca) -- achada pela propria localizacao deste vigia, em qualquer
+# pasta de trabalho do projeto (decisions/0069). A raiz do projeto e o
+# arquivo de declaracao vem do git do projeto (iniciar_pelo_git,
+# lib/convencao.sh).
+LIB_DIR="$(cd "$(dirname "$0")/../../ganchos/lib" 2>/dev/null && pwd)"
 if [[ -f "${LIB_DIR}/common.sh" && -f "${LIB_DIR}/convencao.sh" ]]; then
   source "${LIB_DIR}/common.sh"
   source "${LIB_DIR}/convencao.sh"
+  iniciar_pelo_git "$AQUI"
 fi
 
 remote="$1"

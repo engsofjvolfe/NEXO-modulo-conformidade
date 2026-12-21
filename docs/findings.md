@@ -1070,6 +1070,26 @@ registrado. `scripts/instalar.sh` e `session_start_sync_modulo.sh`
 copiavam esses arquivos pra dentro do projeto. Resolvido por
 [decisions/0066](<../decisions/0066-projeto-chama-o-modulo-nada-copiado.md>).
 
+### 2026-12-21-vigias-do-git-sem-efeito-nas-pastas-de-trabalho-de-tarefa
+
+**Confirmado por:** leitura de código.
+
+*Em resumo:* os vigias do git que protegem as branches declaradas
+(antes de enviar e antes de um rebase) deixavam passar, sem aviso,
+envio forçado e rebase de branch protegida feitos de dentro de uma
+pasta de trabalho de tarefa.
+
+*Em detalhe técnico:* `scripts/hooks/pre-push` e `pre-rebase` buscavam
+a biblioteca em `.claude/hooks/lib` do projeto ou pelo marcador
+`.claude/conformidade-caminho`. Com o projeto chamando o módulo sem
+cópia ([decisions/0066](<../decisions/0066-projeto-chama-o-modulo-nada-copiado.md>)),
+só o marcador acha a biblioteca, e ele só chega a uma pasta de trabalho
+nova se o projeto o listar entre os arquivos ligados a ela -- o projeto
+de origem não lista. Sem a biblioteca, `branch_e_protegida` não existe
+e os dois vigias saem com sucesso. Repetido num projeto de teste
+genérico, de dentro de uma pasta de trabalho sem o marcador. Resolvido
+por [decisions/0069](<../decisions/0069-vigias-do-git-acham-a-biblioteca-pela-propria-pasta.md>).
+
 ## Controle de versão
 
 | Versão | Data | Alteração | Origem da alteração |
@@ -1093,4 +1113,4 @@ copiavam esses arquivos pra dentro do projeto. Resolvido por
 | 0.21.0 | 19-12-2026 | Achado novo registrado: os quatro ganchos `agent` citavam caminho fixo de instalação do próprio módulo (`modulos/conformidade/`), incompatível com decisions/0036. | Resolução de [decisions/0051](<../decisions/0051-ganchos-de-julgamento-e-revisores-de-pr-descobrem-convencao-em-tempo-de-execucao.md>) |
 | 0.22.0 | 19-12-2026 | Achado novo registrado: hardcode de `develop`/`main`/`CLAUDE.md` ia muito além do lembrete de `SessionStart` -- mais oito arquivos afetados. | Resolução de [decisions/0053](<../decisions/0053-branch-protegida-por-papel-substitui-nome-fixo.md>) |
 | 0.23.0 | 21-12-2026 | Quatro achados novos: duas versões paralelas do módulo; verificadores `agent` barrados pelas travas do próprio módulo; frescor por tamanho do arquivo da conversa expirando cedo demais; comando antes de remover worktree que nunca rodava no projeto de origem. | Resolução de [decisions/0060](<../decisions/0060-unificacao-das-duas-versoes-paralelas-do-modulo.md>) e [decisions/0061](<../decisions/0061-nenhuma-regra-de-projeto-no-codigo-do-modulo.md>) |
-| 0.24.0 | 21-12-2026 | Cinco achados novos: trava de git e de PR lendo o comando inteiro como um texto só; entrega com repositório limpo disparando por palavra comum; trava de versão exigindo versão nova dentro da mesma tarefa; revisores usando a branch padrão do remoto como base; cópias do módulo dentro do projeto de origem e revisores ausentes nele. | Resolução de [decisions/0062](<../decisions/0062-reescrita-de-historico-reconhecida-so-no-pedaco-git-do-comando.md>) a [decisions/0066](<../decisions/0066-projeto-chama-o-modulo-nada-copiado.md>) |
+| 0.24.0 | 21-12-2026 | Seis achados novos: trava de git e de PR lendo o comando inteiro como um texto só; entrega com repositório limpo disparando por palavra comum; trava de versão exigindo versão nova dentro da mesma tarefa; revisores usando a branch padrão do remoto como base; cópias do módulo dentro do projeto de origem e revisores ausentes nele; vigias do git sem efeito nas pastas de trabalho de tarefa. | Resolução de [decisions/0062](<../decisions/0062-reescrita-de-historico-reconhecida-so-no-pedaco-git-do-comando.md>) a [decisions/0069](<../decisions/0069-vigias-do-git-acham-a-biblioteca-pela-propria-pasta.md>) |

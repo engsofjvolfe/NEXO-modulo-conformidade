@@ -5,12 +5,12 @@
 | Licença | Todos os direitos reservados — ver [LICENSE](LICENSE) |
 
 Guia rápido de todas as frases que destravam algum bloqueio automático
-deste módulo (`.claude/hooks/`) — o que cada uma libera, e quando
+deste módulo (`ganchos/`) — o que cada uma libera, e quando
 usar cada uma. Só duas frases são do próprio módulo; todas as outras
 são declaradas por cada projeto, no próprio arquivo de declaração.
 
-Sempre digitadas por você, no chat, nunca pelo Claude — nenhuma delas
-é reconhecida se vier de dentro de uma ferramenta que o Claude chama
+Sempre digitadas por você, na sua mensagem, nunca pela IA — nenhuma
+delas é reconhecida se vier de dentro de uma ação que a IA executa
 (um comando, o conteúdo de um arquivo). Cada uma vale só pra sua
 mensagem imediata: se a mensagem seguinte não repetir a frase, o
 bloqueio volta a valer normalmente, sem ficar "pendurado" de uma
@@ -38,7 +38,7 @@ frase própria, listada abaixo, resolve esses dois pontos.
 | Frase | Quando aparece | O que ela libera |
 |---|---|---|
 | `AUTORIZO-TRAVA: <motivo real>` | Qualquer gancho bloqueando, de qualquer tipo — exceto os pontos de branch protegida e os padrões declarados com `absoluto=sim`. | Libera esse gancho específico, só pra essa tentativa — bypass geral, não muda nenhuma regra pra sempre. |
-| `AUTORIZO-SOBRESCREVER-BRANCH-PROTEGIDA: <motivo real>` | `dispatch_pretooluse.sh`, seção 3b — reescrever histórico (`rebase`, `commit --amend`, `reset --hard`, `push --force`) ou `git commit` direto numa branch declarada protegida. | Libera só esses dois pontos, só pra essa tentativa — nunca libera o resto do gancho nem qualquer outra trava. |
+| `AUTORIZO-SOBRESCREVER-BRANCH-PROTEGIDA: <motivo real>` | `ganchos/antes-da-acao.sh`, seção 3b — reescrever histórico (`rebase`, `commit --amend`, `reset --hard`, `push --force`) ou `git commit` direto numa branch declarada protegida. | Libera só esses dois pontos, só pra essa tentativa — nunca libera o resto do gancho nem qualquer outra trava. |
 | Frase declarada em `frase-sobrescrever:` (peça 8) | Mesmo ponto da linha acima. | Mesmo efeito da frase acima — sinônimo escolhido pelo projeto. |
 | Frase declarada em `confirmacao=` de cada `portao:` (peça 7) | Quando o portão daquele projeto dispara (pergunta declarada em `pergunta=`). | Confirma só aquele portão, só pra essa mensagem. |
 
@@ -49,4 +49,4 @@ frase própria, listada abaixo, resolve esses dois pontos.
 | 0.1.0 | 29-08-2026 | Criação — tabela com as seis frases de confirmação/`AUTORIZO-TRAVA` reconhecidas, quando cada uma aparece e o que libera. | Pedido direto, depois de confusão ao vivo sobre o formato exato de cada frase |
 | 0.2.0 | 18-12-2026 | Acrescentada `AUTORIZO-SOBRESCREVER-DEVELOP-OU-MAIN`, exceção própria pros dois pontos de `pre_git_rules.sh` que nunca aceitaram `AUTORIZO-TRAVA`. | Resolução de decisions/0037 |
 | 0.3.0 | 19-12-2026 | `AUTORIZO-SOBRESCREVER-DEVELOP-OU-MAIN` renomeada pra `AUTORIZO-SOBRESCREVER-BRANCH-PROTEGIDA` -- a frase em si não cita mais nome de branch, que passa a vir só da declaração no arquivo de instruções (peça 8). | Resolução de decisions/0053 |
-| 0.4.0 | 21-12-2026 | Frases de confirmação de cada projeto saem da tabela -- passam a ser só as declaradas por ele (`confirmacao=` de cada portão, `frase-sobrescrever:`); ficam as duas frases do próprio módulo. | Resolução de [decisions/0061](<decisions/0061-nenhuma-regra-de-projeto-no-codigo-do-modulo.md>) |
+| 0.4.0 | 21-12-2026 | Frases de confirmação de cada projeto saem da tabela -- passam a ser só as declaradas por ele (`confirmacao=` de cada portão, `frase-sobrescrever:`); ficam as duas frases do próprio módulo; ganchos citados pela pasta `ganchos/`. | Resolução de [decisions/0061](<decisions/0061-nenhuma-regra-de-projeto-no-codigo-do-modulo.md>) |
