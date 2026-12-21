@@ -1,7 +1,7 @@
 #!/bin/bash
 # lib/convencao.sh
 #
-# Sete peças genéricas de convenção de projeto -- o módulo nunca
+# Catorze peças genéricas de convenção de projeto -- o módulo nunca
 # conhece nome de pasta, nome de documento, quantidade ou ordem de
 # artefato, frase proibida, ou exemplo de projeto algum. Toda
 # declaração mora no arquivo de instruções do projeto hospedeiro
@@ -1172,6 +1172,74 @@ julgamentos_para() {
       "$(convencao_primeiro_token "$linha")" "$(convencao_campo "$linha" "pergunta")" \
       "${glob:-todo arquivo}" "${exceto:-nenhum}" "$(convencao_campo "$linha" "contexto")"
   done < <(julgamentos_linhas)
+}
+
+# --- Peça 14 -- gabaritos de texto, por momento -----------------------
+#
+# Bloco: <!-- conformidade-gabaritos-inicio --> / -fim -->.
+#
+# gabarito: <momento> caminho=<arquivo> [secao=<regex>]
+#
+# momento (vocabulário fixo do mecanismo): commit (mensagem de commit),
+# pr (corpo do PR). caminho=: arquivo do projeto, relativo à pasta
+# principal do repositório (HOST_PROJECT_DIR) ou absoluto -- nunca um
+# caminho escrito no módulo, nunca procurado na pasta de trabalho da
+# tarefa. secao=: regex que reconhece, no gabarito, as linhas de título
+# de seção; cada uma precisa aparecer, literal, no texto do momento.
+# Sem gabarito declarado pro momento, nada aciona -- o módulo não guarda
+# gabarito nenhum (decisions/0070).
+
+gabarito_linha() {
+  local momento="$1" linha
+  while IFS= read -r linha; do
+    [[ -z "$linha" ]] && continue
+    [[ "$(convencao_primeiro_token "$linha")" == "$momento" ]] && { echo "$linha"; return 0; }
+  done < <(instructions_section "gabaritos" | tr -d '\r' | grep -E '^gabarito:')
+}
+
+# Caminho completo do gabarito declarado pro momento; vazio sem
+# declaração.
+gabarito_caminho() {
+  local rel
+  rel=$(normalize_path "$(convencao_campo "$(gabarito_linha "$1")" "caminho")")
+  [[ -z "$rel" ]] && return 0
+  if [[ "$rel" == /* || "$rel" =~ ^[A-Za-z]:/ ]]; then
+    echo "$rel"
+  else
+    resolve_path_string "$HOST_PROJECT_DIR" "$rel"
+  fi
+}
+
+# Linhas de título de seção do gabarito do momento (as que batem com
+# secao=), uma por linha; vazio sem secao= declarado ou sem o arquivo.
+gabarito_secoes() {
+  local momento="$1" arquivo regex
+  regex=$(convencao_campo "$(gabarito_linha "$momento")" "secao")
+  [[ -z "$regex" ]] && return 0
+  arquivo=$(gabarito_caminho "$momento")
+  [[ -f "$arquivo" ]] || return 0
+  tr -d '\r' < "$arquivo" | grep -E -- "$regex"
+}
+
+# Primeira condição que falta pro momento, contra o texto dele (a
+# mensagem do commit, o corpo do PR). Stdout, uma linha:
+# "ausente <arquivo>" | "sem-leitura <arquivo>" | "sem-secao <linha>";
+# vazio se tudo certo, ou sem gabarito declarado pro momento. Leitura
+# válida (lib/common.sh) do arquivo da pasta principal ou do mesmo
+# arquivo na árvore onde a sessão trabalha.
+gabarito_pendencia() {
+  local momento="$1" texto="$2" arquivo secao
+  arquivo=$(gabarito_caminho "$momento")
+  [[ -z "$arquivo" ]] && return 0
+  [[ -f "$arquivo" ]] || { echo "ausente $arquivo"; return 0; }
+  if ! leitura_valida "$(na_arvore_atual "$arquivo")" && ! leitura_valida "$arquivo"; then
+    echo "sem-leitura $arquivo"
+    return 0
+  fi
+  while IFS= read -r secao; do
+    [[ -z "$secao" ]] && continue
+    printf '%s\n' "$texto" | grep -qF -- "$secao" || { echo "sem-secao $secao"; return 0; }
+  done < <(gabarito_secoes "$momento")
 }
 
 # Inicia o módulo pra quem não é chamado pela ferramenta de IA (vigias

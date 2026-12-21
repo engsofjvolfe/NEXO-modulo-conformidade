@@ -4,7 +4,7 @@
 |---|---|
 | Módulo | Conformidade |
 | Documento | Concept |
-| Versão | 0.12.0 |
+| Versão | 0.13.0 |
 | Data | 21-12-2026 |
 | Licença | Todos os direitos reservados — ver [LICENSE](../LICENSE) |
 
@@ -90,19 +90,21 @@ solução técnica possível, listados em
 conhece nome de pasta, nome de documento, quantidade ou ordem de
 artefato, frase proibida, ou exemplo de projeto algum — todo esse dado
 é sempre declarado pelo projeto hospedeiro, nunca escrito dentro deste
-módulo. Treze peças genéricas cobrem qualquer convenção desse tipo:
+módulo. Catorze peças genéricas cobrem qualquer convenção desse tipo:
 artefato com template de caminho e dependência; ponteiro-só-aponta;
 último-da-sequência de um escopo; padrão exigido ou proibido num
 recorte de texto; sincronia de estado entre dois artefatos; portão de
 julgamento com pergunta e frase de confirmação livres; branch
 protegida, por papel; pendência resolvida que vira ponteiro; pasta de
 trabalho separada; lembretes; a chamada (como o projeto chama o
-módulo); julgamentos por IA; e a descoberta do próprio arquivo de declaração do projeto
+módulo); julgamentos por IA; gabaritos de texto (mensagem de commit,
+corpo de PR), que o projeto guarda e declara, sem nenhum gabarito
+dentro do módulo; e a descoberta do próprio arquivo de declaração do projeto
 hospedeiro, sem adivinhar nome de arquivo. Cada
 peça nasce de um ponto que antes tinha o dado do projeto escrito
 direto no código deste módulo — sintaxe completa, exemplos de uso e o
 mapeamento item a item com o código anterior em `COMO-USAR.md` e nas
-ADRs correspondentes (decisions/0039 a 0049, 0052 a 0054, 0061).
+ADRs correspondentes (decisions/0039 a 0049, 0052 a 0054, 0061, 0070).
 Projeto hospedeiro sem nenhuma declaração: nenhuma regra é aplicada —
 nem "nunca usar emoji", que também é declaração do projeto (ver
 `COMO-USAR.md`). O mesmo
@@ -223,3 +225,4 @@ completo: [decisions/0054](<../decisions/0054-mitigacao-da-lacuna-entre-portao-d
 | 0.10.0 | 19-12-2026 | Limites reconhecidos: limite de acesso a ferramenta no modo automático deixa de existir -- nenhum gancho nativo `agent` sobra no módulo; os dois papéis que ainda dependiam de segunda opinião de IA passam a chamar subagente real, nunca gancho nativo. Dois ganchos de julgamento (checador geral do `Stop`; termo técnico) removidos por inutilidade confirmada pelo condutor. Peça 2 ganha `depende-de-escrita=`, distinta de `depende-de=` (leitura). | Resolução de [decisions/0055](<../decisions/0055-dependencia-de-escrita-distingue-de-dependencia-de-leitura.md>) a [decisions/0057](<../decisions/0057-ganchos-de-julgamento-restantes-chamam-subagente-real.md>) |
 | 0.11.0 | 21-12-2026 | Junção das duas versões paralelas do módulo numa só: julgamento de edição volta a ser gancho tipo `agent`, sem leitura da conversa e sem subagente a mando de script; formato de entrada isolado em tradutores (`hook_*`); projeto hospedeiro só configura, nunca carrega o módulo; nenhuma regra de projeto fica no código -- peças 10 (pasta de trabalho) e 11 (lembretes) novas, vocabulário de padrões ampliado. | Resolução de [decisions/0060](<../decisions/0060-unificacao-das-duas-versoes-paralelas-do-modulo.md>) e [decisions/0061](<../decisions/0061-nenhuma-regra-de-projeto-no-codigo-do-modulo.md>) |
 | 0.12.0 | 21-12-2026 | Escopo: o projeto chama o módulo na pasta dele, nada copiado, e o módulo não conhece ferramenta de IA nenhuma -- o projeto declara como a ferramenta dele entrega cada dado e recebe cada aviso (peça 12, `chamada`), e só chama os ganchos no próprio arquivo dele; todo gancho é do módulo, inclusive o juiz das perguntas que o projeto declara (peça 13); declaração e estado ficam na pasta principal do repositório, nada em cada worktree. Limites reconhecidos: assistente só lendo passa pelas travas de leitura; a coerência do texto novo com a cadeia do fluxo é conferida a cada edição, nunca pela memória da IA. | Resolução de [decisions/0062](<../decisions/0062-reescrita-de-historico-reconhecida-so-no-pedaco-git-do-comando.md>) a [decisions/0069](<../decisions/0069-vigias-do-git-acham-a-biblioteca-pela-propria-pasta.md>) |
+| 0.13.0 | 21-12-2026 | Escopo: catorze peças -- gabaritos de texto (mensagem de commit, corpo de PR) guardados e declarados pelo projeto, sem nenhum gabarito nem caminho de gabarito dentro do módulo. | Resolução de [decisions/0070](<../decisions/0070-gabaritos-de-commit-e-de-pr-declarados-pelo-projeto.md>) |
