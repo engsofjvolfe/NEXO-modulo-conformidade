@@ -96,16 +96,26 @@ declarou.
 
 ## Método -- alcance "repositório inteiro"
 
-1. Se a branch de integração do projeto já veio informada no prompt
-   que te chamou, use ela. Caso contrário (chamado sozinho, fora do
-   `/revisar-pr`), descubra com
-   `git symbolic-ref --short refs/remotes/origin/HEAD` (tirando o
-   prefixo `origin/`); se isso falhar, pergunte explicitamente qual é
-   a branch de integração -- nunca assuma `develop`, `main` ou
-   qualquer outro nome.
-2. Rode `git diff <base>...HEAD --stat` (ou o intervalo já informado
-   no prompt que te chamou) pra saber quais arquivos mudaram. Leia
-   cada um por completo.
+1. Se a branch de integração e a lista de arquivos desta tarefa já
+   vieram informadas no prompt que te chamou, use as duas. Caso
+   contrário (chamado sozinho, fora do `/revisar-pr`), descubra as duas
+   pela biblioteca do módulo -- a branch de integração declarada pelo
+   projeto (sem declaração, a branch padrão do remoto) e todo arquivo
+   que a tarefa mexeu, já salvo em commit ou ainda não (a revisão roda
+   antes do commit, decisions/0065):
+
+   ```bash
+   PROJ="${CLAUDE_PROJECT_DIR:-$(git rev-parse --show-toplevel)}"; export HOST_PROJECT_DIR="$PROJ"
+   LIB="$PROJ/.claude/hooks/lib"; M="$PROJ/.claude/conformidade-caminho"; [ -f "$M" ] && [ -f "$PROJ/$(head -n 1 "$M")/.claude/hooks/lib/common.sh" ] && LIB="$PROJ/$(head -n 1 "$M")/.claude/hooks/lib"
+   source "$LIB/common.sh" 2>/dev/null; source "$LIB/convencao.sh" 2>/dev/null
+   AQUI="$(git rev-parse --show-toplevel)"
+   branch_integracao_da_tarefa "$AQUI"
+   tarefa_arquivos_alterados "$AQUI"
+   ```
+
+   Se a branch de integração vier vazia, pergunte explicitamente qual
+   é -- nunca assuma `develop`, `main` ou qualquer outro nome.
+2. Leia por completo cada arquivo da lista da tarefa (passo 1).
 3. Para cada trecho novo/alterado -- decisão nova, mudança em
    documento de requisito ou de arquitetura de um módulo, entrada nova
    em achados ou armadilhas, item novo de pendência -- identifique o

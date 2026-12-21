@@ -24,26 +24,28 @@ um lugar, não repetir a explicação inteira de novo". Sem essa
 conversa, ela não sabe nada disso — e não é ela quem decide o que é
 regra: isso é sempre você quem escreve.
 
-## Passo 1 — copiar a pasta
+## Passo 1 — deixar a pasta da ferramenta onde ela está
 
-Copie esta pasta inteira (a ferramenta toda) pra dentro do seu
-projeto, em qualquer lugar que você quiser. Não precisa ter um nome
-certo nem ficar num lugar certo.
+A ferramenta fica na pasta dela, em qualquer lugar do computador. Nada
+dela é copiado pra dentro do seu projeto: o seu projeto só ganha uma
+configuração que chama a ferramenta lá onde ela está.
 
 ## Passo 2 — rodar um comando, uma vez só
 
-Dentro da pasta principal do SEU projeto (não de dentro da cópia que
-você acabou de colocar lá), rode:
+Dentro da pasta principal do SEU projeto, rode o comando que está na
+pasta da ferramenta:
 
 ```
-caminho/ate/a/pasta/scripts/instalar.sh
+/caminho/da/ferramenta/scripts/instalar.sh
 ```
 
-(troque `caminho/ate/a/pasta` pelo lugar de verdade onde você copiou
-a pasta no passo 1). Isso prepara tudo sozinho. Depois disso, toda vez
-que você começar uma conversa nova com a IA no seu projeto, qualquer
-atualização futura desta ferramenta passa a valer automaticamente —
-você não precisa copiar nada de novo nem rodar esse comando outra vez.
+(troque `/caminho/da/ferramenta` pelo lugar de verdade onde a pasta da
+ferramenta está). Isso escreve, no seu projeto, só a configuração que
+liga a ferramenta. Depois, uma vez só, o Claude Code pede que você
+confie nas pastas: abra o Claude Code na pasta da ferramenta e aceite;
+depois abra no seu projeto e, se pedir, aceite e abra de novo.
+Qualquer atualização futura da ferramenta passa a valer sozinha,
+porque o seu projeto chama a pasta dela.
 
 ## Passo 3 — dizer onde fica o seu documento de regras
 

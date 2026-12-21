@@ -19,64 +19,47 @@ documentado aqui.
 
 Precisa de `bash` e `jq` instalados e disponíveis no terminal.
 
-`scripts/instalar.sh` (ver [Instalação](#instalação) abaixo) só foi
-testado no Windows (usa PowerShell pra criar o atalho de pasta) --
-funciona a partir do Git Bash. Em Linux/Mac, o mesmo resultado se
-consegue trocando o comando de criação de atalho por `ln -s` (link
-simbólico -- recurso equivalente, sem exigir privilégio especial nesses
-sistemas), mas isso ainda não está automatizado neste script.
-
 ## Instalação
 
-Dois passos, sem precisar editar nada dentro dos arquivos copiados:
+O projeto chama o módulo; nada do módulo é copiado pra dentro do
+projeto (ver
+[decisions/0066](<decisions/0066-projeto-chama-o-modulo-nada-copiado.md>)).
+O módulo fica na pasta dele, em qualquer lugar da máquina.
 
-1. Copiar este repositório inteiro pra dentro do projeto que vai
-   usá-lo, em QUALQUER caminho -- não existe caminho fixo nem
-   convenção obrigatória (não precisa, por exemplo, existir uma pasta
-   `modulos/` no projeto de destino). O nome da pasta copiada também é
-   livre.
-2. Da RAIZ do projeto hospedeiro (não de dentro da pasta copiada),
-   rodar, uma única vez, apontando pro script já copiado -- por
-   exemplo, se copiado pra `ferramentas/conformidade/`:
+1. Da RAIZ do projeto hospedeiro, rodar uma única vez, apontando pro
+   script na pasta do módulo:
 
    ```
-   ferramentas/conformidade/scripts/instalar.sh
+   /caminho/do/modulo/scripts/instalar.sh
    ```
 
-   Esse comando descobre e grava onde a pasta foi colocada (arquivo
-   `.claude/conformidade-caminho`), cria dois atalhos de pasta na raiz
-   do projeto (`.claude/hooks`, `.claude/agents`, apontando pro
-   conteúdo real dentro da pasta copiada -- editar um edita o outro,
-   sempre), copia o que não pode ser atalho de pasta
-   (`.claude/settings.json`, `.claude/skills/revisar-pr`,
-   `.github/pull_request_template.md`, `.vale.ini`/`.vale/styles`,
-   `scripts/`), e liga os vigias nativos do git (`core.hooksPath`).
-   Não precisa de privilégio de administrador.
+   O comando só escreve configuração do lado do projeto: o marcador
+   `.claude/conformidade-caminho` (onde o módulo está, relativo à raiz
+   do projeto); `.claude/settings.json`, com cada gancho chamado direto
+   da pasta do módulo e sem nenhum gancho de julgamento (julgamento é
+   regra de cada projeto) -- só quando o projeto ainda não tem esse
+   arquivo; a pasta do módulo em `permissions.additionalDirectories`,
+   no `.claude/settings.local.json` do projeto, pro Claude Code carregar
+   dali os assistentes de revisão e o comando `/revisar-pr` (Claude
+   Code v2.1.349 ou mais novo); e o `core.hooksPath` do git apontando
+   pros vigias nativos do módulo. Não precisa de privilégio de
+   administrador.
+2. Uma vez só, exigência do Claude Code pra carregar assistentes de uma
+   pasta listada: abrir o Claude Code na pasta do módulo e aceitar a
+   confiança na pasta; depois abrir na raiz do projeto e, se pedir
+   confiança, aceitar e reabrir.
 
-Depois deste único comando, qualquer atualização (puxando uma versão
-nova do repositório) passa a valer sozinha, a cada início de uma
-sessão nova do Claude Code -- nunca precisa rodar o comando de novo,
-nem copiar nada à mão outra vez. Mover a pasta de lugar depois exige
-rodar `scripts/instalar.sh` de novo (o comando não substitui atalho de
-pasta já existente apontando pro lugar antigo -- remova
-`.claude/hooks`/`.claude/agents` à mão antes de instalar de novo, se
-for esse o caso).
+Atualizar o módulo (puxar uma versão nova do repositório dele) passa a
+valer sozinho, porque o projeto chama a pasta do módulo. Mover a pasta
+do módulo de lugar exige rodar `scripts/instalar.sh` de novo.
+
+Sem modelo próprio de corpo de PR (`.github/pull_request_template.md`
+do projeto), a checagem do corpo do PR usa o modelo do módulo, lido da
+pasta dele.
 
 Nenhum arquivo deste módulo cita o nome de nenhum projeto específico --
 tudo que precisa de dado próprio de cada projeto (ver próxima seção) é
 lido de fora, nunca escrito dentro do código deste módulo.
-
-**Uso sem cópia.** O projeto também pode chamar os ganchos direto da
-pasta do módulo, sem copiar nada pra dentro dele: o `settings.json` do
-projeto aponta cada gancho pro caminho real em
-`<pasta-do-modulo>/.claude/hooks/`, e o marcador
-`.claude/conformidade-caminho` diz onde o módulo está. Do lado do
-projeto ficam só configuração local, fora do controle de versão dele:
-o marcador, `.claude/instrucoes-caminho`, o arquivo de declaração e o
-`settings.json`. Assistentes de revisão e ganchos nativos do git acham
-a biblioteca do módulo pelo marcador. Nesse modo, não ligue
-`session_start_sync_modulo.sh` -- ele copia arquivos do módulo pra
-dentro do projeto.
 
 ## O que cada projeto precisa configurar, se quiser usar
 
@@ -114,36 +97,27 @@ declaração, nenhuma delas exige nada.
 
   Sem essa marcação, este mecanismo simplesmente não exige nada.
 
-- **Ferramentas internas fora do controle de versão.** Se o projeto
-  não quiser versionar este conteúdo junto do código do produto, crie
-  um bloco no `.gitignore` do projeto, começando com a linha exata
+- **Configuração local fora do controle de versão.** Se o projeto não
+  quiser versionar a própria configuração deste módulo, crie um bloco
+  no `.gitignore` do projeto, começando com a linha exata
   `# Ferramentas internas de trabalho desta sessao`, listando cada
   caminho (uma barra `/` no início, sem comentário na mesma linha do
-  caminho). Sem esse bloco, os caminhos citados ali (`.claude/hooks`,
-  `.claude/agents`, entre outros) contam sempre como parte comum do
-  projeto -- não isentos de nenhuma regra. Bloco pronto pra copiar
-  (cobre tudo que `scripts/instalar.sh` cria, copia ou grava --
-  ajustar `<caminho-onde-copiei>` pro caminho real escolhido no passo
-  1 da instalação):
+  caminho). Os caminhos desse bloco nunca contam como parte do
+  produto, e são ligados em cada pasta de trabalho nova (worktree).
+  Bloco pronto pra copiar (cobre tudo que `scripts/instalar.sh`
+  escreve, mais o arquivo de declaração):
 
   ```gitignore
   # Ferramentas internas de trabalho desta sessao
-  /.claude/agents/
-  /.claude/hooks/
   /.claude/settings.json
   /.claude/conformidade-caminho
-  /.claude/skills/
-  /.github/
-  /.vale.ini
-  /.vale/
-  /scripts/
-  /<caminho-onde-copiei>/
+  /.claude/instrucoes-caminho
+  /.claude/<arquivo-de-declaracao>
+  /.claude/hooks/
   ```
 
-  Ajuste o caminho de `.github/` e `.vale.ini`/`.vale/` se o projeto já
-  tiver conteúdo próprio nessas pastas, sem relação com este conteúdo
-  -- nesse caso, versione a pasta normalmente e ignore só o arquivo
-  específico que foi copiado.
+  `.claude/hooks/` aqui é só a pasta onde o módulo guarda o registro
+  das sessões deste projeto (`state/`), nunca cópia de gancho.
 
 - **Modelo de corpo de PR.** `dispatch_pretooluse.sh` (seção 3c)
   confere se o corpo de `gh pr create` (`--body "..."` ou
@@ -259,7 +233,19 @@ padrao: <id> tipo=exigido-se gatilho=<regex> valor=<regex> superficie=<lista> [c
   `ignorar-maiusculas=sim`.
 - Valores especiais de `valor=`: `@emoji` (qualquer emoji) e
   `@git-status-limpo` (em `tipo=exigido-se`: nada fora de commit no
-  repositório).
+  repositório da pasta onde o comando ou a resposta roda).
+- `tipo=exigido-apos-comando gatilho=<regex-do-comando> valor=<regex>
+  superficie=resposta` -- depois que um comando que bate com
+  `gatilho=` roda sem erro, a resposta final daquela vez precisa bater
+  com `valor=`; senão é barrada no fim da própria resposta.
+- Momento de entrega nunca é reconhecido por palavra da resposta: é o
+  comando que abre o PR, com o gatilho ancorado no começo de um pedaço
+  do comando. Nele valem a pasta limpa e a etiqueta de entrega (ver
+  [decisions/0063](<decisions/0063-entrega-no-pr-com-etiqueta-e-pasta-limpa.md>)):
+  `padrao: entrega-com-repositorio-limpo tipo=exigido-se gatilho="(^|[;&|(])[[:space:]]*gh[[:space:]]+pr[[:space:]]+create\b" valor=@git-status-limpo superficie=comando motivo="..."`
+  e
+  `padrao: entrega-com-etiqueta tipo=exigido-apos-comando gatilho="(^|[;&|(])[[:space:]]*gh[[:space:]]+pr[[:space:]]+create\b" valor="<etiqueta>" superficie=resposta motivo="..."`
+  (a etiqueta é escolha de cada projeto).
 - Tipos a mais: `tipo=citacao-exige-leitura valor=<regex>
   superficie=edicao` (cada trecho do texto novo que bate precisa ter
   sido lido por inteiro, de forma fresca, nesta sessão);
@@ -327,14 +313,23 @@ branch-protegida: <nome> [papel=integracao|estavel]
 ```
 
 - Toda branch protegida (com ou sem papel): nunca reescrita (`rebase`,
-  `commit --amend`, `reset --hard`, `push --force`), nunca recebe
+  `commit --amend`, `reset --hard`, `push --force`, `branch -f` --
+  reconhecidos só no pedaço git do comando, ver
+  [decisions/0062](<decisions/0062-reescrita-de-historico-reconhecida-so-no-pedaco-git-do-comando.md>)), nunca recebe
   commit direto -- só `merge --no-ff`. Vale também fora do Claude Code,
   nos ganchos nativos do git (`scripts/hooks/pre-push`, `pre-rebase`).
 - `papel=integracao` -- a branch onde todo trabalho de tarefa se
   acumula. Acrescenta: merge nela sempre usa `--no-ff`; mesclar exige
   PR já existente (aberto, fechado ou mesclado) com origem na branch
   trazida; `git worktree add` a partir dela usa `origin/<nome>` em vez
-  da ref local (evita worktree nascer atrasada).
+  da ref local (evita worktree nascer atrasada). É também a referência
+  do começo de cada tarefa: a trava de versão (`scripts/hooks/pre-commit`)
+  pede uma subida de versão por documento por tarefa, nunca por commit,
+  e os revisores (`/revisar-pr`) comparam a partir dela, enxergando o
+  que ainda não foi pro commit (ver
+  [decisions/0064](<decisions/0064-versao-sobe-uma-vez-por-tarefa.md>) e
+  [decisions/0065](<decisions/0065-revisores-enxergam-o-trabalho-ainda-nao-salvo.md>)).
+  Sem nenhuma declarada, os dois usam a branch padrão do remoto.
 - `papel=estavel` -- a branch que só recebe da branch de integração,
   por decisão consciente separada (nunca automática). Acrescenta:
   nunca é base direta de PR.

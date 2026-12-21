@@ -1,89 +1,67 @@
 #!/bin/bash
-# Instalação completa deste projeto num projeto hospedeiro -- rodar UMA
-# vez, de dentro da RAIZ do projeto hospedeiro (nunca de dentro da
-# pasta deste projeto, que pode ter seu próprio repositório git
-# separado -- usar `git rev-parse --show-toplevel` pra descobrir a
-# raiz foi tentado e descartado por esse motivo: acharia a raiz DESTE
-# projeto, nunca a do hospedeiro por fora). Apontar pro script já
-# copiado, em qualquer lugar dentro do projeto (ver ../COMO-USAR.md --
-# o caminho é escolha livre de quem instala, nunca fixo), por exemplo:
-#   ./caminho/onde/copiei/scripts/instalar.sh
-# Depois desta única execução, tudo mais fica automático:
-# session_start_sync_modulo.sh (evento SessionStart) mantém a raiz do
-# projeto sincronizada sozinho, toda sessão nova, sem exigir rodar
-# nada de novo -- ele descobre onde esta pasta está lendo o marcador
-# que este script escreve abaixo (${MARCADOR_CAMINHO}).
+# Liga este módulo a um projeto hospedeiro -- rodar UMA vez, de dentro
+# da RAIZ do projeto hospedeiro, apontando pro script na pasta do
+# módulo, onde quer que ela esteja, por exemplo:
+#   /caminho/do/modulo/scripts/instalar.sh
 #
-# Cópia simples (cp), nunca atalho de pasta (link/junction) -- ver
-# decisions/0038: a versão anterior criava atalho de pasta pra
-# .claude/hooks/.claude/agents, mas só sabia fazer isso no Windows
-# (junction via PowerShell); em Linux/Mac isso nunca foi automatizado.
-# Cópia funciona em qualquer sistema, sem privilégio especial nenhum --
-# o preço é que uma mudança feita direto na cópia da raiz (em vez de na
-# pasta deste projeto) não se propaga sozinha; sempre editar a pasta
-# deste projeto, nunca a cópia.
+# O projeto chama o módulo; nada do módulo é copiado pra dentro do
+# projeto (decisions/0066). Este script só escreve a configuração do
+# lado do projeto:
+#   - .claude/conformidade-caminho: onde o módulo está, relativo à raiz
+#     do projeto (decisions/0036);
+#   - .claude/settings.json: os ganchos do módulo chamados direto da
+#     pasta dele, sem nenhum gancho de julgamento (julgamento é regra de
+#     cada projeto) -- só se o projeto ainda não tiver o arquivo;
+#   - .claude/settings.local.json: a pasta do módulo em
+#     permissions.additionalDirectories, pro Claude Code carregar dali
+#     os assistentes de revisão e o comando /revisar-pr;
+#   - core.hooksPath do git apontando pros vigias nativos do módulo.
+# O arquivo de declaração (.claude/instrucoes-caminho e o arquivo que
+# ele aponta) é sempre escrito pelo próprio projeto -- ver COMO-USAR.md.
 
 set -e
 
 RAIZ_DIR="$(pwd)"
 MODULO_DIR="$(cd "$(dirname "$0")/.." && pwd)"
-MARCADOR_CAMINHO="${RAIZ_DIR}/.claude/conformidade-caminho"
-CAMINHO_RELATIVO="${MODULO_DIR#"$RAIZ_DIR"/}"
 
-if [[ "$CAMINHO_RELATIVO" == "$MODULO_DIR" ]]; then
-  echo "Erro: rode este comando de dentro da RAIZ do projeto hospedeiro" >&2
-  echo "(diretório atual: $RAIZ_DIR), apontando pro script, não de dentro" >&2
-  echo "da pasta deste projeto. Exemplo: ./caminho/pra/pasta/scripts/instalar.sh" >&2
+if [[ "$RAIZ_DIR" == "$MODULO_DIR" || "$RAIZ_DIR" == "$MODULO_DIR"/* ]]; then
+  echo "Erro: rode este comando da RAIZ do projeto hospedeiro, nunca de dentro" >&2
+  echo "da pasta do módulo. Exemplo: /caminho/do/modulo/scripts/instalar.sh" >&2
   exit 1
 fi
+command -v jq >/dev/null 2>&1 || { echo "Erro: jq não está instalado (ver COMO-USAR.md, Pré-requisito)." >&2; exit 1; }
 
-echo "Instalando a partir de: $MODULO_DIR"
-echo "Raiz do projeto hospedeiro (detectada via git): $RAIZ_DIR"
-echo "Caminho relativo registrado: $CAMINHO_RELATIVO"
+CAMINHO_RELATIVO=$(realpath --relative-to="$RAIZ_DIR" "$MODULO_DIR" 2>/dev/null \
+  || python3 -c 'import os,sys; print(os.path.relpath(sys.argv[1], sys.argv[2]))' "$MODULO_DIR" "$RAIZ_DIR")
 
-mkdir -p "$(dirname "$MARCADOR_CAMINHO")"
-printf '%s' "$CAMINHO_RELATIVO" > "$MARCADOR_CAMINHO"
+export HOST_PROJECT_DIR="$RAIZ_DIR"
+source "${MODULO_DIR}/.claude/hooks/lib/common.sh"
 
-echo "Copiando .claude/hooks (sem a pasta 'state', exclusiva deste projeto hospedeiro)..."
-HOOKS_ORIGEM="${MODULO_DIR}/.claude/hooks"
-HOOKS_DESTINO="${RAIZ_DIR}/.claude/hooks"
-if [[ -d "$HOOKS_ORIGEM" ]]; then
-  mkdir -p "$HOOKS_DESTINO"
-  for item in "$HOOKS_ORIGEM"/*; do
-    nome=$(basename "$item")
-    [[ "$nome" == "state" ]] && continue
-    cp -r "$item" "$HOOKS_DESTINO"/
-  done
+echo "Módulo: $MODULO_DIR"
+echo "Projeto: $RAIZ_DIR"
+
+mkdir -p "${RAIZ_DIR}/.claude"
+printf '%s' "$CAMINHO_RELATIVO" > "${RAIZ_DIR}/.claude/conformidade-caminho"
+echo "  .claude/conformidade-caminho -> $CAMINHO_RELATIVO"
+
+SETTINGS="${RAIZ_DIR}/.claude/settings.json"
+if [[ -f "$SETTINGS" ]]; then
+  echo "  .claude/settings.json já existe -- não mexido (configuração do projeto)."
+else
+  settings_do_projeto "${MODULO_DIR}/.claude/settings.json" "$MODULO_DIR" > "$SETTINGS"
+  echo "  .claude/settings.json criado, chamando os ganchos do módulo."
 fi
 
-echo "Copiando o restante (.claude/agents, settings.json, skills, .github, .vale, scripts)..."
-for rel in \
-  ".claude/agents" \
-  ".claude/settings.json" \
-  ".claude/skills/revisar-pr" \
-  ".github/pull_request_template.md" \
-  ".vale.ini" \
-  ".vale/styles" \
-  "scripts/hooks" \
-  "scripts/instalar-hooks.sh" \
-  "scripts/instalar.sh" \
-  "scripts/README.md"
-do
-  origem="${MODULO_DIR}/${rel}"
-  destino="${RAIZ_DIR}/${rel}"
-  [[ -e "$origem" ]] || continue
-  mkdir -p "$(dirname "$destino")"
-  if [[ -d "$origem" ]]; then
-    mkdir -p "$destino"
-    cp -r "$origem"/. "$destino"/
-  else
-    cp "$origem" "$destino"
-  fi
-done
-echo "  feito -- session_start_sync_modulo.sh mantém isso em dia sozinho depois daqui."
+LOCAL="${RAIZ_DIR}/.claude/settings.local.json"
+[[ -f "$LOCAL" ]] || echo '{}' > "$LOCAL"
+jq --arg d "$MODULO_DIR" '.permissions.additionalDirectories = ((.permissions.additionalDirectories // []) + [$d] | unique)' "$LOCAL" > "${LOCAL}.novo"
+mv "${LOCAL}.novo" "$LOCAL"
+echo "  .claude/settings.local.json: módulo em permissions.additionalDirectories."
 
-echo "Ligando os vigias nativos do git (core.hooksPath)..."
-git -C "$RAIZ_DIR" config core.hooksPath scripts/hooks
+git -C "$RAIZ_DIR" config core.hooksPath "${MODULO_DIR}/scripts/hooks"
+echo "  git core.hooksPath -> ${MODULO_DIR}/scripts/hooks"
 
 echo ""
-echo "Instalação completa. Abra (ou reabra) uma sessão do Claude Code na raiz de $RAIZ_DIR."
+echo "Falta, uma vez só (exigência do Claude Code pra carregar os assistentes do módulo):"
+echo "  1. Abra o Claude Code na pasta do módulo e aceite a confiança na pasta."
+echo "  2. Abra o Claude Code na raiz do projeto; se pedir confiança, aceite e reabra."

@@ -8,7 +8,7 @@ duas, do mesmo jeito que já copiavam `settings.json` e o resto.
 
 ## Status
 
-Aceito.
+Substituído pelo [ADR-0066](<0066-projeto-chama-o-modulo-nada-copiado.md>).
 
 ## Contexto
 

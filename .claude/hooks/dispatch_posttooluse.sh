@@ -86,6 +86,21 @@ echo "$(date -u +%FT%TZ) cmd=[$COMMAND] exit=[${EXIT_CODE:-desconhecido}]" >> "$
 exit 0
 )
 
+# Comando que marca um momento declarado (peca 5,
+# tipo=exigido-apos-comando): grava a marca pra a resposta desta vez
+# ser conferida no fim (stop_padroes_resposta.sh). So comando que
+# terminou sem erro.
+(
+COMMAND=$(hook_command)
+EXIT_CODE=$(hook_exit_code)
+[[ -n "$EXIT_CODE" && "$EXIT_CODE" != "0" ]] && exit 0
+while IFS= read -r PADRAO_ID; do
+  [[ -z "$PADRAO_ID" ]] && continue
+  apos_comando_marcar "$PADRAO_ID"
+done < <(padroes_apos_comando_disparados "$COMMAND")
+exit 0
+)
+
 (
 COMMAND=$(hook_command)
 BRANCH_INTEGRACAO=$(branch_do_papel "integracao")

@@ -77,10 +77,10 @@ if [[ -n "$BRANCH_INTEGRACAO" ]]; then
   fi
 fi
 
-# 2) Entrega com repositório limpo -- agora padrão declarado pelo
-# projeto (peca 5, superficie=resposta, valor=@git-status-limpo), em
-# stop_padroes_resposta.sh; as palavras que sinalizam entrega nunca são
-# fixas aqui.
+# 2) Entrega com repositório limpo -- padrão declarado pelo projeto
+# sobre o comando que abre o PR (peca 5, superficie=comando,
+# valor=@git-status-limpo), em dispatch_pretooluse.sh, seção 1b --
+# nunca por palavra da resposta (decisions/0063).
 LAST_MSG=$(hook_last_assistant_message)
 
 # 3) Base do PR -- fato objetivo (nunca pergunta), só quando a

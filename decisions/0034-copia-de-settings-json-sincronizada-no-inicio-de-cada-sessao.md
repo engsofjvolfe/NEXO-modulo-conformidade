@@ -17,7 +17,7 @@ início de sessão, sem exigir lembrar de rodar nada de novo.
 
 ## Status
 
-Aceito.
+Substituído pelo [ADR-0066](<0066-projeto-chama-o-modulo-nada-copiado.md>).
 
 ## Contexto
 

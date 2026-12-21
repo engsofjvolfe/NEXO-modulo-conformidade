@@ -4,7 +4,7 @@
 |---|---|
 | Módulo | Conformidade |
 | Documento | Findings |
-| Versão | 0.23.0 |
+| Versão | 0.24.0 |
 | Data | 21-12-2026 |
 | Licença | Todos os direitos reservados — ver [LICENSE](../LICENSE) |
 
@@ -964,6 +964,112 @@ pelo projeto (`worktree: antes-de-remover se-existir=<caminho>`,
 [decisions/0061](<../decisions/0061-nenhuma-regra-de-projeto-no-codigo-do-modulo.md>)),
 o caminho certo passa a ser dele.
 
+### 2026-12-21-trava-de-git-e-de-pr-liam-o-comando-inteiro-como-um-texto-so
+
+**Confirmado por:** leitura de código e teste ao vivo.
+
+*Em resumo:* a trava de reescrita de histórico procurava a opção `-f`
+em qualquer ponto do comando, de qualquer programa. Um comando que só
+olhava o estado do repositório foi barrado como se reescrevesse
+histórico, por terminar com `test -f CLAUDE.md`. É a causa dos
+comandos `git status`/`log` barrados registrados em
+[2026-12-21-verificadores-agent-barrados-pelas-travas-do-proprio-modulo](#2026-12-21-verificadores-agent-barrados-pelas-travas-do-proprio-modulo).
+
+*Em detalhe técnico:* comando barrado numa sessão do projeto de
+origem, na branch `develop` (protegida):
+`ls -la && git status --short | head -50 && git log --oneline -5 && git branch --show-current && git worktree list && (test -f CLAUDE.md && wc -l CLAUDE.md)`.
+A expressão de `IS_REWRITE` (seção 3b de `dispatch_pretooluse.sh`)
+terminava em `[[:space:]]-f([[:space:]]|$)` e casava o ` -f ` de
+`test -f`; repetido isolado com o mesmo comando. A mesma expressão
+casava `rebase` em `git log --grep=rebase` e não casava
+`git push origin main --force` (opção depois do destino). A seção 3c
+tratava como abertura de PR qualquer texto contendo `gh pr create`,
+inclusive `echo "gh pr create"`, confirmado pelo despachante inteiro
+num projeto de teste. Resolvido por
+[decisions/0062](<../decisions/0062-reescrita-de-historico-reconhecida-so-no-pedaco-git-do-comando.md>).
+
+### 2026-12-21-entrega-com-repositorio-limpo-disparava-por-palavra-comum
+
+**Confirmado por:** leitura de código e teste ao vivo.
+
+*Em resumo:* a exigência de repositório limpo na entrega era
+reconhecida por palavras comuns na resposta da IA. Disparou numa
+resposta que não anunciava entrega nenhuma e cobrou arquivos soltos
+que já existiam antes da sessão.
+
+*Em detalhe técnico:* o gatilho `pronto|conclu[ií]d|finalizad`, sem
+diferenciar maiúscula, casou "já chega pronto pra ele" (sentido de "já
+vem preparado") numa resposta de uma sessão do projeto de origem, em
+21-12-2026, e listou como sujeira `IDEA`, `RASTREIO/`,
+`problemas-ganchos.md` e outros arquivos soltos da pasta principal. A
+mesma resposta, contra o código atual (padrão declarado,
+`superficie=resposta`, `valor=@git-status-limpo`), continua barrando
+-- conferido isolado; "Isso não está concluído ainda" também barra. A
+lista nasceu no código do módulo e foi só transferida pra declaração
+do projeto por
+[decisions/0061](<../decisions/0061-nenhuma-regra-de-projeto-no-codigo-do-modulo.md>).
+Na superfície `comando`, `CONVENCAO_CWD` nunca era definido. Resolvido
+por
+[decisions/0063](<../decisions/0063-entrega-no-pr-com-etiqueta-e-pasta-limpa.md>).
+
+### 2026-12-21-trava-de-versao-exigia-versao-nova-dentro-da-mesma-tarefa
+
+**Confirmado por:** leitura de código.
+
+*Em resumo:* a trava de versão do commit pedia versão nova toda vez
+que um documento já salvo mudava, mesmo dentro da mesma tarefa. Ela
+exigia o contrário do julgador de edição do projeto de origem, que
+barra versão subindo sem tarefa nova.
+
+*Em detalhe técnico:* `scripts/hooks/pre-commit` comparava o conteúdo
+que vai pro commit com `HEAD`: documento ausente em `HEAD` era pulado
+(só no primeiro commit dele), e qualquer mudança seguinte sem linha de
+versão nova no próprio diff barrava. Repositório de teste: ajuste
+depois de a tarefa já ter subido a versão, ajuste em documento nascido
+na tarefa e ajuste depois de um rebase -- os três barrados por essa
+versão do gancho. Resolvido por
+[decisions/0064](<../decisions/0064-versao-sobe-uma-vez-por-tarefa.md>).
+
+### 2026-12-21-revisores-usavam-a-branch-padrao-do-remoto-como-base
+
+**Confirmado por:** leitura de código e teste ao vivo.
+
+*Em resumo:* os revisores descobriam a branch de comparação pela
+branch padrão do remoto. No projeto de origem, ela aponta pra uma
+branch de tarefa antiga, não pra branch de integração. Os revisores
+também só enxergavam o que já estava em commit.
+
+*Em detalhe técnico:* `git symbolic-ref --short refs/remotes/origin/HEAD`,
+no projeto de origem, em 21-12-2026, devolve
+`origin/formalizar-versao-templates`; a branch de integração declarada
+é outra. `/revisar-pr` e os quatro revisores usavam esse valor e
+`git diff <base>...HEAD`, que não mostra mudança ainda fora do commit.
+Resolvido por
+[decisions/0065](<../decisions/0065-revisores-enxergam-o-trabalho-ainda-nao-salvo.md>).
+
+### 2026-12-21-copias-do-modulo-dentro-do-projeto-de-origem-e-revisores-ausentes
+
+**Confirmado por:** leitura de código e teste ao vivo.
+
+*Em resumo:* o projeto de origem chama os ganchos direto da pasta do
+módulo, mas ainda guardava seis cópias de arquivos do módulo, uma
+delas desatualizada. Os assistentes de revisão e o comando
+`/revisar-pr` não existiam nele, embora abrir PR exigisse a revisão.
+
+*Em detalhe técnico:* na raiz do projeto de origem, em 21-12-2026,
+fora do controle de versão dele: `configurar-protecao-branch.sh`,
+`.vale.ini`, `.vale/`, `.gitattributes` e
+`.github/pull_request_template.md`, iguais aos do módulo, e
+`FRASES-DE-CONFIRMACAO.md`, diferente (versão anterior). O
+`.gitattributes` do módulo só cobre `scripts/`, pasta que o projeto de
+origem não tem. Nenhuma pasta `.claude/agents/` nem
+`.claude/skills/`, nem no projeto nem na configuração do usuário; a
+declaração do projeto tem `pr-exige-revisao: sim`, e a seção 3c de
+`dispatch_pretooluse.sh` barra `gh pr create` sem `/revisar-pr`
+registrado. `scripts/instalar.sh` e `session_start_sync_modulo.sh`
+copiavam esses arquivos pra dentro do projeto. Resolvido por
+[decisions/0066](<../decisions/0066-projeto-chama-o-modulo-nada-copiado.md>).
+
 ## Controle de versão
 
 | Versão | Data | Alteração | Origem da alteração |
@@ -987,3 +1093,4 @@ o caminho certo passa a ser dele.
 | 0.21.0 | 19-12-2026 | Achado novo registrado: os quatro ganchos `agent` citavam caminho fixo de instalação do próprio módulo (`modulos/conformidade/`), incompatível com decisions/0036. | Resolução de [decisions/0051](<../decisions/0051-ganchos-de-julgamento-e-revisores-de-pr-descobrem-convencao-em-tempo-de-execucao.md>) |
 | 0.22.0 | 19-12-2026 | Achado novo registrado: hardcode de `develop`/`main`/`CLAUDE.md` ia muito além do lembrete de `SessionStart` -- mais oito arquivos afetados. | Resolução de [decisions/0053](<../decisions/0053-branch-protegida-por-papel-substitui-nome-fixo.md>) |
 | 0.23.0 | 21-12-2026 | Quatro achados novos: duas versões paralelas do módulo; verificadores `agent` barrados pelas travas do próprio módulo; frescor por tamanho do arquivo da conversa expirando cedo demais; comando antes de remover worktree que nunca rodava no projeto de origem. | Resolução de [decisions/0060](<../decisions/0060-unificacao-das-duas-versoes-paralelas-do-modulo.md>) e [decisions/0061](<../decisions/0061-nenhuma-regra-de-projeto-no-codigo-do-modulo.md>) |
+| 0.24.0 | 21-12-2026 | Cinco achados novos: trava de git e de PR lendo o comando inteiro como um texto só; entrega com repositório limpo disparando por palavra comum; trava de versão exigindo versão nova dentro da mesma tarefa; revisores usando a branch padrão do remoto como base; cópias do módulo dentro do projeto de origem e revisores ausentes nele. | Resolução de [decisions/0062](<../decisions/0062-reescrita-de-historico-reconhecida-so-no-pedaco-git-do-comando.md>) a [decisions/0066](<../decisions/0066-projeto-chama-o-modulo-nada-copiado.md>) |

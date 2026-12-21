@@ -423,6 +423,13 @@ artefato_ultimo_violacoes_em_log() {
 # Unicode de has_emoji, lib/common.sh) e @git-status-limpo (só em
 # tipo=exigido-se: o repositório em CONVENCAO_CWD não tem nada fora de
 # commit).
+#
+# padrao: <id> tipo=exigido-apos-comando gatilho=<regex-do-comando> valor=<regex> superficie=resposta
+#   -- depois que um comando que bate com gatilho= roda com sucesso, a
+#   resposta final daquela vez precisa bater com valor= (ex.: etiqueta
+#   de entrega na resposta em que o PR é aberto, decisions/0063). Quem
+#   reconhece o momento é o comando, nunca palavra da resposta; o
+#   esquecimento da etiqueta é barrado no fim da própria resposta.
 
 padroes_linhas() {
   instructions_section "padroes" | grep -E '^padrao:'
@@ -505,6 +512,28 @@ padrao_checar() {
       ;;
   esac
 }
+
+# --- tipo=exigido-apos-comando: marca "comando rodou, falta a resposta" --
+# Uma marca por id, na pasta desta sessão. Gravada depois do comando
+# (dispatch_posttooluse.sh), conferida e apagada no fim da resposta
+# (stop_padroes_resposta.sh).
+apos_comando_dir() { echo "${SESSION_STATE_DIR}/apos-comando"; }
+
+# Ids de padrão tipo=exigido-apos-comando cujo gatilho= bate com o comando.
+padroes_apos_comando_disparados() {
+  local comando="$1" linha gatilho
+  while IFS= read -r linha; do
+    [[ -z "$linha" ]] && continue
+    [[ "$(convencao_campo "$linha" "tipo")" == "exigido-apos-comando" ]] || continue
+    gatilho=$(convencao_campo "$linha" "gatilho")
+    [[ -z "$gatilho" ]] && continue
+    printf '%s\n' "$comando" | grep -Eq -- "$gatilho" && convencao_primeiro_token "$linha"
+  done < <(padroes_linhas)
+}
+
+apos_comando_marcar() { mkdir -p "$(apos_comando_dir)" && : > "$(apos_comando_dir)/$1"; }
+apos_comando_pendentes() { local d; d=$(apos_comando_dir); [[ -d "$d" ]] && ls -1 "$d" 2>/dev/null; }
+apos_comando_limpar() { rm -f -- "$(apos_comando_dir)/$1"; }
 
 # absoluto=sim marca a declaração como nunca destravável por
 # AUTORIZO-TRAVA -- mesma categoria já usada, antes desta peça
@@ -813,6 +842,54 @@ branch_do_papel() {
     [[ -z "$linha" ]] && continue
     [[ "$(convencao_campo "$linha" "papel")" == "$papel" ]] && { branch_protegida_nome "$linha"; return 0; }
   done < <(branches_protegidas_linhas)
+}
+
+# --- A própria tarefa (decisions/0064, decisions/0065) ---------------
+#
+# A tarefa é a branch atual. O que ela já fez -- em commit, em PR, ou
+# ainda não salvo -- é tudo o que está entre o ponto onde ela saiu da
+# branch de integração e a pasta de trabalho agora. Esse ponto
+# acompanha um rebase sozinho.
+
+# Branch de integração usada pra achar o começo da tarefa: a declarada
+# com papel=integracao (peça 8); sem declaração, a branch padrão do
+# remoto (origin/HEAD). Vazio se nenhuma existir.
+branch_integracao_da_tarefa() {
+  local dir="${1:-.}" b
+  b=$(branch_do_papel "integracao")
+  if [[ -z "$b" ]]; then
+    b=$(git -C "$dir" symbolic-ref --short refs/remotes/origin/HEAD 2>/dev/null)
+    b="${b#origin/}"
+  fi
+  echo "$b"
+}
+
+# Commit onde a tarefa saiu da branch de integração (a versão do remoto
+# primeiro, se existir). Vazio se não há branch de integração, se a
+# pasta já está nela, ou se não há ponto em comum.
+tarefa_inicio() {
+  local dir="${1:-.}" integ atual ref inicio
+  integ=$(branch_integracao_da_tarefa "$dir")
+  [[ -z "$integ" ]] && return 0
+  atual=$(git -C "$dir" branch --show-current 2>/dev/null)
+  [[ "$atual" == "$integ" ]] && return 0
+  for ref in "origin/${integ}" "$integ"; do
+    git -C "$dir" rev-parse --verify -q "$ref" >/dev/null || continue
+    inicio=$(git -C "$dir" merge-base HEAD "$ref" 2>/dev/null)
+    [[ -n "$inicio" ]] && { echo "$inicio"; return 0; }
+  done
+}
+
+# Todo arquivo que a tarefa mexeu, salvo em commit ou não: commits da
+# tarefa, mudança ainda fora do commit, e arquivo novo ainda fora do
+# controle de versão. Um caminho por linha, relativo à raiz.
+tarefa_arquivos_alterados() {
+  local dir="${1:-.}" inicio
+  inicio=$(tarefa_inicio "$dir")
+  {
+    git -C "$dir" diff --name-only "${inicio:-HEAD}" 2>/dev/null
+    git -C "$dir" ls-files --others --exclude-standard --full-name 2>/dev/null
+  } | sort -u
 }
 
 # --- Peça 9 -- pendência resolvida vira ponteiro ----------------------
