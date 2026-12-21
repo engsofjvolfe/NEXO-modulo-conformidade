@@ -4,7 +4,7 @@
 |---|---|
 | Módulo | Conformidade |
 | Documento | Concept |
-| Versão | 0.14.0 |
+| Versão | 0.12.0 |
 | Data | 21-12-2026 |
 | Licença | Todos os direitos reservados — ver [LICENSE](../LICENSE) |
 
@@ -44,14 +44,14 @@ coisas que impedem uma ação errada de acontecer, em vez de instruções
 que dependem só de serem lembradas numa sessão longa. Não decide
 quais são as regras (isso é sempre desse arquivo) — decide como cada
 regra já escrita lá é aplicada de verdade. Esse arquivo pode ter
-qualquer nome ou caminho -- descoberto por marcador dedicado (peça 1),
-nunca adivinhado.
+qualquer nome ou caminho -- declarado pelo projeto (peça 1), nunca
+adivinhado.
 
 *Em detalhe técnico:* a fonte normativa deste módulo é o próprio
 arquivo de instruções do projeto hospedeiro, direto -- sem um manual
 separado descrevendo o sistema por cima dele: cada gancho, em
-`.claude/hooks/*.sh` e `.claude/settings.json`, cita no próprio
-comentário qual regra exata desse arquivo ele aplica -- essa citação,
+`ganchos/*.sh`, diz no próprio comentário que momento cobre e que
+peça de declaração aplica -- essa citação,
 junto ao código que a aplica, é a documentação de verdade. Manter as
 duas coisas juntas, no mesmo arquivo, evita o risco já confirmado uma
 vez neste módulo: um documento que descreve o sistema pode ficar
@@ -59,28 +59,30 @@ desatualizado ou até errado sobre o que o código realmente faz (ver
 [findings.md](findings.md)), enquanto o comentário dentro do próprio
 gancho não tem como divergir de si mesmo. Um projeto hospedeiro pode
 manter, do lado de fora deste módulo, um checklist próprio cruzando
-cada faixa de linha do `CLAUDE.md` dele contra o gancho real que a
+cada faixa de linha do arquivo de instruções dele contra o gancho real que a
 aplica -- prova de cobertura, não narrativa, nunca distribuído junto
 deste módulo por ser sempre específico de cada projeto (ver
 [`COMO-USAR.md`, Prática recomendada](<../COMO-USAR.md#prática-recomendada-fora-do-que-o-módulo-checa-sozinho>)).
 
-Dentro do escopo: qualquer regra do `CLAUDE.md` que dê pra checar como
+Dentro do escopo: qualquer regra do arquivo de instruções que dê pra checar como
 fato objetivo (existe o arquivo? o texto bate com o padrão proibido?
 a ordem de edição está certa?) vira script que confere e barra sem
 perguntar nada; qualquer regra que dependa de entendimento ou opinião
-nunca vira script -- ou é julgada por um gancho tipo `agent`, com uma
-pergunta só, olhando só o pedaço que recebe (a edição, por exemplo),
+nunca vira script -- ou é julgada pelo juiz do módulo
+(`assistentes/juiz.md`), contra as perguntas que o projeto declara
+(peça 13), olhando só o pedaço que recebe (a edição, por exemplo),
 ou vira pergunta explícita devolvida a quem pediu a tarefa (portão,
 peça 7); regra sobre o próprio histórico do git (branch
 protegida, formato de commit) fica garantida em camada que nem
-depende do Claude Code estar rodando. Revisão de PR por julgamento
+depende de ferramenta de IA nenhuma estar rodando (vigias nativos do
+git). Revisão de PR por julgamento
 (completude, coerência do conjunto, qualidade de teste, valor fixo no
 código) é um caso desse tipo -- assistentes próprios, chamados
 manualmente, um por assunto (ver
 [decisions/0020](<../decisions/0020-revisao-de-pr-por-assistentes-chamados-manualmente.md>)).
 
 Fora do escopo: o conteúdo das regras em si — isso é sempre decisão de
-quem escreve o `CLAUDE.md`, nunca deste módulo; e os pontos sem
+quem escreve o arquivo de instruções, nunca deste módulo; e os pontos sem
 solução técnica possível, listados em
 [Limites reconhecidos](#limites-reconhecidos) abaixo.
 
@@ -88,14 +90,15 @@ solução técnica possível, listados em
 conhece nome de pasta, nome de documento, quantidade ou ordem de
 artefato, frase proibida, ou exemplo de projeto algum — todo esse dado
 é sempre declarado pelo projeto hospedeiro, nunca escrito dentro deste
-módulo. Onze peças genéricas cobrem qualquer convenção desse tipo:
+módulo. Treze peças genéricas cobrem qualquer convenção desse tipo:
 artefato com template de caminho e dependência; ponteiro-só-aponta;
 último-da-sequência de um escopo; padrão exigido ou proibido num
 recorte de texto; sincronia de estado entre dois artefatos; portão de
 julgamento com pergunta e frase de confirmação livres; branch
 protegida, por papel; pendência resolvida que vira ponteiro; pasta de
-trabalho separada; lembretes; e a descoberta do próprio arquivo de
-instruções do projeto hospedeiro, sem adivinhar nome de arquivo. Cada
+trabalho separada; lembretes; a chamada (como o projeto chama o
+módulo); julgamentos por IA; e a descoberta do próprio arquivo de declaração do projeto
+hospedeiro, sem adivinhar nome de arquivo. Cada
 peça nasce de um ponto que antes tinha o dado do projeto escrito
 direto no código deste módulo — sintaxe completa, exemplos de uso e o
 mapeamento item a item com o código anterior em `COMO-USAR.md` e nas
@@ -103,28 +106,32 @@ ADRs correspondentes (decisions/0039 a 0049, 0052 a 0054, 0061).
 Projeto hospedeiro sem nenhuma declaração: nenhuma regra é aplicada —
 nem "nunca usar emoji", que também é declaração do projeto (ver
 `COMO-USAR.md`). O mesmo
-princípio vale pros assistentes em `.claude/agents/` (quatro revisores
-de PR, `fiscal-claude-md`): cada um descobre a convenção declarada em
+princípio vale pros assistentes em `assistentes/` (juiz, quatro
+revisores de PR, `fiscal-das-instrucoes`): cada um descobre a convenção declarada em
 tempo de execução, nunca com nome de pasta, documento ou branch
-escrito no próprio prompt (ver decisions/0051). Ganchos tipo `agent`
-de julgamento são configuração do projeto (a pergunta de cada um é
-regra dele), nunca parte do modelo de configuração deste módulo. E vale também pro formato de entrada da ferramenta de
-IA hospedeira: só os tradutores `hook_*` de `lib/common.sh` conhecem a
-forma real do dado que chega a cada gancho (decisions/0058).
+escrito no próprio prompt (ver decisions/0051). Todo gancho, inclusive
+o de julgamento, é do módulo: o projeto só declara a pergunta (peça
+13) e chama o juiz. E vale também pra ferramenta de IA:
+o módulo não conhece nenhuma -- formato de entrada, nome de cada ação
+e formato de saída são declarados pelo projeto (peça 12, `chamada`),
+e cada gancho tem o nome do momento que cobre, nunca de evento de
+ferramenta (decisions/0066).
 
 **O projeto hospedeiro só configura, nunca carrega o módulo.** O
 projeto chama o módulo na pasta dele; nada do módulo é copiado pra
 dentro do projeto, e nada do projeto vai pra dentro do módulo. Do lado
-do projeto fica só configuração (o arquivo de declaração apontado por
-`.claude/instrucoes-caminho`, o `settings.json` que chama os ganchos
-na pasta do módulo, o `settings.local.json` que lista a pasta do
-módulo pro Claude Code carregar os assistentes e o comando de revisão,
-o marcador `.claude/conformidade-caminho`). Tudo que precisa achar a
-biblioteca do módulo (assistentes, ganchos nativos do git) acha pelo
-marcador. O `.claude/settings.json` do próprio módulo é só a
-configuração do repositório do módulo -- inclusive o julgamento dele
---, nunca levada pros projetos. Ver
-[decisions/0066](<../decisions/0066-projeto-chama-o-modulo-nada-copiado.md>).
+do projeto fica só configuração: o arquivo de declaração (achado pela
+chave `conformidade.declaracoes` da configuração do git do projeto) e
+o arquivo do próprio projeto que configura a ferramenta de IA dele,
+que só chama os ganchos, o juiz e os assistentes na pasta do módulo --
+nenhuma regra, pergunta ou lógica escrita ali. Essa ligação é
+sempre feita pelo projeto, nunca pelo módulo, e o módulo não guarda
+configuração de ferramenta de IA nenhuma, nem pro próprio repositório
+-- ver [decisions/0066](<../decisions/0066-projeto-chama-o-modulo-nada-copiado.md>).
+Os assistentes e os vigias nativos do git acham a biblioteca do módulo
+pela própria pasta. Nada fica em cada worktree: o módulo acha pelo git
+a pasta principal do repositório, de qualquer worktree, e é dela que
+lê a declaração e onde guarda o estado.
 
 ## Fluxo
 
@@ -135,11 +142,12 @@ configuração do repositório do módulo -- inclusive o julgamento dele
 
 | Assunto | Onde está |
 |---|---|
-| Cada gancho do Claude Code (o que faz, qual regra do arquivo de instruções aplica) | `.claude/hooks/*.sh`, comentário no topo de cada arquivo |
-| Funções compartilhadas (tradutores do formato de entrada, `AUTORIZO-TRAVA`, normalização de caminho) | `.claude/hooks/lib/common.sh` |
-| As onze peças de declaração do projeto hospedeiro | `.claude/hooks/lib/convencao.sh` |
-| Qual gancho liga a qual evento do Claude Code | `.claude/settings.json` |
-| Hooks nativos do git (rodam fora do Claude Code, pra qualquer ferramenta) | `scripts/hooks/*` |
+| Cada gancho (que momento cobre, que peça de declaração aplica) | `ganchos/*.sh`, comentário no topo de cada arquivo |
+| Funções compartilhadas (leitura da entrada pelo mapa do projeto, `AUTORIZO-TRAVA`, normalização de caminho) | `ganchos/lib/common.sh` |
+| As treze peças de declaração do projeto hospedeiro | `ganchos/lib/convencao.sh` |
+| Qual gancho cobre qual momento, e como o projeto os liga | [`MANUAL.md`](<../MANUAL.md>) |
+| Vigias nativos do git (rodam pra qualquer commit, de qualquer ferramenta) | `scripts/hooks/*` |
+| Assistentes (juiz, revisão de PR, fiscal de meio de tarefa) | `assistentes/*.md` |
 | Layout completo de arquivos | [`architecture.md`](architecture.md) |
 | Achados confirmados por teste ao vivo | [`findings.md`](findings.md) |
 | Armadilhas de ferramenta/ambiente já encontradas | [`pitfalls.md`](pitfalls.md) |
@@ -160,11 +168,11 @@ um motivo específico — dois sem solução possível (provar entendimento
 genuíno; confirmar que um teste manual, o preview isolado, funcionou
 de verdade), um terceiro que depende de entender semântica de código
 (se uma escolha real entre alternativas aconteceu), nunca só fato
-mecânico. Assistente (subagente, ou o verificador de um gancho tipo
-`agent`) que só lê passa pelas travas de leitura, e a leitura dele
+mecânico. Assistente (chamado pela IA principal, ou verificador de
+julgamento) que só lê passa pelas travas de leitura, e a leitura dele
 nunca conta como da sessão principal -- ver
 [decisions/0067](<../decisions/0067-assistente-so-lendo-passa-pelas-travas-de-leitura.md>);
-nenhum gancho lê a conversa inteira, nem chama subagente a mando de
+nenhum gancho lê a conversa inteira, nem chama assistente a mando de
 script.
 Motivo completo da forma atual:
 [decisions/0060](<../decisions/0060-unificacao-das-duas-versoes-paralelas-do-modulo.md>).
@@ -173,8 +181,8 @@ Motivo completo da forma atual:
 arquivo antes de editar -- mas não dá pra garantir que quem leu
 entendeu de verdade o que leu. Limite epistêmico, não algo que uma
 ferramenta resolve. O que dá pra conferir é o resultado: a cada
-edição, um agente julga o texto novo contra a cadeia do fluxo daquele
-documento, dada pela declaração do projeto -- ver [decisions/0068](<../decisions/0068-leitura-vale-ate-o-resumo-e-a-cadeia-e-julgada-a-cada-edicao.md>).
+edição, o juiz do módulo confere o texto novo contra a cadeia do fluxo
+daquele documento, dada pela declaração do projeto -- ver [decisions/0068](<../decisions/0068-leitura-vale-ate-o-resumo-e-a-cadeia-e-julgada-a-cada-edicao.md>).
 
 **Confirmar que o teste no preview funcionou de verdade.** Quando o
 arquivo de instruções do projeto hospedeiro não define nenhum sinal
@@ -214,6 +222,4 @@ completo: [decisions/0054](<../decisions/0054-mitigacao-da-lacuna-entre-portao-d
 | 0.9.0 | 19-12-2026 | Escopo: duas peças novas (branch protegida por papel; pendência resolvida vira ponteiro), nove no total -- toda citação restante de `CLAUDE.md`/nome de branch fixo em `concept.md` trocada por referência genérica ao arquivo de instruções do projeto hospedeiro. Limites reconhecidos: quarto ponto acrescentado (escolha real sem documento tocado, mitigada por portão de contagem sobre código, nunca garantida por completo). | Resolução de [decisions/0052](<../decisions/0052-pendencia-resolvida-vira-ponteiro-declaravel.md>) a [decisions/0054](<../decisions/0054-mitigacao-da-lacuna-entre-portao-de-codigo-e-escolha-real.md>) |
 | 0.10.0 | 19-12-2026 | Limites reconhecidos: limite de acesso a ferramenta no modo automático deixa de existir -- nenhum gancho nativo `agent` sobra no módulo; os dois papéis que ainda dependiam de segunda opinião de IA passam a chamar subagente real, nunca gancho nativo. Dois ganchos de julgamento (checador geral do `Stop`; termo técnico) removidos por inutilidade confirmada pelo condutor. Peça 2 ganha `depende-de-escrita=`, distinta de `depende-de=` (leitura). | Resolução de [decisions/0055](<../decisions/0055-dependencia-de-escrita-distingue-de-dependencia-de-leitura.md>) a [decisions/0057](<../decisions/0057-ganchos-de-julgamento-restantes-chamam-subagente-real.md>) |
 | 0.11.0 | 21-12-2026 | Junção das duas versões paralelas do módulo numa só: julgamento de edição volta a ser gancho tipo `agent`, sem leitura da conversa e sem subagente a mando de script; formato de entrada isolado em tradutores (`hook_*`); projeto hospedeiro só configura, nunca carrega o módulo; nenhuma regra de projeto fica no código -- peças 10 (pasta de trabalho) e 11 (lembretes) novas, vocabulário de padrões ampliado. | Resolução de [decisions/0060](<../decisions/0060-unificacao-das-duas-versoes-paralelas-do-modulo.md>) e [decisions/0061](<../decisions/0061-nenhuma-regra-de-projeto-no-codigo-do-modulo.md>) |
-| 0.12.0 | 21-12-2026 | Escopo: o projeto chama o módulo na pasta dele, nada copiado pra dentro do projeto; o `settings.json` do módulo é só a configuração do repositório do módulo. | Resolução de [decisions/0066](<../decisions/0066-projeto-chama-o-modulo-nada-copiado.md>) |
-| 0.13.0 | 21-12-2026 | Limites reconhecidos: assistente só lendo passa pelas travas de leitura, e a leitura dele nunca conta como da sessão principal. | Resolução de [decisions/0067](<../decisions/0067-assistente-so-lendo-passa-pelas-travas-de-leitura.md>) |
-| 0.14.0 | 21-12-2026 | Limites reconhecidos: a coerência do texto novo com a cadeia do fluxo é conferida a cada edição por um agente, nunca pela memória da IA. | Resolução de [decisions/0068](<../decisions/0068-leitura-vale-ate-o-resumo-e-a-cadeia-e-julgada-a-cada-edicao.md>) |
+| 0.12.0 | 21-12-2026 | Escopo: o projeto chama o módulo na pasta dele, nada copiado, e o módulo não conhece ferramenta de IA nenhuma -- o projeto declara como a ferramenta dele entrega cada dado e recebe cada aviso (peça 12, `chamada`), e só chama os ganchos no próprio arquivo dele; todo gancho é do módulo, inclusive o juiz das perguntas que o projeto declara (peça 13); declaração e estado ficam na pasta principal do repositório, nada em cada worktree. Limites reconhecidos: assistente só lendo passa pelas travas de leitura; a coerência do texto novo com a cadeia do fluxo é conferida a cada edição, nunca pela memória da IA. | Resolução de [decisions/0062](<../decisions/0062-reescrita-de-historico-reconhecida-so-no-pedaco-git-do-comando.md>) a [decisions/0069](<../decisions/0069-vigias-do-git-acham-a-biblioteca-pela-propria-pasta.md>) |

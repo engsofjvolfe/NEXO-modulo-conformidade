@@ -11,10 +11,10 @@ arquivo="$1"
 [[ "$arquivo" == /* ]] || arquivo="$(pwd)/$arquivo"
 raiz=$(git -C "$(dirname "$arquivo")" rev-parse --show-toplevel 2>/dev/null) || exit 0
 
-export HOST_PROJECT_DIR="$raiz"
-LIB="$(cd "$(dirname "$0")/../.claude/hooks/lib" && pwd)"
+LIB="$(cd "$(dirname "$0")/../ganchos/lib" && pwd)"
 source "$LIB/common.sh"
 source "$LIB/convencao.sh"
+iniciar_pelo_git "$raiz"
 
 artefato_cadeia "${arquivo#"$raiz"/}" "$raiz" | while read -r id caminho; do
   echo "$id $raiz/$caminho"

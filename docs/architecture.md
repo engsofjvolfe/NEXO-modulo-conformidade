@@ -4,7 +4,7 @@
 |---|---|
 | Módulo | Conformidade |
 | Documento | Architecture |
-| Versão | 0.19.0 |
+| Versão | 0.17.0 |
 | Data | 21-12-2026 |
 | Licença | Todos os direitos reservados — ver [LICENSE](../LICENSE) |
 
@@ -13,11 +13,10 @@
 > ao "o quê" do `concept.md`; lido logo em seguida, quando existir.
 >
 > Implementação de código deriva sempre daqui e do contrato em
-> `schemas/` — nunca o contrário. Este módulo não tem `schemas/`: a
-> fronteira de dado real que ele consome (o JSON que o Claude Code
-> entrega a cada gancho -- `tool_name`, `tool_input`, `cwd`, etc.) é
-> definida pela documentação oficial do Claude Code, não por este
-> projeto -- não há contrato pra gerar aqui.
+> `schemas/` — nunca o contrário. Este módulo não tem `schemas/`: o
+> dado que ele consome é a entrada que a ferramenta de IA de cada
+> projeto entrega, lida pelo mapa que o próprio projeto declara (peça
+> 12, `chamada`) -- não há contrato do módulo pra gerar aqui.
 >
 > Cada seção segue [a regra de escrita geral](../CONVENCOES.md#como-escrever):
 > resumo simples primeiro, detalhe técnico depois.
@@ -30,81 +29,86 @@
 
 *Em resumo:* cada gancho é o próprio documento de si mesmo -- o
 comentário no topo de cada arquivo explica o que ele faz e qual regra
-do `CLAUDE.md` aplica. Nenhum índice à parte, dentro deste módulo,
+do projeto ele aplica. Nenhum índice à parte, dentro deste módulo,
 repete essa relação -- um projeto hospedeiro pode manter o próprio
 checklist, do lado de fora (ver
 [`COMO-USAR.md`, Prática recomendada](<../COMO-USAR.md#prática-recomendada-fora-do-que-o-módulo-checa-sozinho>)).
 
 *Em detalhe técnico:*
 
-- `.claude/settings.json` -- configuração do próprio repositório do
-  módulo: liga cada gancho a um evento do Claude Code
-  (`UserPromptSubmit`, `SessionStart`, `PreToolUse`, `PostToolUse`,
-  `WorktreeRemove`, `Stop`) e leva o julgamento de commit do
-  repositório do módulo (gancho tipo `agent`, preso a `git commit`),
-  com os comandos de leitura do git que ele usa liberados em
-  `permissions.allow` (o verificador roda no modo `dontAsk`).
-  Nunca vai pros projetos: o projeto chama o módulo na pasta dele, e
-  nada do módulo é copiado pra dentro do projeto (ver
+- Interface do módulo -- nenhuma ferramenta de IA é conhecida dentro
+  dele (ver
   [decisions/0066](<../decisions/0066-projeto-chama-o-modulo-nada-copiado.md>)).
-  O `settings.json` do projeto é montado a partir deste por
-  `settings_do_projeto` (`lib/common.sh`): cada gancho chamado direto
-  da pasta do módulo, sem nenhum gancho de julgamento (julgamento é
-  configuração de cada projeto -- ver
-  [decisions/0061](<../decisions/0061-nenhuma-regra-de-projeto-no-codigo-do-modulo.md>)).
-  Os assistentes e o comando de revisão são carregados da pasta do
-  módulo pela lista `permissions.additionalDirectories` do
-  `.claude/settings.local.json` do projeto. Onde o módulo está fica
-  gravado em `.claude/conformidade-caminho`, relativo à raiz do projeto
-  -- ver
-  [decisions/0036](<../decisions/0036-localizacao-de-instalacao-livre-marcador-substitui-caminho-fixo.md>).
-  `dispatch_pretooluse.sh` (seção 1) libera a leitura do `CLAUDE.md` e
-  da transcrição da sessão sempre, mesmo com leitura obrigatória
-  pendente -- ver
-  [decisions/0035](<../decisions/0035-leitura-obrigatoria-libera-claude-md-e-transcricao-sempre.md>).
-- `.claude/hooks/*.sh` -- um script por responsabilidade, exceto os
-  eventos `PreToolUse`/`PostToolUse` (ver os dois despachantes abaixo,
-  únicos arquivos destes dois eventos ligados em
-  `.claude/settings.json` -- ver
-  [decisions/0050](<../decisions/0050-despachante-unico-por-evento-substitui-script-por-responsabilidade.md>)):
-  `user_prompt_submit.sh` (`AUTORIZO-TRAVA`, a exceção própria e mais
+  O projeto chama o módulo na pasta dele, nada é copiado pra dentro
+  do projeto, e o arquivo do próprio projeto que configura a
+  ferramenta de IA liga cada momento dela a um gancho de `ganchos/`,
+  com a variável `CONFORMIDADE_PROJETO` (qualquer pasta do projeto).
+  O módulo trabalha sempre a partir da pasta principal do repositório,
+  achada pelo git (`projeto_pela_pasta_principal`, `lib/common.sh`):
+  declaração, estado e pasta de tarefas são dela, nada é copiado nem
+  ligado em cada worktree, e a leitura obrigatória feita na worktree
+  vale pelo mesmo documento (`na_arvore_atual`). O arquivo
+  de declaração do projeto é achado pela chave
+  `conformidade.declaracoes` da configuração do git do projeto
+  (escrita por `scripts/instalar.sh`) -- fonte única pros ganchos,
+  vigias do git e scripts de consulta. No arquivo de declaração, o
+  bloco `chamada` (peça 12) diz onde fica o estado, como ler cada dado
+  da entrada recebida (expressão `jq` por nome de dado), que nome de
+  ação da ferramenta corresponde a cada tipo de ação do módulo, e como
+  embrulhar cada aviso de saída. Bloqueio é código de saída 2 com o
+  motivo na saída de erro. O arquivo do projeto só chama: todo gancho
+  é do módulo, inclusive o juiz (`assistentes/juiz.md`), que o projeto
+  liga no mecanismo de verificador de IA da própria ferramenta, nos
+  momentos de edição, commit e resposta; as perguntas são declaração
+  do projeto (peça 13).
+- `ganchos/*.sh` -- um script por momento do trabalho, com nome do
+  momento, nunca de evento de ferramenta:
+  `mensagem-da-pessoa.sh` (`AUTORIZO-TRAVA`, a exceção própria e mais
   estreita `AUTORIZO-SOBRESCREVER-BRANCH-PROTEGIDA` mais as frases
   declaradas em `frase-sobrescrever:`, e as frases de confirmação dos
   portões declarados -- ver
   [decisions/0037](<../decisions/0037-excecao-para-sobrescrever-develop-ou-main.md>)),
-  `session_start_reminder_compact.sh` (aviso pós-compactação: reler o
+  `conversa-resumida.sh` (apaga as leituras da sessão e avisa: reler o
   arquivo de instruções, branches protegidas e os lembretes declarados,
   peça 11),
-  `session_start_reset.sh`
-  (arquiva os diários da sessão anterior e reinicia a ficha/síntese,
-  sempre no início de toda sessão),
-  `session_start_import_check.sh`
+  `inicio-da-sessao.sh`
+  (arquiva a pasta de estado de sessões paradas há mais de 3 dias),
+  `conferir-leitura-obrigatoria.sh`
   (confere, no início da sessão, se cada documento da lista de leitura
   obrigatória declarada existe de verdade),
-  `stop_fact_check.sh` (fatos de worktree e base de PR),
-  `stop_padroes_resposta.sh` (padrões declarados sobre a resposta
+  `fim-da-resposta-fatos.sh` (fatos de worktree e base de PR),
+  `fim-da-resposta-padroes.sh` (padrões declarados sobre a resposta
   final -- emoji, a etiqueta exigida depois de um comando declarado,
   o que o projeto declarar; o momento de entrega nunca é reconhecido
   por palavra da resposta, e sim pelo comando que abre o PR -- ver
   [decisions/0063](<../decisions/0063-entrega-no-pr-com-etiqueta-e-pasta-limpa.md>)),
-  `worktree_remove_cleanup.sh` (roda o declarado em
-  `worktree: antes-de-remover`), `statusline.sh`,
-  `worktree_create_setup.sh` (liga pastas locais numa worktree nova,
-  no próprio evento de criação -- ver
-  [decisions/0032](<../decisions/0032-worktree-nova-liga-pastas-locais-por-atalho.md>)).
-- `.claude/hooks/dispatch_pretooluse.sh` -- único arquivo do módulo
-  ligado ao evento `PreToolUse` (matcher `"*"`). Ganchos de julgamento
-  (`"type": "agent"`) e bloqueio de ferramenta específica, quando
-  existem, são configuração do projeto, ligados do lado dele -- ver
-  [decisions/0060](<../decisions/0060-unificacao-das-duas-versoes-paralelas-do-modulo.md>).
-  Cobre, em seções isoladas por subshell: leitura manual obrigatória
+  `fim-da-sessao.sh` (arquiva a pasta de estado da sessão),
+  `remover-pasta-de-tarefa.sh` (roda o declarado em
+  `worktree: antes-de-remover`), `linha-de-status.sh`,
+  `criar-pasta-de-tarefa.sh` (cria a worktree na pasta de tarefas
+  declarada, a partir da branch de integração; nada é copiado nem
+  ligado nela),
+  `depois-de-entrar-na-pasta-de-tarefa.sh` (corrige worktree criada
+  por mecanismo da própria ferramenta, sem passar pelo gancho de
+  criar).
+- `ganchos/antes-da-acao.sh` -- o gancho de antes de cada ação
+  (qualquer ação) -- ver
+  [decisions/0050](<../decisions/0050-despachante-unico-por-evento-substitui-script-por-responsabilidade.md>).
+  Cobre, em seções isoladas por subshell: padrões declarados sobre o
+  nome da ação e sobre o comando (peça 5, `superficie=acao` e
+  `comando`; bloqueia ou pergunta -- a pergunta só sai no fim, depois
+  de todo padrão conferido), leitura manual obrigatória
   (e a pergunta ao ler artefato `fluxo=sim` -- assistente que só lê,
-  identificado por `hook_agent_id`, passa direto, assim como o comando
-  da cadeia do fluxo (`scripts/cadeia.sh`), ver
-  [decisions/0067](<../decisions/0067-assistente-so-lendo-passa-pelas-travas-de-leitura.md>)), padrões declarados sobre
-  comando de terminal (por formato de chamada -- qualquer ferramenta
-  com `tool_input.command`; bloqueia ou pergunta, conforme a
-  declaração), segurança de edição (`Write`/`Edit`, peças 2 a 7 e 10,
+  identificado pelo dado `assistente`, passa direto, assim como os
+  comandos de consulta do módulo (`scripts/cadeia.sh`,
+  `scripts/consulta.sh`), ver
+  [decisions/0067](<../decisions/0067-assistente-so-lendo-passa-pelas-travas-de-leitura.md>));
+  o arquivo de declaração e a transcrição da sessão são liberados
+  sempre, mesmo com leitura obrigatória pendente -- ver
+  [decisions/0035](<../decisions/0035-leitura-obrigatoria-libera-claude-md-e-transcricao-sempre.md>)),
+  segurança de edição
+  (ações `escrever`/`editar`, peças 2 a 7 e 10, pasta de estado nunca
+  escrita pela IA,
   incluindo `depende-de-escrita=` e citação que exige leitura),
   higiene de commit (inclui arquivo que exige companheiro), regras de
   git/gh (reescrita de histórico e abertura de PR reconhecidas só no
@@ -113,24 +117,24 @@ checklist, do lado de fora (ver
   inclui os dois pontos que só aceitam
   `AUTORIZO-SOBRESCREVER-BRANCH-PROTEGIDA`, nunca `AUTORIZO-TRAVA` --
   reescrever histórico ou commitar direto numa branch protegida),
-  revisão de PR (confere se `/revisar-pr` está em dia -- ver
+  revisão de PR (confere se a revisão de PR está em dia -- ver
   [decisions/0031](<../decisions/0031-revisao-de-pr-fica-desatualizada-e-fato-mecanico.md>)),
   descrição de PR (confere se o corpo segue o modelo oficial -- ver
   [decisions/0022](<../decisions/0022-checagem-do-corpo-do-pr-contra-o-modelo-oficial.md>)),
   e checagem antes de rodar um comando declarado (artefato `comando=`
   com `depende-de=` -- ver
   [decisions/0014](<../decisions/0014-remocao-dos-ganchos-tipo-agent-substituidos-por-script-mais-confirmacao.md>)).
-  Toda leitura do dado de entrada passa pelos tradutores `hook_*` de
-  `lib/common.sh` --
-  [decisions/0058](<../decisions/0058-isolamento-do-formato-de-entrada-da-ferramenta-hospedeira.md>).
-- `.claude/hooks/dispatch_posttooluse.sh` -- único arquivo ligado ao
-  evento `PostToolUse` (matcher `"*"`). Cobre, em seções isoladas por
-  subshell: rastro de edição (`Write`/`Edit`), rastro de leitura
-  (`Read`, nunca a de um assistente -- decisions/0067), log de comando declarado, marca de comando que exige algo
-  na resposta (`tipo=exigido-apos-comando`, decisions/0063) e lembrete
-  de pós-merge declarado (`Bash`, cada um com o próprio auto-portão).
-- `.claude/hooks/lib/common.sh` -- funções compartilhadas (tradutores
-  `hook_*` do formato de entrada, `HOST_PROJECT_DIR`, `AUTORIZO-TRAVA`, normalização de caminho, detecção
+- `ganchos/depois-da-acao.sh` -- o gancho de depois de cada ação.
+  Cobre, em seções isoladas por subshell: rastro de edição
+  (`escrever`/`editar`), rastro de leitura (`ler`, nunca a de um
+  assistente -- decisions/0067), log de comando declarado, marca de
+  comando que exige algo na resposta (`tipo=exigido-apos-comando`,
+  decisions/0063) e lembrete de pós-merge declarado (`terminal`, cada
+  um com o próprio auto-portão).
+- `ganchos/lib/common.sh` -- funções compartilhadas (leitura da
+  entrada pelo mapa do projeto, `entrada <dado>`, e saída de aviso no
+  formato declarado, `saida_aviso`/`saida_perguntar`; pasta de estado
+  declarada; `AUTORIZO-TRAVA`, normalização de caminho, detecção
   de emoji e de esquema impuro, recorte de um comando de terminal nos
   pedaços que rodam como comando separado (decisions/0062), validade
   de uma leitura -- vale até a conversa ser resumida, nunca medida pela
@@ -140,8 +144,8 @@ checklist, do lado de fora (ver
   ações" -- mantido incrementalmente, pra checagens não precisarem
   reler o diário completo a cada chamada; o diário completo continua
   existindo do lado, como prova bruta).
-- `.claude/hooks/lib/convencao.sh` -- onze peças genéricas de
-  convenção de projeto: descoberta do arquivo de instruções do
+- `ganchos/lib/convencao.sh` -- treze peças genéricas de
+  convenção de projeto: descoberta do arquivo de declaração do
   projeto hospedeiro (sem adivinhar nome de arquivo), artefato com
   template de caminho e dependência de leitura (`depende-de=`) ou de
   escrita de verdade (`depende-de-escrita=` -- exige o pai ter sido
@@ -152,7 +156,9 @@ checklist, do lado de fora (ver
   artefatos, portão de julgamento com pergunta e frase de confirmação
   livres, branch protegida por papel (com frase extra e regras de
   fluxo de git opcionais), pendência resolvida que vira ponteiro,
-  pasta de trabalho separada, e lembretes -- mais as funções da
+  pasta de trabalho separada, lembretes, a chamada (como o projeto
+  chama o módulo) e os julgamentos por IA (perguntas por momento e
+  arquivo) -- mais as funções da
   própria tarefa (branch de integração, ponto onde a tarefa começou,
   arquivos que ela mexeu, salvos em commit ou não), usadas pela trava
   de versão e pelos revisores (ver
@@ -161,84 +167,94 @@ checklist, do lado de fora (ver
   [decisions/0065](<../decisions/0065-revisores-enxergam-o-trabalho-ainda-nao-salvo.md>)).
   Cada leitor só pega as
   linhas da própria etiqueta dentro do bloco. Toda
-  declaração mora no arquivo de instruções do projeto hospedeiro
+  declaração mora no arquivo de declaração do projeto hospedeiro
   (localizado por `instructions_file_path`), dentro de um bloco
   marcado por par de comentário HTML -- um bloco por peça; o módulo
-  nunca conhece nome de pasta, documento, quantidade, ordem, frase ou
-  branch de projeto algum. Consumido por `dispatch_pretooluse.sh`,
-  `dispatch_posttooluse.sh`, `user_prompt_submit.sh`,
-  `statusline.sh`, `stop_fact_check.sh`, `worktree_create_setup.sh` e
-  `post_enterworktree_fix.sh` -- todo script que chama qualquer
-  função deste arquivo dá `source` nos dois (`lib/common.sh` e
-  `lib/convencao.sh`). `scripts/hooks/pre-push` e `pre-rebase`
-  (hooks nativos do git, fora do Claude Code) também dão `source`
-  nos dois -- achados pelo marcador `.claude/conformidade-caminho` --,
-  pra checar branch protegida (peça 8); `scripts/hooks/pre-commit`
-  acha os dois pela própria pasta do gancho, pra achar o começo da
-  tarefa (decisions/0064) -- sem chamar
-  `read_input`/`field`, que dependem de `jq` e de entrada JSON que
-  esses dois hooks nativos nunca recebem. `scripts/hooks/commit-msg`
+  nunca conhece nome de pasta, documento, quantidade, ordem, frase,
+  branch nem ferramenta de projeto algum. Todo gancho dá `source` nos
+  dois (`lib/common.sh` e `lib/convencao.sh`). `scripts/hooks/pre-push`,
+  `pre-rebase` e `pre-commit` (vigias nativos do git, fora da
+  ferramenta de IA) também dão `source` nos dois -- achados pela
+  própria pasta do vigia, dentro do módulo, em qualquer pasta de
+  trabalho do projeto ([decisions/0069](<../decisions/0069-vigias-do-git-acham-a-biblioteca-pela-propria-pasta.md>)) -- e começam por
+  `iniciar_pelo_git` (pasta principal do repositório e arquivo de
+  declaração, pelo git), pra checar branch protegida (peça 8) e achar o começo da
+  tarefa (decisions/0064) -- sem chamar `read_input`/`entrada`, que
+  dependem de `jq` e da entrada da ferramenta, que esses vigias nunca
+  recebem. `scripts/hooks/commit-msg`
   lê a mesma declaração de peça 5 (`padrao:`) com parser próprio, em
   POSIX/bash puro, sem dar `source` nos dois arquivos acima (dependem
   de `jq`, que
-  este hook nativo do git não garante disponível). Sintaxe completa de
+  este vigia nativo do git não garante disponível). Sintaxe completa de
   cada peça e o mapeamento item a item com o código anterior: ver
   `COMO-USAR.md` e [decisions/0039](<../decisions/0039-marcador-dedicado-descobre-arquivo-de-instrucoes-do-hospedeiro.md>)
   a [decisions/0049](<../decisions/0049-commit-msg-nativo-generalizado-exceto-estrutura-de-bullets.md>).
-- `scripts/hooks/` -- hooks nativos do git (`commit-msg`, `pre-push`,
-  `pre-rebase`, ao lado do `pre-commit` já existente antes deste
-  sistema) -- rodam pra qualquer ferramenta, não só o Claude Code.
+- `scripts/hooks/` -- vigias nativos do git (`commit-msg`, `pre-push`,
+  `pre-rebase`, `pre-commit`) -- rodam pra qualquer commit, de
+  qualquer ferramenta ou pessoa.
   `pre-commit` compara a versão de cada documento com o começo da
   própria tarefa, nunca com o último commit -- um documento sobe de
   versão uma vez por tarefa (ver
   [decisions/0064](<../decisions/0064-versao-sobe-uma-vez-por-tarefa.md>)).
 - `scripts/cadeia.sh` -- imprime, pela declaração do projeto, a cadeia
   do fluxo de um arquivo (`artefato_cadeia`, `lib/convencao.sh`): o
-  comando que o julgamento de edição de cada projeto chama pra saber
-  quais documentos ler -- ver [decisions/0068](<../decisions/0068-leitura-vale-ate-o-resumo-e-a-cadeia-e-julgada-a-cada-edicao.md>).
+  comando que o juiz roda (`contexto=cadeia`, peça 13) pra saber quais
+  documentos ler -- ver [decisions/0068](<../decisions/0068-leitura-vale-ate-o-resumo-e-a-cadeia-e-julgada-a-cada-edicao.md>).
+- `scripts/consulta.sh` -- consultas de leitura à declaração do
+  projeto e ao git da tarefa, pros assistentes (branch de integração,
+  arquivos da tarefa, começo da tarefa, artefatos, sincronias, portões,
+  padrões, julgamentos, dados da entrada, formato da resposta do juiz,
+  arquivo de declaração, pasta de estado), mais o registro de que a
+  revisão de PR rodou.
 - `scripts/instalar.sh` -- liga o módulo a um projeto, um comando só,
-  rodado da raiz do projeto: escreve só configuração do lado do
-  projeto (marcador, `settings.json` montado por `settings_do_projeto`
-  quando o projeto ainda não tem um, a pasta do módulo em
-  `permissions.additionalDirectories` no `settings.local.json`,
-  `core.hooksPath` apontando pra `scripts/hooks` do módulo) -- ver
+  rodado da raiz do projeto: escreve só na configuração do git do
+  projeto (`conformidade.declaracoes` e `core.hooksPath` apontando pra
+  `scripts/hooks` do módulo) -- ver
   [decisions/0066](<../decisions/0066-projeto-chama-o-modulo-nada-copiado.md>).
-  `scripts/instalar-hooks.sh` faz só a última parte (`core.hooksPath`,
-  sempre a pasta do módulo), mantido à parte pra religar sozinho.
+  `scripts/instalar-hooks.sh` faz o mesmo no repositório atual, sem a
+  checagem de raiz -- usado pro próprio repositório do módulo, com
+  `regras-proprias.md` como arquivo de declaração.
 - `.github/pull_request_template.md` -- modelo de corpo de PR do
   módulo, usado pela checagem do corpo do PR quando o projeto não tem
   modelo próprio; `.vale.ini`/`.vale/` -- estilo de prosa opcional do
   repositório do módulo.
 - `decisions/` — uma ADR por escolha real entre
-  alternativas feita neste módulo (matcher de gancho, forma de
+  alternativas feita neste módulo (momento de gancho, forma de
   comparar caminho, heurística de detecção, onde uma checagem nova
   entra). Pendência de formalizar, aqui, decisões estruturais já
   tomadas antes deste módulo existir como módulo — ver
   [`tasks.md`](tasks.md).
-- `.claude/agents/` -- um assistente por assunto que depende de
-  julgamento, chamado manualmente (ver
-  [decisions/0020](<../decisions/0020-revisao-de-pr-por-assistentes-chamados-manualmente.md>)):
+- `assistentes/` -- instruções em texto puro, uma por assunto que
+  depende de julgamento: o juiz, chamado pelo projeto nos momentos de
+  edição, commit e resposta; os revisores e o fiscal, chamados
+  manualmente (ver
+  [decisions/0020](<../decisions/0020-revisao-de-pr-por-assistentes-chamados-manualmente.md>)).
+  O projeto liga cada uma na própria ferramenta de IA, apontando pro
+  arquivo na pasta do módulo:
   `revisor-referencias-cruzadas.md`, `revisor-testes.md`,
   `revisor-visao-de-conjunto.md`, `revisor-valores-fixos.md` -- o que
   cada um olha está descrito no próprio arquivo dele, fonte única.
-  `fiscal-claude-md.md`, já existente antes desta rodada, cobre outro
+  `fiscal-das-instrucoes.md` cobre outro
   papel (retrato do meio de uma tarefa, não revisão de PR).
   `revisor-referencias-cruzadas.md` cobre
-  dois alcances, no mesmo arquivo de agente (nunca dois arquivos que
+  dois alcances, no mesmo arquivo (nunca dois arquivos que
   podem divergir -- ver decisions/0057, nota de acompanhamento):
-  "repositório inteiro" (uso original, pelo `/revisar-pr`, contra
+  "repositório inteiro" (uso original, pela revisão de PR, contra
   referência faltando entre módulos) e "módulo atual" (chamado direto,
-  contra duplicação de conteúdo dentro do MESMO escopo). Todos os
-  cinco descobrem a convenção declarada do projeto hospedeiro via
-  `lib/convencao.sh` (Bash, achada pelo marcador de instalação) em vez
-  de nome fixo -- a branch de integração e a lista de arquivos da
-  tarefa (salvos em commit ou não) usadas nos quatro revisores de PR
-  vêm de `branch_integracao_da_tarefa` e `tarefa_arquivos_alterados`,
-  nunca assumidas -- ver decisions/0051 e
+  contra duplicação de conteúdo dentro do MESMO escopo). Todos
+  descobrem a convenção declarada do projeto hospedeiro via
+  `scripts/consulta.sh` em vez de nome fixo -- a branch de integração
+  e a lista de arquivos da tarefa (salvos em commit ou não) usadas nos
+  quatro revisores de PR vêm de `branch-de-integracao` e
+  `arquivos-da-tarefa`, nunca assumidas -- ver decisions/0051 e
   [decisions/0065](<../decisions/0065-revisores-enxergam-o-trabalho-ainda-nao-salvo.md>).
-- `.claude/skills/revisar-pr/` -- comando que chama os quatro
-  revisores acima de uma vez, em paralelo. Cada um também pode ser
-  chamado sozinho, pelo nome, numa conversa normal.
+  `juiz.md` -- julga uma edição, um commit ou uma resposta contra as
+  perguntas declaradas (peça 13) e responde no formato declarado (peça
+  12). `revisar-pr.md` -- o procedimento que chama os quatro
+  revisores acima de uma vez, em paralelo, e registra que a revisão
+  rodou. Cada revisor também pode ser chamado sozinho.
+- `regras-proprias.md` -- declaração das regras do próprio
+  repositório do módulo (ver [CONTRIBUINDO.md](../CONTRIBUINDO.md)).
 
 ## Controle de versão
 
@@ -259,6 +275,4 @@ checklist, do lado de fora (ver
 | 0.15.0 | 19-12-2026 | Nenhum gancho nativo `"type": "agent"` sobra no módulo -- os dois papéis restantes (auditor final; conteúdo repetido) passam a exigir subagente real, acionado por gancho `command` que confere prova fresca em disco; dois assistentes novos (`auditor-final.md`, `revisor-conteudo-duplicado.md`); dois ganchos de julgamento inúteis removidos (checador geral do `Stop`, termo técnico); peça 2 ganha `depende-de-escrita=`. | Resolução de [decisions/0055](<../decisions/0055-dependencia-de-escrita-distingue-de-dependencia-de-leitura.md>) a [decisions/0057](<../decisions/0057-ganchos-de-julgamento-restantes-chamam-subagente-real.md>) |
 | 0.14.0 | 19-12-2026 | Duas peças novas em `lib/convencao.sh` (branch protegida por papel; pendência resolvida vira ponteiro), nove no total; `statusline.sh`, `stop_fact_check.sh`, `worktree_create_setup.sh`, `post_enterworktree_fix.sh` e os hooks nativos `scripts/hooks/pre-push`/`pre-rebase` passam a consumi-las, em vez de nome de branch fixo. | Resolução de [decisions/0052](<../decisions/0052-pendencia-resolvida-vira-ponteiro-declaravel.md>) a [decisions/0054](<../decisions/0054-mitigacao-da-lacuna-entre-portao-de-codigo-e-escolha-real.md>) |
 | 0.16.0 | 21-12-2026 | Junção das duas versões paralelas: sem `stop_auditor_final_check.sh` nem `auditor-final.md`; `stop_emoji_check.sh` vira `stop_padroes_resposta.sh`; `session_start_reminder_compact.sh` acrescentado; modelo de `settings.json` sem permissões nem ganchos de julgamento; `lib/convencao.sh` com onze peças; biblioteca achada pelo marcador de instalação; tradutores `hook_*` em toda leitura de entrada. | Resolução de [decisions/0060](<../decisions/0060-unificacao-das-duas-versoes-paralelas-do-modulo.md>) e [decisions/0061](<../decisions/0061-nenhuma-regra-de-projeto-no-codigo-do-modulo.md>) |
-| 0.17.0 | 21-12-2026 | Reescrita de histórico e abertura de PR reconhecidas só no pedaço git/gh do comando; entrega no comando de abrir PR, com pasta limpa e etiqueta exigida na resposta (`tipo=exigido-apos-comando`); `pre-commit` compara a versão com o começo da tarefa; funções da própria tarefa em `lib/convencao.sh`, usadas também pelos revisores; o projeto chama o módulo, nada copiado: `settings.json` do módulo só do repositório dele (com o julgamento de commit dele), `settings_do_projeto`, instalador sem cópia, sem `session_start_sync_modulo.sh`, modelo de PR do módulo como padrão. | Resolução de [decisions/0062](<../decisions/0062-reescrita-de-historico-reconhecida-so-no-pedaco-git-do-comando.md>) a [decisions/0066](<../decisions/0066-projeto-chama-o-modulo-nada-copiado.md>) |
-| 0.18.0 | 21-12-2026 | Assistente só lendo passa pela seção 1 de `dispatch_pretooluse.sh` e não entra no rastro de leitura; `settings.json` do módulo libera os comandos de leitura do git do julgamento dele; `settings_do_projeto` sem `permissions`. | Resolução de [decisions/0067](<../decisions/0067-assistente-so-lendo-passa-pelas-travas-de-leitura.md>) |
-| 0.19.0 | 21-12-2026 | Validade de leitura até a conversa ser resumida, sem medida de conversa; `scripts/cadeia.sh` e `artefato_cadeia` dão a cadeia do fluxo de um arquivo pro julgamento de edição; assistente pode rodar o comando da cadeia antes da leitura obrigatória. | Resolução de [decisions/0068](<../decisions/0068-leitura-vale-ate-o-resumo-e-a-cadeia-e-julgada-a-cada-edicao.md>) |
+| 0.17.0 | 21-12-2026 | Reescrita de histórico e abertura de PR reconhecidas só no pedaço git/gh do comando; entrega no comando de abrir PR, com pasta limpa e etiqueta exigida na resposta (`tipo=exigido-apos-comando`); `pre-commit` compara a versão com o começo da tarefa; funções da própria tarefa e cadeia do fluxo (`scripts/cadeia.sh`) em `lib/convencao.sh`; o projeto chama o módulo, nada copiado, e o módulo não conhece ferramenta de IA nenhuma -- ganchos em `ganchos/` com nome de momento, assistentes em texto puro em `assistentes/`, entrada lida e saída embrulhada pelo bloco `chamada` do projeto (peça 12), arquivo de declaração pela configuração do git, `scripts/consulta.sh` pros assistentes, juiz das perguntas declaradas (peça 13), padrões sobre o nome da ação, pasta de estado protegida, nada em pasta de ferramenta de IA, declaração e estado lidos da pasta principal do repositório, sem atalho nem cópia em cada worktree; sem `session_start_sync_modulo.sh`; modelo de PR do módulo como padrão; assistente só lendo passa pelas travas de leitura; leitura vale até a conversa ser resumida; vigias do git acham a biblioteca pela própria pasta. | Resolução de [decisions/0062](<../decisions/0062-reescrita-de-historico-reconhecida-so-no-pedaco-git-do-comando.md>) a [decisions/0069](<../decisions/0069-vigias-do-git-acham-a-biblioteca-pela-propria-pasta.md>) |

@@ -1,26 +1,35 @@
 #!/bin/bash
 # lib/common.sh
 #
-# Funções compartilhadas por todos os scripts de hook deste projeto.
-# Todo script começa com:
+# Funções compartilhadas por todos os ganchos deste módulo. Todo gancho
+# começa com:
 #   source "$(dirname "$0")/lib/common.sh"
+#   source "$(dirname "$0")/lib/convencao.sh"
 #   read_input
-
-# Nome genérico pra onde o projeto hospedeiro está -- a ferramenta de
-# IA hospedeira entrega esse caminho por uma variável de ambiente
-# própria (hoje, CLAUDE_PROJECT_DIR, do Claude Code); só esta linha
-# conhece esse nome. Trocar de ferramenta de IA hospedeira muda só
-# aqui, nunca no resto dos scripts.
-HOST_PROJECT_DIR="${HOST_PROJECT_DIR:-$CLAUDE_PROJECT_DIR}"
-
-STATE_DIR="${HOST_PROJECT_DIR}/.claude/hooks/state"
-ARCHIVE_DIR="${STATE_DIR}/arquivo"
-SESSIONS_DIR="${STATE_DIR}/sessions"
+#
+# Interface do módulo (decisions/0066) -- nenhuma ferramenta de IA é
+# conhecida aqui; quem liga uma ferramenta ao módulo é o arquivo do
+# projeto que chama os ganchos:
+# - CONFORMIDADE_PROJETO: variável de ambiente, posta pelo arquivo do
+#   projeto que chama o gancho -- qualquer pasta do projeto (a principal
+#   ou uma worktree). O módulo sempre trabalha a partir da pasta
+#   principal do repositório (projeto_pela_pasta_principal): regras e
+#   estado moram num lugar só, nada é copiado nem ligado em cada
+#   worktree.
+# - conformidade.declaracoes: chave da configuração do git do projeto,
+#   escrita por scripts/instalar.sh -- o arquivo de declaração do
+#   projeto (peça 1, lib/convencao.sh).
+# - Bloco "chamada" desse arquivo (lib/convencao.sh): onde fica o
+#   estado, como ler cada dado da entrada recebida, que nome de ação da
+#   ferramenta corresponde a cada tipo de ação do módulo, e como
+#   embrulhar cada aviso de saída.
+# - Bloqueio: código de saída 2, motivo na saída de erro.
+HOST_PROJECT_DIR="${CONFORMIDADE_PROJETO:-$HOST_PROJECT_DIR}"
 
 # Só estes quatro ficam soltos na raiz de STATE_DIR, de verdade
 # compartilhados entre toda sessão passada, presente e futura --
-# histórico permanente (overrides, revisão de PR, preview, comando
-# Bash), nunca "estado da sessão atual". Todo o resto (a ficha de
+# histórico permanente (overrides, revisão de PR, preview, comando de
+# terminal), nunca "estado da sessão atual". Todo o resto (a ficha de
 # leituras, a autorização corrente, os diários "nesta sessão") mora
 # dentro de SESSIONS_DIR, numa subpasta por sessão (ver
 # init_session_state, mais abaixo) -- cada sessão só enxerga a própria
@@ -31,16 +40,30 @@ SESSIONS_DIR="${STATE_DIR}/sessions"
 # que começava ou compactava podia apagar, por baixo dos pés da outra,
 # a prova de que um arquivo tinha acabado de ser lido, fazendo o
 # gancho bloquear uma releitura genuína.
-OVERRIDES_LOG="${STATE_DIR}/overrides.log"
-PREVIEW_LOG="${STATE_DIR}/preview-sessions.log"
-PR_REVIEW_LOG="${STATE_DIR}/pr-review-log.txt"
-
-mkdir -p "$STATE_DIR" "$ARCHIVE_DIR" "$SESSIONS_DIR"
+#
+# Pasta de estado declarada pelo projeto (bloco "chamada", linha
+# "estado:"), relativa à raiz -- definida por iniciar_estado, chamada
+# por read_input. Sem declaração, não há onde guardar o que a sessão
+# leu ou editou: falha fechada.
+iniciar_estado() {
+  local rel
+  rel=$(chamada_estado)
+  if [[ -z "$HOST_PROJECT_DIR" || -z "$rel" ]]; then
+    block "configuração" "o módulo de conformidade não achou a pasta do projeto (variável CONFORMIDADE_PROJETO, posta pelo arquivo do projeto que chama o gancho) ou a pasta de estado (linha 'estado:' do bloco 'chamada' no arquivo de declaração do projeto, achado pela chave conformidade.declaracoes da configuração do git). Ver COMO-USAR.md."
+  fi
+  STATE_DIR=$(resolve_path_string "$HOST_PROJECT_DIR" "$rel")
+  ARCHIVE_DIR="${STATE_DIR}/arquivo"
+  SESSIONS_DIR="${STATE_DIR}/sessions"
+  OVERRIDES_LOG="${STATE_DIR}/overrides.log"
+  PREVIEW_LOG="${STATE_DIR}/preview-sessions.log"
+  PR_REVIEW_LOG="${STATE_DIR}/pr-review-log.txt"
+  mkdir -p "$STATE_DIR" "$ARCHIVE_DIR" "$SESSIONS_DIR"
+}
 
 # Limite de idade (segundos) de uma pasta de sessão parada antes da
 # varredura mecânica (sweep_stale_sessions) arquivar ela -- rede de
 # segurança só pra sessão que travou ou foi fechada à força, sem
-# disparar o evento SessionEnd (ver session_end_archive.sh, que cobre
+# chamar o gancho de fim de sessão (ver fim-da-sessao.sh, que cobre
 # o caso normal). Mecânico de propósito: só olha "a pasta está parada
 # há mais tempo que isto", nunca julgamento sobre se a sessão "ainda
 # importa".
@@ -49,7 +72,7 @@ SESSION_STALE_SECONDS=$((3 * 24 * 60 * 60))
 # Caminho completo de cada variável "desta sessão" -- recalculado
 # sempre que read_input() roda (toda invocação de gancho chama
 # read_input logo depois de dar source neste arquivo), porque só
-# depois de ler o JSON de entrada é que SESSION_ID existe. Nenhuma
+# depois de ler a entrada é que SESSION_ID existe. Nenhuma
 # dessas pastas precisa ser "resetada" no início de uma sessão: sessão
 # nova tem session_id novo, então a pasta correspondente nasce vazia
 # sozinha (mkdir -p); sessão retomada (resume) mantém o mesmo
@@ -75,8 +98,8 @@ init_session_state() {
 # ("o diário nunca é substituído", ver comentário mais abaixo): a
 # sessão termina, mas a prova do que ela fez continua disponível pra
 # investigar depois, só tirada do caminho das checagens "desta
-# sessão". Chamada tanto pelo encerramento normal (session_end_archive.sh,
-# evento SessionEnd) quanto pela varredura mecânica (sweep_stale_sessions).
+# sessão". Chamada tanto pelo encerramento normal (fim-da-sessao.sh)
+# quanto pela varredura mecânica (sweep_stale_sessions).
 archive_session_dir() {
   local id="$1" origem carimbo
   [[ -z "$id" ]] && return 0
@@ -88,10 +111,10 @@ archive_session_dir() {
 }
 
 # Varredura mecânica, chamada uma vez por início de sessão
-# (session_start_reset.sh): qualquer pasta de sessão (exceto a desta
+# (inicio-da-sessao.sh): qualquer pasta de sessão (exceto a desta
 # sessão atual) parada há mais que SESSION_STALE_SECONDS vai pro
 # arquivo. Cobre a sessão que travou, foi fechada à força, ou por
-# qualquer outro motivo nunca disparou SessionEnd -- sem isso, essa
+# qualquer outro motivo nunca chamou fim-da-sessao.sh -- sem isso, essa
 # pasta ficaria em sessions/ pra sempre, nunca arquivada. Fato puro
 # (idade da pasta), nunca checa se o processo da sessão ainda existe.
 sweep_stale_sessions() {
@@ -150,7 +173,7 @@ synthesis_init() {
 # Nome de arquivo temporário único por chamada (PID + número aleatório)
 # -- nunca o mesmo "${SYNTHESIS_FILE}.tmp" fixo de antes: achado ao
 # vivo que duas chamadas concorrentes de synthesis_bump/synthesis_set
-# (lote de Read em paralelo, cada uma disparando seu próprio
+# (lote de leituras em paralelo, cada uma disparando seu próprio
 # post_read_track.sh) escrevendo no mesmo nome fixo truncava o arquivo
 # real pra 0 bytes -- e um arquivo vazio, lido por jq (sem -e), produz
 # zero valores de saída sem erro nenhum, então toda leitura seguinte
@@ -277,9 +300,9 @@ synthesis_any_fresh_with_prefix() {
   return 1
 }
 
-# Todo hook deste projeto lê o JSON de entrada via jq (função field()
-# abaixo). Sem jq instalado, "field" falha e devolve string vazia --
-# em silêncio, porque field() redireciona o erro do jq pra /dev/null
+# Todo gancho deste módulo lê a entrada via jq (função entrada()
+# abaixo). Sem jq instalado, "entrada" falha e devolve string vazia --
+# em silêncio, porque entrada() redireciona o erro do jq pra /dev/null
 # de propósito (evita que uma chave ausente no JSON vire ruído). Sem
 # esta checagem, um hook inteiro "roda" sem checar nada de verdade e
 # sem nenhum aviso -- falha travando (fail closed) em vez de falhar
@@ -287,66 +310,99 @@ synthesis_any_fresh_with_prefix() {
 # confirmado por teste real.
 require_jq() {
   if ! command -v jq >/dev/null 2>&1; then
-    block "jq ausente" "jq não está instalado -- todo hook deste projeto depende dele pra ler o JSON de entrada, e sem ele as checagens não travam nada de verdade (silêncio, não segurança). Instale jq (ver COMO-USAR.md, seção Pré-requisito) antes de continuar."
+    block "jq ausente" "jq não está instalado -- todo gancho deste módulo depende dele pra ler a entrada, e sem ele as checagens não travam nada de verdade (silêncio, não segurança). Instale jq (ver COMO-USAR.md, seção Pré-requisito) antes de continuar."
   fi
 }
 
 # Lê todo o stdin uma vez (só dá pra ler uma vez por processo) e
-# guarda em $HOOK_INPUT pro resto do script usar.
+# guarda em $HOOK_INPUT pro resto do script usar. Carrega antes o bloco
+# "chamada" do projeto (lib/convencao.sh) -- é ele que diz como ler cada
+# dado dessa entrada.
 read_input() {
   require_jq
   HOOK_INPUT=$(cat)
-  SESSION_ID=$(field '.session_id')
+  projeto_pela_pasta_principal
+  chamada_carregar
+  iniciar_estado
+  SESSION_ID=$(entrada sessao)
+  ACAO_NOME=$(entrada acao)
+  ACAO=$(chamada_tipo_da_acao "$ACAO_NOME")
+  ARVORE_ATUAL=$(git -C "$(entrada pasta-atual)" rev-parse --show-toplevel 2>/dev/null)
+  [[ -z "$ARVORE_ATUAL" ]] && ARVORE_ATUAL="$HOST_PROJECT_DIR"
   init_session_state
 }
 
-# Atalho pra extrair um campo do JSON de entrada com jq.
-# Uso: field '.tool_input.command'
-field() {
-  echo "$HOOK_INPUT" | jq -r "$1 // empty" 2>/dev/null
+# A pasta do projeto recebida pode ser uma worktree; o módulo usa sempre
+# a pasta principal do repositório (a mesma pra toda worktree), de onde
+# lê o arquivo de declaração e onde guarda o estado.
+projeto_pela_pasta_principal() {
+  local raiz
+  [[ -z "$HOST_PROJECT_DIR" ]] && return 0
+  raiz=$(raiz_do_projeto_pelo_git "$HOST_PROJECT_DIR")
+  [[ -n "$raiz" ]] && HOST_PROJECT_DIR="$raiz"
 }
 
-# Tradutores do formato de entrada da ferramenta de IA hospedeira pra
-# nome genérico -- nenhum script de gancho, fora deste arquivo, chama
-# field() com um caminho de JSON específico de uma ferramenta. Só esta
-# função (e as poucas chamadas a field() aqui dentro) sabe a forma real
-# da entrada; o resto do módulo só conhece estes nomes.
-hook_tool_name() { field '.tool_name'; }
-hook_command() { field '.tool_input.command'; }
-hook_file_path() { field '.tool_input.file_path'; }
-hook_new_content() { field '.tool_input.content'; }
-hook_old_string() { field '.tool_input.old_string'; }
-hook_new_string() { field '.tool_input.new_string'; }
-hook_cwd() { field '.cwd'; }
-hook_transcript_path() { field '.transcript_path'; }
-hook_worktree_name() { field '.name'; }
-hook_new_worktree_name() { field '.tool_input.name'; }
-hook_exit_code() { field '.tool_response.exit_code'; }
-hook_read_offset() { field '.tool_input.offset'; }
-hook_read_limit() { field '.tool_input.limit'; }
-hook_search_path() { field '.tool_input.path'; }
-hook_search_pattern() { field '.tool_input.pattern'; }
-hook_last_assistant_message() { field '.last_assistant_message'; }
-hook_user_prompt() { field '.prompt'; }
-hook_worktree_path() { field '.worktree_path'; }
-# Preenchido quando a chamada vem de um assistente (subagente ou
-# verificador tipo agent), nunca da sessao principal -- decisions/0067.
-hook_agent_id() { field '.agent_id'; }
+# O mesmo arquivo, na árvore onde a sessão trabalha (ARVORE_ATUAL, a
+# worktree da pasta atual): a lista de leitura obrigatória é declarada
+# uma vez, com caminhos da pasta principal, e vale em qualquer worktree.
+na_arvore_atual() {
+  local p raiz arv
+  p=$(normalize_path "$1")
+  raiz=$(normalize_path "$HOST_PROJECT_DIR")
+  arv=$(normalize_path "${ARVORE_ATUAL:-$HOST_PROJECT_DIR}")
+  if [[ -n "$raiz" && "${p,,}" == "${raiz,,}/"* ]]; then
+    echo "${arv}${p:${#raiz}}"
+  else
+    echo "$p"
+  fi
+}
 
-# Linha de status (evento "statusLine", formato de entrada diferente
-# de todo o resto -- nunca tool_name/tool_input) -- mesma regra: só
-# esta função lê o formato cru, o resto usa nomes genéricos.
-read_statusline_input() {
-  HOOK_INPUT=$(cat)
-  STATUSLINE_CWD=$(field '.workspace.current_dir // .cwd // empty')
-  STATUSLINE_WORKTREE=$(field '.workspace.git_worktree // .worktree.name // empty')
-  STATUSLINE_PR_NUMBER=$(field '.pr.number // empty')
-  STATUSLINE_PR_REVIEW_STATE=$(field '.pr.review_state // empty')
-  SESSION_ID=$(field '.session_id // empty')
+# Um dado da entrada, pelo nome genérico do módulo -- a expressão que
+# acha esse dado na entrada recebida é sempre a declarada pelo projeto
+# (linha "campo:" do bloco "chamada"); nenhum formato de entrada é
+# conhecido aqui. Campo não declarado: vazio. Nomes usados pelo módulo:
+# sessao, acao, assistente (preenchido só quando a chamada vem de um
+# assistente, nunca da sessão principal -- decisions/0067), pasta-atual,
+# registro-da-conversa, comando, arquivo, conteudo-novo, trecho-antigo,
+# trecho-novo, leitura-inicio, leitura-limite, busca-pasta,
+# busca-padrao, codigo-de-saida, ultima-resposta, mensagem-da-pessoa,
+# nome-da-pasta-de-tarefa, pasta-de-tarefa-pedida,
+# caminho-da-pasta-de-tarefa, pasta-de-tarefa-atual, pr-numero,
+# pr-estado.
+entrada() {
+  local expr="${CHAMADA_CAMPO[$1]}"
+  [[ -z "$expr" ]] && return 0
+  printf '%s' "$HOOK_INPUT" | jq -r "(${expr}) // empty" 2>/dev/null
+}
+
+# Aviso pra IA, embrulhado no formato que o projeto declarou pra este
+# momento (linha "saida: <momento>" do bloco "chamada"; $texto é o
+# aviso). Sem formato declarado, sai o texto puro.
+saida_aviso() {
+  local momento="$1" texto="$2" formato
+  [[ -z "$texto" ]] && return 0
+  formato="${CHAMADA_SAIDA[$momento]}"
+  if [[ -n "$formato" ]]; then
+    jq -n --arg texto "$texto" "$formato"
+  else
+    printf '%s\n' "$texto"
+  fi
+}
+
+# Pedir confirmação à pessoa antes da ação (padrão acao=perguntar) --
+# só no formato que o projeto declarou ("saida: perguntar"). Sem esse
+# formato, não há como perguntar: bloqueia com o mesmo motivo.
+saida_perguntar() {
+  local motivo="$1"
+  if [[ -n "${CHAMADA_SAIDA[perguntar]}" ]]; then
+    jq -n --arg texto "$motivo" "${CHAMADA_SAIDA[perguntar]}"
+    exit 0
+  fi
+  block "confirmação" "$motivo"
 }
 
 # Existe autorização ativa pra ESTA mensagem? (escrita pelo hook
-# user_prompt_submit.sh, que roda antes de qualquer outro hook nesta
+# mensagem-da-pessoa.sh, que roda antes de qualquer outro hook nesta
 # resposta)
 is_authorized() {
   [[ -s "$AUTH_FILE" ]]
@@ -359,7 +415,7 @@ authorized_reason() {
 # Confirmação pontual, mais estreita que AUTORIZO-TRAVA -- resolve só
 # UM ponto de checagem específico, sem liberar o resto do gancho, ao
 # contrário de AUTORIZO-TRAVA (bypass geral, checado uma vez no topo
-# do script). Escrita por user_prompt_submit.sh quando SUA mensagem
+# do script). Escrita por mensagem-da-pessoa.sh quando SUA mensagem
 # (nunca a minha) contém a frase exata esperada pra aquele ponto --
 # apagada a cada mensagem nova, mesma regra de não ficar "pendurada".
 # Um arquivo por ponto, dentro de CONFIRM_DIR -- generalizado a partir
@@ -384,13 +440,13 @@ mark_question_asked() {
   echo "$motivo" > "${PENDING_QUESTION_DIR}/${nome}"
 }
 
-# Windows usa "\" como separador de caminho; as checagens deste projeto
-# comparam substring com "/" (padrão Unix, usado nas regras do
-# CLAUDE.md). Sem normalizar, uma checagem como '"$CWD" contém
-# "/.claude/worktrees/"' nunca bate contra um caminho do Windows tipo
-# "H:\...\.claude\worktrees\...", mesmo estando de verdade dentro da
+# Windows usa "\" como separador de caminho; as checagens deste módulo
+# comparam substring com "/" (padrão Unix, usado nas declarações do
+# projeto). Sem normalizar, uma checagem como '"$CWD" contém
+# "/<pasta de tarefas>/"' nunca bate contra um caminho do Windows tipo
+# "H:\...\<pasta de tarefas>\...", mesmo estando de verdade dentro da
 # worktree -- bloqueando toda edição por engano. Usar em todo caminho
-# (cwd, file_path) antes de comparar ou gravar em log.
+# (pasta atual, arquivo) antes de comparar ou gravar em log.
 normalize_path() {
   echo "${1//\\//}"
 }
@@ -398,8 +454,8 @@ normalize_path() {
 # Compara dois caminhos ignorando maiúscula/minúscula, depois de
 # normalizar a barra de cada um. Necessário porque, no Windows, a letra
 # de unidade do mesmo diretório pode chegar em caixas diferentes
-# dependendo de quem informou o caminho -- o "cwd" que o Claude Code
-# manda pro hook e o caminho que "git worktree list" devolve para essa
+# dependendo de quem informou o caminho -- a pasta atual que a
+# ferramenta de IA manda pro gancho e o caminho que "git worktree list" devolve para essa
 # mesma pasta nem sempre usam a mesma caixa, mesmo apontando pro mesmo
 # lugar em disco (sistema de arquivo do Windows não diferencia
 # maiúscula de minúscula). Comparação de texto, sem consultar o disco
@@ -425,19 +481,17 @@ path_key() {
   echo "${n,,}"
 }
 
-# Lista de leitura obrigatória -- lida direto do arquivo de instruções
-# do projeto hospedeiro, localizado via marcador dedicado (ver
-# instructions_file_path, lib/convencao.sh), nunca escrita à mão aqui
-# dentro. O trecho relevante é extraído por instructions_section
-# (lib/convencao.sh), que generaliza o par de marcadores fixos que
-# existia antes só para este bloco -- sem o marcador de caminho, ou
-# sem o bloco dentro do arquivo, a lista vem vazia e este mecanismo
-# não exige nada. Formato único dentro do trecho marcado: link
-# markdown ("[texto](caminho)"), exigindo sempre uma chamada de Read
-# real e registrada, mesma regra de validade de leitura de qualquer
-# outro arquivo do projeto (ver decisions/0068) -- inclusive os itens
-# que o Claude Code também importa sozinho no início da sessão (esse
-# import automático não tem forma mecânica confiável de ser
+# Lista de leitura obrigatória -- lida direto do arquivo de declaração
+# do projeto hospedeiro (ver instructions_file_path, lib/convencao.sh),
+# nunca escrita à mão aqui dentro. O trecho relevante é extraído por
+# instructions_section (lib/convencao.sh) -- sem o arquivo, ou sem o
+# bloco dentro dele, a lista vem vazia e este mecanismo não exige
+# nada. Formato único dentro do trecho marcado: link markdown
+# ("[texto](caminho)"), exigindo sempre uma leitura completa real e
+# registrada, mesma regra de validade de leitura de qualquer outro
+# arquivo do projeto (ver decisions/0068) -- inclusive os itens que a
+# ferramenta de IA carregue sozinha no início da sessão (esse
+# carregamento automático não tem forma mecânica confiável de ser
 # confirmado por fora, então a exigência é sempre a mesma pra todo
 # item da lista).
 #
@@ -507,11 +561,12 @@ mandatory_reading_doc_paths() {
 # Consulta a ficha (síntese), nunca relendo o diário inteiro. Vazio se
 # todos foram lidos -- ou se a lista veio vazia.
 first_unread_mandatory_doc() {
-  local doc
+  local doc alvo
   while IFS= read -r doc; do
     [[ -z "$doc" ]] && continue
-    if ! leitura_valida "$doc"; then
-      echo "$doc"
+    alvo=$(na_arvore_atual "$doc")
+    if ! leitura_valida "$alvo" && ! leitura_valida "$doc"; then
+      echo "$alvo"
       return 0
     fi
   done < <(mandatory_reading_doc_paths)
@@ -576,7 +631,7 @@ log_override() {
   echo "$(date -u +%FT%TZ) [$1] $2" >> "$OVERRIDES_LOG"
 }
 
-BLOCK_REMINDER="Claude: conte isso pra pessoa, em poucas palavras, e pare -- nunca tente contornar, nunca decida sozinho que é engano. Só a pessoa destrava, escrevendo a frase de autorização na própria mensagem dela -- você nunca escreve essa frase."
+BLOCK_REMINDER="Para a IA: conte isso pra pessoa, em poucas palavras, e pare -- nunca tente contornar, nunca decida sozinho que é engano. Só a pessoa destrava, escrevendo a frase de autorização na própria mensagem dela -- você nunca escreve essa frase."
 
 # Bloqueia a ação atual com uma mensagem explicando o porquê -- $1 é o
 # rótulo curto do ponto de checagem (ex.: "releitura"), $2 é a
@@ -623,14 +678,14 @@ is_internal_tooling_path() {
   return 1
 }
 
-# Mesma checagem, pra um comando Bash inteiro (não um único caminho) --
-# usada quando a ferramenta é "Bash", em vez de "Read"/"Write"/"Edit"
-# com um "file_path" só. Aceita se QUALQUER caminho da lista aparecer em
+# Mesma checagem, pra um comando de terminal inteiro (não um único
+# caminho) -- usada quando a ação é de terminal, em vez de leitura,
+# escrita ou edição com um arquivo só. Aceita se QUALQUER caminho da lista aparecer em
 # algum lugar do texto do comando -- mais solto que is_internal_tooling_path
 # de propósito (um comando pode ter vários argumentos, redirecionamento,
 # pipe; exigir que o comando inteiro comece com o caminho bloquearia
 # comandos legítimos como "cd modulos/conformidade && ...", "ls -la
-# .claude/hooks", "diff a b" com "a"/"b" dentro de .claude/).
+# <pasta interna>", "diff a b" com "a"/"b" dentro de uma pasta interna).
 command_touches_internal_tooling() {
   local comando="$1" rel
   [[ -z "$comando" ]] && return 1
@@ -643,80 +698,11 @@ command_touches_internal_tooling() {
   return 1
 }
 
-worktree_link_paths() {
-  local rel
-  while IFS= read -r rel; do
-    [[ -z "$rel" ]] && continue
-    [[ -e "${HOST_PROJECT_DIR}/${rel}" ]] && echo "$rel"
-  done < <(internal_tooling_paths)
-}
-
-# Cria, se ainda não existir, um atalho de cada pasta OU arquivo acima,
-# dentro da worktree informada, apontando pra pasta/arquivo real da
-# pasta principal. Idempotente. Dois mecanismos, conforme o sistema:
-# - Windows (Git Bash/MSYS, com cygpath e powershell.exe disponíveis):
-#   pasta usa junction, arquivo usa link físico (hard link) -- nenhum
-#   dos dois exige privilégio de administrador nem Modo desenvolvedor,
-#   ao contrário de link simbólico nesse sistema (link simbólico de
-#   arquivo também exigiria; link físico não, por ser outro mecanismo
-#   do próprio sistema de arquivo NTFS, restrito a arquivo, nunca pasta
-#   -- por isso os dois tipos, nunca um só). Caminho convertido pra
-#   absoluto do Windows (cygpath -w) antes de repassar pro PowerShell,
-#   que é outro processo, fora do ambiente MSYS, e não entende caminho
-#   estilo Git Bash.
-# - Qualquer outro sistema (Linux, macOS): link simbólico comum
-#   (ln -s), sem exigir nenhum programa externo -- mesmo comando serve
-#   pra pasta ou arquivo, sem distinção.
-ensure_worktree_links() {
-  local wt_path
-  wt_path=$(normalize_path "$1")
-  [[ -z "$wt_path" ]] && return 0
-  paths_equal "$wt_path" "$HOST_PROJECT_DIR" && return 0
-  # Só cria atalho quando wt_path é, de verdade, a raiz de uma worktree
-  # -- exatamente ".../.claude/worktrees/<nome>", sem nenhuma subpasta
-  # depois do nome. Sem essa checagem, qualquer cwd usado num comando
-  # era tratado como se fosse uma worktree nova, plantando atalho
-  # dentro dessa subpasta comum.
-  case "$wt_path" in
-    */.claude/worktrees/*/*) return 0 ;;
-    */.claude/worktrees/*) ;;
-    *) return 0 ;;
-  esac
-
-  local tem_windows=0
-  if command -v cygpath >/dev/null 2>&1 && command -v powershell.exe >/dev/null 2>&1; then
-    tem_windows=1
-  fi
-
-  local rel target link target_win link_win
-  while IFS= read -r rel; do
-    [[ -z "$rel" ]] && continue
-    target="${HOST_PROJECT_DIR}/${rel}"
-    link="${wt_path}/${rel}"
-    [[ -e "$target" ]] || continue
-    [[ -e "$link" ]] && continue
-    mkdir -p "$(dirname "$link")"
-    if [[ "$tem_windows" -eq 1 ]]; then
-      target_win=$(cygpath -w "$target" 2>/dev/null) || continue
-      link_win=$(cygpath -w "$link" 2>/dev/null) || continue
-      if [[ -d "$target" ]]; then
-        powershell.exe -NoProfile -Command "New-Item -ItemType Junction -Path '${link_win}' -Target '${target_win}'" >/dev/null 2>&1
-      else
-        powershell.exe -NoProfile -Command "New-Item -ItemType HardLink -Path '${link_win}' -Target '${target_win}'" >/dev/null 2>&1
-      fi
-      echo "$(date -u +%FT%TZ) ${rel} -> ${target_win} (worktree ${wt_path})" >> "${STATE_DIR}/worktree-links.log"
-    else
-      ln -s "$target" "$link" 2>/dev/null
-      echo "$(date -u +%FT%TZ) ${rel} -> ${target} (worktree ${wt_path}, link simbolico)" >> "${STATE_DIR}/worktree-links.log"
-    fi
-  done < <(worktree_link_paths)
-}
-
 # --- Validade de uma leitura (decisions/0068) ------------------------
 #
 # Uma leitura completa de um arquivo vale até a conversa ser resumida
-# (a compactação do Claude Code, o momento em que a IA certamente perde
-# o que leu): session_start_reminder_compact.sh apaga todas as leituras
+# (o resumo automático feito pela ferramenta de IA, o momento em que a IA certamente perde
+# o que leu): conversa-resumida.sh apaga todas as leituras
 # da sessão nesse momento. Nada aqui lê nem mede a conversa. Que o que
 # a IA escreve bate com os documentos de que ele depende não fica a
 # cargo da memória dela -- é julgado a cada edição, contra a cadeia do
@@ -830,26 +816,4 @@ comando_reescreve_historico() {
     esac
   done < <(comando_segmentos "$1")
   return 1
-}
-
-# --- settings.json do projeto que chama o módulo (decisions/0066) -----
-#
-# O projeto chama o módulo; nada do módulo é copiado pra dentro dele.
-# Monta, a partir do .claude/settings.json do módulo, o settings.json
-# do lado do projeto: cada gancho chamado direto da pasta do módulo, sem
-# nenhum gancho tipo "agent" e sem permissões (julgamento e permissão são
-# sempre regra de cada projeto -- os do repositório do módulo ficam só
-# nele). Uso: scripts/instalar.sh.
-settings_do_projeto() {
-  local origem="$1" modulo="$2"
-  jq --arg m "$modulo" '
-    del(.permissions)
-    | (if .hooks then
-      .hooks |= (
-        with_entries(.value |= (map(.hooks |= map(select(.type != "agent"))) | map(select((.hooks | length) > 0))))
-        | with_entries(select((.value | length) > 0))
-      )
-    else . end)
-    | walk(if type == "string" then gsub("bash \\$\\{CLAUDE_PROJECT_DIR\\}/\\.claude/hooks/(?<f>[^ ]+)"; "bash \"" + $m + "/.claude/hooks/" + .f + "\"") else . end)
-  ' "$origem"
 }

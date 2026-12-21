@@ -25,10 +25,9 @@ Achado em
 commit. Todo commit novo da mesma tarefa que tocasse um documento já
 versionado nela exigia outra subida de versão, e um documento nascido
 na tarefa passava a ser cobrado a partir do segundo commit. Isso
-contraria a regra do projeto de origem -- mesma tarefa não sobe versão
-nem leva tom de correção -- e o julgador de edição dele, que barra
-versão subindo sem tarefa nova: as duas travas exigiam o contrário uma
-da outra.
+contraria a regra de que a mesma tarefa não sobe versão nem leva tom de
+correção, e o julgamento de edição que barra versão subindo sem tarefa
+nova: as duas travas exigiam o contrário uma da outra.
 
 Alternativas reais:
 
@@ -55,7 +54,7 @@ Alternativas reais:
   remoto primeiro) e `tarefa_arquivos_alterados` (usada pelos
   revisores, [decisions/0065](<0065-revisores-enxergam-o-trabalho-ainda-nao-salvo.md>)).
 - `scripts/hooks/pre-commit` carrega a biblioteca (pela própria pasta
-  do gancho, depois pelo marcador de instalação) e compara cada
+  do vigia) e compara cada
   documento entre `tarefa_inicio` e o que vai pro commit: documento
   ausente no começo da tarefa não é cobrado; versão que já subiu em
   qualquer commit da tarefa aparece nessa diferença e satisfaz a
@@ -72,7 +71,7 @@ Alternativas reais:
   documento que veio de outra tarefa barra; na própria branch de
   integração, mudar sem subir barra. A versão anterior do gancho
   barrava três desses cenários certos.
-- O tom de correção continua com o julgador de edição de cada projeto
-  (configuração dele); nenhum gatilho por palavra no módulo.
+- O tom de correção fica com o juiz do módulo, pela pergunta que cada
+  projeto declara (peça 13); nenhum gatilho por palavra no módulo.
 - Confirmação ao vivo, num commit de verdade numa sessão nova,
   pendente -- ver [tasks.md](../docs/tasks.md).

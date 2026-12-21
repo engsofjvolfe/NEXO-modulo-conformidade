@@ -4,7 +4,7 @@
 |---|---|
 | Módulo | Conformidade |
 | Documento | Tasks |
-| Versão | 0.36.0 |
+| Versão | 0.34.0 |
 | Data | 21-12-2026 |
 | Licença | Todos os direitos reservados — ver [LICENSE](../LICENSE) |
 
@@ -32,15 +32,16 @@
 
 ## Em aberto
 
-- [ ] **Confirmar ao vivo, numa sessão nova, decisions/0062 a 0068.**
+- [ ] **Confirmar ao vivo, numa sessão nova, decisions/0062 a 0069.**
 
       *Resumo simples:* trava de git olhando só o pedaço git do
       comando, etiqueta e pasta limpa conferidas ao abrir PR, versão
       subindo uma vez por tarefa, revisores enxergando o trabalho ainda
-      não salvo, e o projeto chamando o módulo sem nada copiado --
-      testados isolados em 21-12-2026 (funções chamadas direto,
-      despachante com entrada fabricada, repositórios de teste), nunca
-      dentro do fluxo real de uma sessão.
+      não salvo, e o projeto chamando o módulo sem nada copiado e sem
+      o módulo conhecer ferramenta de IA nenhuma -- testados isolados
+      em 21-12-2026 (funções chamadas direto, ganchos com entrada
+      fabricada num formato de ferramenta inventado, repositórios de
+      teste), nunca dentro do fluxo real de uma sessão.
 
       *Detalhe técnico:* confirmar, num projeto hospedeiro real: (1)
       comando só de leitura terminado em `test -f` passa numa branch
@@ -49,22 +50,31 @@
       limpa passa; a resposta em que o PR abre, sem a etiqueta
       declarada, barra no fim, e com ela passa; (3) commit de ajuste
       num documento que a tarefa já versionou passa sem versão nova;
-      (4) `/revisar-pr` usa a branch de integração declarada e lista
-      arquivo ainda fora do commit; (5) depois de aceitar a confiança
-      nas duas pastas, os assistentes de revisão e o `/revisar-pr`
-      aparecem no projeto, carregados da pasta do módulo por
-      `permissions.additionalDirectories`; (6) julgadores tipo `agent`
-      conseguem rodar `git` de leitura com o modo automático ligado;
-      (7) o verificador de um gancho tipo `agent` traz `agent_id` nas
+      (4) a revisão de PR (`assistentes/revisar-pr.md`) usa a branch
+      de integração declarada, lista arquivo ainda fora do commit e
+      registra que rodou (`scripts/consulta.sh registrar-revisao`);
+      (5) os assistentes, registrados pelo projeto na ferramenta de IA
+      dele apontando pra `assistentes/` do módulo, aparecem e rodam;
+      (6) verificadores de julgamento do projeto conseguem rodar `git`
+      de leitura; (7) o verificador traz o dado `assistente` nas
       próprias chamadas, lê arquivo sem ser barrado pela leitura
       obrigatória, e a leitura dele não libera a sessão principal; (8)
       o julgador de edição roda `scripts/cadeia.sh`, lê as partes
       pertinentes da cadeia e barra texto que contraria um documento de
       que o arquivo depende; depois de a conversa ser resumida, editar
-      exige ler de novo. Ver
+      exige ler de novo; (9) de dentro de uma pasta de trabalho de
+      tarefa, `git push --force` e `git rebase` de branch protegida
+      barram de verdade; (10) cada gancho, chamado pelo arquivo do
+      projeto com `CONFORMIDADE_PROJETO`, lê a entrada pelo bloco
+      `chamada` (peça 12), e cada aviso sai no formato declarado pra
+      aquele momento; (11) o juiz (`assistentes/juiz.md`), ligado
+      pelo projeto em edição, commit e resposta, barra quando uma
+      pergunta declarada (peça 13) tem resposta sim, e aprova quando
+      não; ação proibida pelo nome (`superficie=acao`) barra, e a que
+      pede confirmação pergunta. Ver
       [decisions/0062](<../decisions/0062-reescrita-de-historico-reconhecida-so-no-pedaco-git-do-comando.md>)
       a
-      [decisions/0068](<../decisions/0068-leitura-vale-ate-o-resumo-e-a-cadeia-e-julgada-a-cada-edicao.md>).
+      [decisions/0069](<../decisions/0069-vigias-do-git-acham-a-biblioteca-pela-propria-pasta.md>).
 
 - [ ] **Confirmar ao vivo, numa sessão nova, as peças 10 e 11 e o
       vocabulário novo de declaração (decisions/0061).**
@@ -87,7 +97,7 @@
       [decisions/0061](<../decisions/0061-nenhuma-regra-de-projeto-no-codigo-do-modulo.md>).
 
 - [ ] **Testar ao vivo `gh pr create --body-file` com corpo fora do
-      modelo, confirmando que a seção 3c de `dispatch_pretooluse.sh`
+      modelo, confirmando que a seção 3c de `antes-da-acao.sh`
       bloqueia de verdade.** Ver
       [decisions/0059](<../decisions/0059-checagem-do-corpo-do-pr-tambem-via-body-file.md>).
 
@@ -109,8 +119,8 @@
       convenção de projeto acrescentadas em 19-12-2026.**
 
       *Resumo simples:* `lib/convencao.sh` (novo) e os arquivos que
-      passam a consumi-lo (`dispatch_pretooluse.sh`,
-      `dispatch_posttooluse.sh`, `user_prompt_submit.sh`, mais
+      passam a consumi-lo (`antes-da-acao.sh`,
+      `depois-da-acao.sh`, `mensagem-da-pessoa.sh`, mais
       `scripts/hooks/commit-msg`, com parser POSIX próprio -- os dois
       despachantes substituem os sete hooks originais desta rodada,
       ver [decisions/0050](<../decisions/0050-despachante-unico-por-evento-substitui-script-por-responsabilidade.md>))
@@ -126,10 +136,10 @@
       [decisions/0039](<../decisions/0039-marcador-dedicado-descobre-arquivo-de-instrucoes-do-hospedeiro.md>)
       a
       [decisions/0049](<../decisions/0049-commit-msg-nativo-generalizado-exceto-estrutura-de-bullets.md>).
-      Confirmar, num projeto hospedeiro de teste com `.claude/instrucoes-caminho`
+      Confirmar, num projeto hospedeiro de teste com arquivo de declaração
       e os quatro blocos (`artefatos`, `padroes`, `sincronia-estado`,
       `portoes-julgamento`) declarados de verdade: (1) peça 1 --
-      `dispatch_pretooluse.sh` (seção 1) e `dispatch_pretooluse.sh`
+      `antes-da-acao.sh` (seção 1) e `antes-da-acao.sh`
       (seção 3, item 9) resolvem o arquivo de instruções pelo marcador,
       sem adivinhação;
       (2) peça 2 -- edição de um artefato com `depende-de=` sem leitura
@@ -144,12 +154,12 @@
       `sinal=`; (7) peça 7 -- `portao:` pergunta/confirma nos dois tipos
       de gatilho (caminho, contagem), `salvo-se-tocado=`/`gatilho-exceto=`
       suprimem certo; `portoes_frases_declaradas()` alimenta
-      `user_prompt_submit.sh` de verdade. Risco documentado em cada ADR,
+      `mensagem-da-pessoa.sh` de verdade. Risco documentado em cada ADR,
       não uma garantia nova: template malformado (`{escopo}` ausente ou
       duplicado) não é validado -- tende a não casar nada, sem aviso.
 
 - [ ] **Confirmar ao vivo, numa sessão nova, os dois despachantes
-      (`dispatch_pretooluse.sh`, `dispatch_posttooluse.sh`)
+      (`antes-da-acao.sh`, `depois-da-acao.sh`)
       acrescentados em 19-12-2026.**
 
       *Resumo simples:* mesma pendência acima, agora também cobrindo o
@@ -170,7 +180,7 @@
       [decisions/0050](<../decisions/0050-despachante-unico-por-evento-substitui-script-por-responsabilidade.md>).
 
 - [ ] **Confirmar ao vivo, numa sessão nova, os assistentes de
-      `.claude/agents/` generalizados em 19-12-2026 (decisions/0051).
+      `assistentes/` generalizados em 19-12-2026 (decisions/0051).
       Os itens (1) e (2) do detalhe abaixo deixaram de valer -- os
       mecanismos citados saíram na junção das duas versões
       ([decisions/0060](<../decisions/0060-unificacao-das-duas-versoes-paralelas-do-modulo.md>)).**
@@ -186,7 +196,7 @@
       contra uma cópia de teste de um projeto hospedeiro real. Nenhum
       dos seis assistentes, nem os dois ganchos `command` novos
       (`stop_auditor_final_check.sh`,
-      checagem de conteúdo repetido dentro de `dispatch_pretooluse.sh`),
+      checagem de conteúdo repetido dentro de `antes-da-acao.sh`),
       foi visto rodando de verdade dentro do fluxo real (mesma
       limitação de sempre, ver
       [pitfalls.md](<pitfalls.md#2026-08-27-configuracao-de-ganchos-nao-recarrega-na-mesma-sessao>)).
@@ -200,9 +210,9 @@
       liberando a próxima tentativa; (2) terminar a resposta, com
       edição real na sessão e sem registro fresco de `auditor-final`,
       bloqueia, e chamar o subagente libera; (3) os quatro revisores de
-      PR e o skill `/revisar-pr` resolvem a branch de integração via
+      PR e a revisão de PR (`assistentes/revisar-pr.md`) resolvem a branch de integração via
       `git symbolic-ref`, sem assumir `develop`/`main`; (4)
-      `fiscal-claude-md` monta o retrato de progresso citando os ids
+      `fiscal-das-instrucoes` monta o retrato de progresso citando os ids
       descobertos, não nome fixo. Ver
       [decisions/0051](<../decisions/0051-ganchos-de-julgamento-e-revisores-de-pr-descobrem-convencao-em-tempo-de-execucao.md>)
       e
@@ -211,14 +221,14 @@
 - [ ] **Confirmar ao vivo, numa sessão nova, as duas peças novas
       (branch protegida por papel; pendência resolvida vira ponteiro,
       decisions/0052 e 0053) e a generalização de nome fixo nos oito
-      arquivos adicionais que elas tocaram (`dispatch_posttooluse.sh`,
-      `user_prompt_submit.sh`, `statusline.sh`, `stop_fact_check.sh`,
-      `worktree_create_setup.sh`, `post_enterworktree_fix.sh`,
+      arquivos adicionais que elas tocaram (`depois-da-acao.sh`,
+      `mensagem-da-pessoa.sh`, `linha-de-status.sh`, `fim-da-resposta-fatos.sh`,
+      `criar-pasta-de-tarefa.sh`, `depois-de-entrar-na-pasta-de-tarefa.sh`,
       `scripts/hooks/pre-push`, `scripts/hooks/pre-rebase`).**
 
       *Resumo simples:* testado isolado, fora do fluxo real de um
       gancho -- funções chamadas direto contra um repositório Git
-      sintético, e uma chamada real a `dispatch_pretooluse.sh` (JSON
+      sintético, e uma chamada real a `antes-da-acao.sh` (JSON
       fabricado, via `bash`) bloqueando um `git rebase` numa branch
       protegida com nome agnóstico. Nenhum dos nove arquivos visto
       rodando dentro do fluxo real de uma ferramenta do Claude Code,
@@ -237,7 +247,7 @@
       integração bloqueia; (3) PR direto pra branch estável bloqueia;
       (4) item de pendência marcado resolvido com resumo longo, sem
       link, bloqueia o commit; (5) o lembrete de pós-compactação
-      (`session_start_reminder_compact.sh`) aparece com o nome real do
+      (`conversa-resumida.sh`) aparece com o nome real do
       arquivo de instruções e das branches protegidas do projeto, nunca
       `CLAUDE.md`/`develop`/`main`.
 
@@ -267,7 +277,7 @@
       MANUAL.md 9.12); (2) o mesmo formato bloqueia o gancho de revisão
       de preview; (3) `pre_mandatory_reading_guard.sh` bloqueia `Read`
       de um arquivo fora da lista de seis, enquanto sobrar algum deles
-      por ler (decisions/0006); (4) `stop_fact_check.sh` bloqueia a
+      por ler (decisions/0006); (4) `fim-da-resposta-fatos.sh` bloqueia a
       resposta de terminar (`exit 2`) quando encontra um dos três fatos
       mecânicos, e libera com `AUTORIZO-TRAVA` (decisions/0007); (5) os
       três ganchos de julgamento do evento `Stop` -- este quinto ponto
@@ -299,7 +309,7 @@
       *Detalhe técnico:* quatro pontos a confirmar: (1)
       `pre_mandatory_reading_guard.sh` bloqueia de verdade uma
       ferramenta como `Bash` antes da leitura obrigatória, e libera
-      `Read`/`TodoWrite` (decisions/0001); (2) `stop_fact_check.sh` não
+      `Read`/`TodoWrite` (decisions/0001); (2) `fim-da-resposta-fatos.sh` não
       lista mais a pasta principal como "worktree esquecida" por
       engano (decisions/0002); (3) um commit tocando um `.md` com
       esquema embutido contendo `description`/`example` é bloqueado de
@@ -365,7 +375,7 @@
       quando a revisão está em dia.
 
       *Nota de acompanhamento, 03-09-2026:* todo o conteúdo de
-      `.claude/agents/`, `.claude/hooks/`, `.claude/settings.json` e o
+      `assistentes/`, `.claude/hooks/`, `.claude/settings.json` e o
       resto do material retirado do remoto (ver `HANDOFF.md`, raiz)
       tinha sido apagado do disco por engano, não só retirado do
       controle de versão -- restaurado a partir do commit anterior à
@@ -481,7 +491,7 @@
       isso nela mesma.
 
       *Detalhe técnico:* confirmar, numa sessão nova: (1) um bloqueio
-      de `stop_fact_check.sh` (ex.: `git status` sujo) aparece uma vez,
+      de `fim-da-resposta-fatos.sh` (ex.: `git status` sujo) aparece uma vez,
       depois libera a resposta terminar, sem aparecer de novo sem
       mensagem nova; (2) o mesmo comportamento nos três pontos que
       usam uma segunda inteligência artificial no evento `Stop`; (3)
@@ -524,8 +534,8 @@
       por nunca terem passado por `Write`/`Edit` nesta sessão rastreada
       (sem cópia automática pra comparar): `pre_search_guard.sh`,
       `post_edit_track.sh`, `post_preview_track.sh`,
-      `post_merge_reminder.sh`, `worktree_remove_cleanup.sh`,
-      `statusline.sh`, `scripts/instalar-hooks.sh`.
+      `post_merge_reminder.sh`, `remover-pasta-de-tarefa.sh`,
+      `linha-de-status.sh`, `scripts/instalar-hooks.sh`.
 
 - [ ] **Confirmar ao vivo, numa sessão nova, a isenção de leitura
       obrigatória pro `CLAUDE.md`/transcrição (decisions/0035).**
@@ -721,6 +731,4 @@
 | 0.31.0 | 19-12-2026 | Três pendências resolvidas, movidas pra Resolvidas (lembrete do `SessionStart`; mecanizar pendência-vira-ADR; lacuna real-vs-proxy); pendência nova acrescentada: confirmação ao vivo das duas peças novas (branch protegida, pendência resolvida) e dos oito arquivos adicionais corrigidos na mesma auditoria de agnosticismo. | Resolução de [decisions/0052](<../decisions/0052-pendencia-resolvida-vira-ponteiro-declaravel.md>) a [decisions/0054](<../decisions/0054-mitigacao-da-lacuna-entre-portao-de-codigo-e-escolha-real.md>) |
 | 0.32.0 | 19-12-2026 | Pendência de confirmação do modo automático sem ganchos `agent` resolvida, movida pra Resolvidas (deixou de fazer sentido -- nenhum gancho nativo `agent` sobra); pendência dos quatro ganchos `agent`/cinco assistentes reescrita pra citar os dois ganchos `command` novos, que exigem subagente real; pendência nova acrescentada: confirmação ao vivo de `depende-de-escrita=`. | Resolução de [decisions/0055](<../decisions/0055-dependencia-de-escrita-distingue-de-dependencia-de-leitura.md>) a [decisions/0057](<../decisions/0057-ganchos-de-julgamento-restantes-chamam-subagente-real.md>) |
 | 0.33.0 | 21-12-2026 | Quatro pendências resolvidas (junção das duas versões, nenhuma regra de projeto no código, isolamento do formato de entrada, corpo do PR em arquivo); seis pendências novas (liberar verificadores das travas do módulo, critério de frescor da leitura, dois alarmes falsos, confirmação ao vivo do vocabulário novo, segundo projeto hospedeiro, teste ao vivo do corpo do PR em arquivo); pendência dos assistentes ajustada (mecanismos de subagente saíram). | Resolução de [decisions/0060](<../decisions/0060-unificacao-das-duas-versoes-paralelas-do-modulo.md>) e [decisions/0061](<../decisions/0061-nenhuma-regra-de-projeto-no-codigo-do-modulo.md>) |
-| 0.34.0 | 21-12-2026 | Pendência dos dois alarmes falsos resolvida, movida pra Resolvidas; pendência de sincronização das cópias e do instalador que copiava resolvida de outra forma, ficando aberta só a isenção de leitura obrigatória; pendência nova: confirmação ao vivo de decisions/0062 a 0066. | Resolução de [decisions/0062](<../decisions/0062-reescrita-de-historico-reconhecida-so-no-pedaco-git-do-comando.md>) a [decisions/0066](<../decisions/0066-projeto-chama-o-modulo-nada-copiado.md>) |
-| 0.35.0 | 21-12-2026 | Pendência de liberar os ganchos tipo `agent` das travas do módulo resolvida, movida pra Resolvidas; pendência de confirmação ao vivo estendida a decisions/0067. | Resolução de [decisions/0067](<../decisions/0067-assistente-so-lendo-passa-pelas-travas-de-leitura.md>) |
-| 0.36.0 | 21-12-2026 | Pendência do critério de quando uma leitura deixa de valer resolvida, movida pra Resolvidas; pendência de confirmação ao vivo estendida a decisions/0068. | Resolução de [decisions/0068](<../decisions/0068-leitura-vale-ate-o-resumo-e-a-cadeia-e-julgada-a-cada-edicao.md>) |
+| 0.34.0 | 21-12-2026 | Pendências resolvidas: dois alarmes falsos; liberar os ganchos tipo `agent` das travas do módulo; critério de quando uma leitura deixa de valer; sincronização das cópias e instalador que copiava (de outra forma). Pendência nova: confirmação ao vivo de decisions/0062 a 0069, inclusive a interface própria do módulo, sem ferramenta de IA (peça 12), e o juiz das perguntas declaradas (peça 13). | Resolução de [decisions/0062](<../decisions/0062-reescrita-de-historico-reconhecida-so-no-pedaco-git-do-comando.md>) a [decisions/0069](<../decisions/0069-vigias-do-git-acham-a-biblioteca-pela-propria-pasta.md>) |

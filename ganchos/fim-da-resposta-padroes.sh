@@ -1,5 +1,5 @@
 #!/bin/bash
-# stop_padroes_resposta.sh -- evento: Stop
+# fim-da-resposta-padroes.sh -- momento: a IA terminou uma resposta.
 #
 # Padrões que o projeto hospedeiro declara sobre o texto final da
 # resposta da IA (peça 5, superficie=resposta) -- por exemplo, nunca
@@ -14,13 +14,13 @@ source "$(dirname "$0")/lib/common.sh"
 source "$(dirname "$0")/lib/convencao.sh"
 read_input
 
-LAST_MSG=$(hook_last_assistant_message)
+LAST_MSG=$(entrada ultima-resposta)
 [[ -z "$LAST_MSG" ]] && exit 0
-CONVENCAO_CWD=$(normalize_path "$(hook_cwd)")
+CONVENCAO_CWD=$(normalize_path "$(entrada pasta-atual)")
 export CONVENCAO_CWD
 
 # Comando declarado rodou nesta resposta (tipo=exigido-apos-comando,
-# marca gravada por dispatch_posttooluse.sh): a resposta final precisa
+# marca gravada por depois-da-acao.sh): a resposta final precisa
 # bater com valor= -- senao barra aqui, no fim da propria resposta.
 while IFS= read -r PADRAO_ID; do
   [[ -z "$PADRAO_ID" ]] && continue

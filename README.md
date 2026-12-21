@@ -12,12 +12,13 @@ e [`COMO-USAR.md`](COMO-USAR.md) pra instalar em outro projeto; ou
 [`GUIA-RAPIDO.md`](GUIA-RAPIDO.md), sem termo técnico, pra configurar
 sem precisar entender a referência completa).
 
-Feito especificamente pro Claude Code (a ferramenta de IA da
-Anthropic) -- os mecanismos de trava usam o sistema de "ganchos" que
-só essa ferramenta reconhece. Quem quiser adaptar pra outra ferramenta
-de IA é livre pra fazer isso (ver Licença): os scripts em si são shell
-comum, só o jeito de ligá-los a cada momento do trabalho
-(`.claude/settings.json`) depende do Claude Code.
+Também não é específico de uma ferramenta de IA -- nenhum arquivo aqui
+dentro conhece ferramenta de IA nenhuma. Qualquer ferramenta que rode
+um comando a cada momento do trabalho (antes de uma ação, depois dela,
+no fim de uma resposta...) pode usar os ganchos: o projeto configura,
+no próprio arquivo que chama o módulo, como a ferramenta dele entrega
+cada dado e qual comando roda em cada momento (ver
+[`COMO-USAR.md`](COMO-USAR.md)).
 
 ## Qual problema ele tenta reduzir
 
@@ -58,17 +59,17 @@ final usa.
 
 ## Como usar em outro projeto
 
-Ver [`COMO-USAR.md`](COMO-USAR.md) -- guia de instalação, o que cada
-projeto precisa configurar (opcional), e o que fica de fora por
-depender de dado específico de cada projeto.
+Ver [`MANUAL.md`](MANUAL.md) -- passo a passo curto pra ligar o
+módulo a qualquer projeto e qualquer ferramenta de IA. Referência
+técnica completa: [`COMO-USAR.md`](COMO-USAR.md).
 
 ## Como funciona, em linguagem simples
 
 Este módulo trabalha junto de uma inteligência artificial durante a
-própria construção do projeto que o usa -- no caso do Claude Code
-(ver [Pré-requisito](<COMO-USAR.md#pré-requisito>)), o ambiente dá à
+própria construção do projeto que o usa -- uma ferramenta que dá à
 inteligência artificial acesso direto aos arquivos do projeto, ao
-histórico de versões e à capacidade de rodar comandos.
+histórico de versões e à capacidade de rodar comandos (ver
+[Pré-requisito](<COMO-USAR.md#pré-requisito>)).
 
 Quem desenvolve o projeto escreve a documentação e decide cada coisa.
 A inteligência artificial entra depois, conferindo se cada regra foi

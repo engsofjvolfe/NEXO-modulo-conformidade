@@ -37,17 +37,16 @@ falhou=0
 # fez fica entre esse ponto e o que esta indo pro commit agora, e o
 # ponto acompanha o rebase sozinho. Sem branch de integracao, ou
 # commitando nela mesma, o ponto de partida e o ultimo commit (HEAD).
-HOST_PROJECT_DIR="$(git rev-parse --show-toplevel)"
-LIB_DIR="$(cd "$(dirname "$0")/../../.claude/hooks/lib" 2>/dev/null && pwd)"
-MARCADOR_MODULO="${HOST_PROJECT_DIR}/.claude/conformidade-caminho"
-if [[ ! -f "${LIB_DIR}/convencao.sh" && -f "$MARCADOR_MODULO" ]]; then
-    LIB_DIR="${HOST_PROJECT_DIR}/$(head -n 1 "$MARCADOR_MODULO")/.claude/hooks/lib"
-fi
+AQUI="$(git rev-parse --show-toplevel)"
+# Biblioteca achada pela pasta deste vigia (decisions/0069); raiz do
+# projeto e arquivo de declaracao, pelo git (iniciar_pelo_git).
+LIB_DIR="$(cd "$(dirname "$0")/../../ganchos/lib" 2>/dev/null && pwd)"
 INICIO_TAREFA=""
 if [[ -f "${LIB_DIR}/common.sh" && -f "${LIB_DIR}/convencao.sh" ]]; then
     source "${LIB_DIR}/common.sh"
     source "${LIB_DIR}/convencao.sh"
-    INICIO_TAREFA=$(tarefa_inicio "$HOST_PROJECT_DIR")
+    iniciar_pelo_git "$AQUI"
+    INICIO_TAREFA=$(tarefa_inicio "$AQUI")
 fi
 INICIO_TAREFA="${INICIO_TAREFA:-HEAD}"
 

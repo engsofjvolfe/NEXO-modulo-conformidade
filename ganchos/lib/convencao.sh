@@ -20,33 +20,45 @@
 # chamada de função -- cada uma relê do zero, sem cache entre chamadas
 # dentro do mesmo gancho (ver Riscos e limites, desenho desta rodada).
 
-# --- Peça 1 -- descoberta do arquivo de instruções ------------------
+# --- Peça 1 -- descoberta do arquivo de declaração -----------------
 #
-# Marcador: ${HOST_PROJECT_DIR}/.claude/instrucoes-caminho (mesmo
-# padrão de .claude/conformidade-caminho, decisions/0036). Conteúdo:
-# uma linha, caminho relativo a HOST_PROJECT_DIR, até o arquivo de
-# instruções do projeto hospedeiro. Sem suposição de nome -- nenhum
-# candidato fixo (CLAUDE.md, .claude/CLAUDE.md) é tentado por
-# adivinhação. Marcador ausente -> nenhum mecanismo que dependa dele
-# aciona nada (sem fallback).
+# Fonte única: a configuração do git do projeto, chave
+# conformidade.declaracoes (escrita por scripts/instalar.sh) -- caminho
+# do arquivo de declaração do projeto, relativo à raiz dele
+# (HOST_PROJECT_DIR) ou absoluto. Lida do mesmo jeito pelos ganchos,
+# pelos vigias do git, por scripts/cadeia.sh e por scripts/consulta.sh.
+# Sem nome suposto, sem candidato fixo: sem a chave, nenhum mecanismo
+# que dependa dela aciona nada. Lida uma vez por processo (o git é
+# consultado só na primeira chamada; as seguintes, inclusive dentro de
+# subshell, reaproveitam DECLARACOES_RELPATH).
+
+instructions_file_relpath_cru() {
+  if [[ -z "${DECLARACOES_RELPATH+x}" ]]; then
+    DECLARACOES_RELPATH=""
+    [[ -n "$HOST_PROJECT_DIR" ]] && DECLARACOES_RELPATH=$(git -C "$HOST_PROJECT_DIR" config --get conformidade.declaracoes 2>/dev/null | head -n 1 | tr -d '\r')
+  fi
+  printf '%s' "$DECLARACOES_RELPATH"
+}
 
 instructions_file_path() {
-  local marcador="${HOST_PROJECT_DIR}/.claude/instrucoes-caminho"
   local relpath resolvido
-  [[ -f "$marcador" ]] || return 0
-  relpath=$(head -n 1 "$marcador" 2>/dev/null)
+  relpath=$(instructions_file_relpath_cru)
   [[ -n "$relpath" ]] || return 0
-  resolvido=$(resolve_path_string "$HOST_PROJECT_DIR" "$relpath")
+  relpath=$(normalize_path "$relpath")
+  if [[ "$relpath" == /* || "$relpath" =~ ^[A-Za-z]:/ ]]; then
+    resolvido="$relpath"
+  else
+    resolvido=$(resolve_path_string "$HOST_PROJECT_DIR" "$relpath")
+  fi
   [[ -n "$resolvido" && -f "$resolvido" ]] && echo "$resolvido"
 }
 
-# Mesmo marcador, mas devolve a string relativa crua (pra mensagem de
-# bloqueio, pathspec de git diff, etc.) -- só depois de confirmar, via
-# instructions_file_path, que o arquivo de verdade existe.
+# Mesmo caminho, como declarado (pra mensagem, pathspec de git diff,
+# etc.) -- só depois de confirmar, via instructions_file_path, que o
+# arquivo de verdade existe.
 instructions_file_relpath() {
-  local marcador="${HOST_PROJECT_DIR}/.claude/instrucoes-caminho"
   [[ -n "$(instructions_file_path)" ]] || return 0
-  head -n 1 "$marcador" 2>/dev/null
+  instructions_file_relpath_cru
 }
 
 # Generaliza o bloco marcado: extrai o texto entre
@@ -112,7 +124,7 @@ portao_campo() { convencao_campo "$1" "$2"; }
 # nada (falha fechada).
 #
 # depende-de= exige leitura válida do pai; depende-de-escrita= exige
-# que o pai tenha sido de fato ESCRITO (Write/Edit) nesta sessão, não
+# que o pai tenha sido de fato ESCRITO (escrita ou edição) nesta sessão, não
 # só lido -- pro caso em que o fluxo do projeto hospedeiro exige que
 # uma etapa seja efetivamente feita, não só revisitada. Os dois campos
 # convivem, em ids diferentes da mesma declaração; nenhum substitui o
@@ -149,7 +161,7 @@ artefato_linha_por_id() {
 }
 
 # Tem campo comando= em vez de caminho= -- artefato sem escopo
-# (singleton), casado contra o texto de um comando Bash inteiro.
+# (singleton), casado contra o texto de um comando de terminal inteiro.
 artefato_e_comando() {
   local linha="$1"
   [[ -n "$(convencao_campo "$linha" "comando")" ]]
@@ -334,10 +346,10 @@ artefato_pai_nao_fresco() {
 
 # Irmão de artefato_pai_nao_fresco, pra depende-de-escrita= em vez de
 # depende-de=: em vez de exigir leitura válida do pai, exige que o pai
-# tenha sido de fato ESCRITO (Write/Edit bem-sucedido) nesta sessão,
+# tenha sido de fato ESCRITO (escrita ou edição bem-sucedida) nesta sessão,
 # neste escopo -- reaproveita a mesma marca de edição que
 # artefato_ultimo_do_escopo_violado já usa (synthesis_age
-# "edicao.<escopo>.<id>", setada em dispatch_posttooluse.sh a cada
+# "edicao.<escopo>.<id>", setada em depois-da-acao.sh a cada
 # edição). Só leitura nunca satisfaz este gate -- é o ponto: o projeto
 # hospedeiro declarou que esta etapa exige ser feita de verdade, não
 # só revisitada. Primeiro pai não escrito: stdout "<id-pai>
@@ -547,8 +559,8 @@ padrao_checar() {
 
 # --- tipo=exigido-apos-comando: marca "comando rodou, falta a resposta" --
 # Uma marca por id, na pasta desta sessão. Gravada depois do comando
-# (dispatch_posttooluse.sh), conferida e apagada no fim da resposta
-# (stop_padroes_resposta.sh).
+# (depois-da-acao.sh), conferida e apagada no fim da resposta
+# (fim-da-resposta-padroes.sh).
 apos_comando_dir() { echo "${SESSION_STATE_DIR}/apos-comando"; }
 
 # Ids de padrão tipo=exigido-apos-comando cujo gatilho= bate com o comando.
@@ -611,7 +623,7 @@ sincronias_linhas() {
 }
 
 # old_texto/new_texto já extraídos pelo chamador (disco pré-edição +
-# content, pra Write; old_string/new_string, pra Edit; HEAD:$f + :$f
+# conteúdo novo, pra escrita; trecho antigo/trecho novo, pra edição; HEAD:$f + :$f
 # staged, pra commit). Aplica sinal (ou ausência, por existência/
 # tamanho); se a transição (vazio -> não-vazio OU não-vazio -> vazio)
 # aconteceu E o destino ainda não foi tocado nesta sessão
@@ -779,7 +791,7 @@ portao_confirmado() {
 }
 
 # Stdout "<frase>|portao.<id>" por portão com confirmacao= não vazia --
-# fonte dos pares que user_prompt_submit.sh percorre pra gravar cada
+# fonte dos pares que mensagem-da-pessoa.sh percorre pra gravar cada
 # confirmação pontual, em vez de uma tabela fixa escrita à mão.
 portoes_frases_declaradas() {
   local linha id frase
@@ -977,17 +989,35 @@ pendencias_resolvidas_violacoes_commit() {
 #
 # Bloco: <!-- conformidade-worktree-inicio --> / -fim -->.
 #
+# worktree: pasta caminho=<pasta, relativa à raiz do projeto, onde cada worktree nasce>
 # worktree: obrigatoria caminho=<glob-da-pasta-de-trabalho>
 # worktree: antes-de-remover se-existir=<caminho-relativo-dentro-da-worktree> comando="<comando>"
 #
-# obrigatoria: escrita de arquivo e troca de branch só dentro de uma
-# pasta cujo caminho bate com o glob. antes-de-remover: ao remover uma
+# pasta: onde criar-pasta-de-tarefa.sh cria cada worktree, relativa à
+# pasta principal do repositório. obrigatoria: escrita de arquivo e troca de branch só
+# dentro de uma pasta cujo caminho bate com o glob. antes-de-remover: ao remover uma
 # worktree, se o arquivo declarado existir dentro dela, roda o comando
 # na pasta desse arquivo (ex.: parar um processo de fundo que trava a
 # pasta). Sem o bloco, nada disso aciona.
 
 worktree_linhas() {
   instructions_section "worktree" | grep -E '^worktree:'
+}
+
+worktree_pasta_rel() {
+  local linha
+  while IFS= read -r linha; do
+    [[ -z "$linha" ]] && continue
+    [[ "$(convencao_primeiro_token "$linha")" == "pasta" ]] && { convencao_campo "$linha" "caminho"; return 0; }
+  done < <(worktree_linhas)
+}
+
+# Caminho completo da pasta de tarefas declarada; vazio sem declaração.
+worktree_pasta() {
+  local rel
+  rel=$(worktree_pasta_rel)
+  [[ -z "$rel" ]] && return 0
+  resolve_path_string "$HOST_PROJECT_DIR" "$rel"
 }
 
 worktree_obrigatoria_glob() {
@@ -1024,7 +1054,7 @@ worktree_rodar_antes_de_remover() {
 # lembrete: <momento> texto="<texto livre>"
 #
 # momento (vocabulário fixo do mecanismo): compactacao (logo depois de
-# o Claude Code resumir a conversa), pos-merge (depois de um push na
+# a ferramenta de IA resumir a conversa), pos-merge (depois de um push na
 # branch de integração ou de um "gh pr merge"). Texto sempre do projeto
 # hospedeiro; sem lembrete declarado, nada é mostrado.
 
@@ -1035,4 +1065,121 @@ lembretes_de() {
     [[ "$(convencao_primeiro_token "$linha")" == "$momento" ]] || continue
     convencao_campo "$linha" "texto"
   done < <(instructions_section "lembretes" | grep -E '^lembrete:')
+}
+
+# --- Peça 12 -- chamada: como o projeto chama o módulo ----------------
+#
+# Bloco: <!-- conformidade-chamada-inicio --> / -fim -->.
+#
+# estado: <pasta, relativa à raiz do projeto, onde o módulo guarda o que cada sessão leu, editou e autorizou>
+# campo: <nome do dado no módulo> <expressão jq que acha esse dado na entrada recebida>
+# acao: <tipo de ação do módulo> <nome da ação na ferramenta>[ <outro nome>...]
+# saida: <momento> <expressão jq que monta a saída, usando $texto>
+#
+# Única ligação entre a ferramenta de IA do projeto e o módulo: o módulo
+# não conhece formato de entrada, nome de ação nem formato de saída de
+# ferramenta nenhuma -- tudo isso é declarado aqui pelo projeto. Nomes
+# de dado: ver entrada() em lib/common.sh. Tipos de ação: terminal, ler,
+# escrever (arquivo inteiro), editar (trecho de arquivo), buscar, livre
+# (nenhuma checagem); ação sem tipo declarado passa só pelas checagens
+# que valem pra qualquer ação. Momentos de saída: perguntar (pedir
+# confirmação à pessoa antes da ação) e o nome de cada gancho que avisa
+# algo à IA (depois-da-acao, depois-de-entrar-na-pasta-de-tarefa,
+# conversa-resumida, mensagem-da-pessoa); sem formato declarado, o
+# aviso sai como texto puro, e perguntar vira bloqueio.
+
+declare -gA CHAMADA_CAMPO=() CHAMADA_ACAO=() CHAMADA_SAIDA=()
+CHAMADA_ESTADO=""
+
+chamada_linhas() {
+  instructions_section "chamada" | tr -d '\r'
+}
+
+# Lê o bloco uma vez, no próprio processo do gancho (nunca dentro de
+# subshell, senão o que foi lido se perde), e guarda nas tabelas acima.
+chamada_carregar() {
+  local linha prefixo nome resto n
+  instructions_file_relpath_cru >/dev/null
+  while IFS= read -r linha; do
+    read -r prefixo nome resto <<< "$linha"
+    [[ -z "$nome" ]] && continue
+    case "$prefixo" in
+      estado:) CHAMADA_ESTADO="$nome" ;;
+      campo:) [[ -n "$resto" ]] && CHAMADA_CAMPO[$nome]="$resto" ;;
+      acao:) for n in $resto; do CHAMADA_ACAO[$n]="$nome"; done ;;
+      saida:) [[ -n "$resto" ]] && CHAMADA_SAIDA[$nome]="$resto" ;;
+    esac
+  done < <(chamada_linhas)
+}
+
+chamada_estado() { printf '%s' "$CHAMADA_ESTADO"; }
+
+# Tipo de ação do módulo pro nome de ação recebido; vazio se não
+# declarado.
+chamada_tipo_da_acao() {
+  [[ -z "$1" ]] && return 0
+  printf '%s' "${CHAMADA_ACAO[$1]}"
+}
+
+# Pros vigias do git e pros scripts de consulta, que não recebem a
+# pasta do projeto de quem os chama: a raiz do projeto é a pasta
+# principal do repositório git da pasta indicada (a mesma em qualquer
+# worktree dele).
+raiz_do_projeto_pelo_git() {
+  local pasta="${1:-.}" comum
+  comum=$(git -C "$pasta" rev-parse --path-format=absolute --git-common-dir 2>/dev/null) || return 0
+  [[ -z "$comum" ]] && return 0
+  dirname "$comum"
+}
+
+# --- Peça 13 -- julgamentos por IA -----------------------------------
+#
+# Bloco: <!-- conformidade-julgamentos-inicio --> / -fim -->.
+#
+# julgamento: <id> momento=<edicao|commit|resposta>[,...] pergunta="<texto; resposta sim bloqueia>" [caminho=<glob>] [exceto-caminho=<glob>[,<glob>...]] [contexto=tarefa|cadeia[,...]]
+#
+# Pergunta que só entendimento responde (tom, coerência, repetição...)
+# nunca vira script: quem responde é a IA do projeto, seguindo
+# assistentes/juiz.md, no momento declarado. Esta peça só diz quais
+# perguntas valem pra um momento e, na edição, pra um arquivo (caminho
+# relativo à raiz da pasta de trabalho). contexto=tarefa: o juiz olha o
+# que a tarefa já fez (git, desde o começo da tarefa); contexto=cadeia:
+# o juiz lê os documentos de que o arquivo depende (scripts/cadeia.sh).
+
+julgamentos_linhas() {
+  instructions_section "julgamentos" | tr -d '\r' | grep -E '^julgamento:'
+}
+
+# Stdout, um por linha:
+# "<id> | <pergunta> | vale pra: <glob> | exceto: <globs> | contexto: <...>".
+julgamentos_para() {
+  local momento="$1" rel="$2" linha momentos glob exceto g vale
+  while IFS= read -r linha; do
+    [[ -z "$linha" ]] && continue
+    momentos=$(convencao_campo "$linha" "momento")
+    [[ ",${momentos}," == *",${momento},"* ]] || continue
+    glob=$(convencao_campo "$linha" "caminho")
+    exceto=$(convencao_campo "$linha" "exceto-caminho")
+    if [[ -n "$rel" ]]; then
+      if [[ -n "$glob" ]] && ! convencao_caminho_bate_glob "$rel" "$glob"; then continue; fi
+      vale=true
+      while IFS= read -r g; do
+        [[ -n "$g" ]] && convencao_caminho_bate_glob "$rel" "$g" && vale=false
+      done < <(printf '%s\n' "$exceto" | tr ',' '\n')
+      $vale || continue
+    fi
+    printf '%s | %s | vale pra: %s | exceto: %s | contexto: %s\n' \
+      "$(convencao_primeiro_token "$linha")" "$(convencao_campo "$linha" "pergunta")" \
+      "${glob:-todo arquivo}" "${exceto:-nenhum}" "$(convencao_campo "$linha" "contexto")"
+  done < <(julgamentos_linhas)
+}
+
+# Inicia o módulo pra quem não é chamado pela ferramenta de IA (vigias
+# do git, scripts/cadeia.sh, scripts/consulta.sh): a raiz do projeto
+# vem do git da pasta indicada, e o arquivo de declaração, da chave
+# conformidade.declaracoes -- lida uma vez, aqui.
+iniciar_pelo_git() {
+  HOST_PROJECT_DIR=$(raiz_do_projeto_pelo_git "${1:-.}")
+  unset DECLARACOES_RELPATH
+  instructions_file_relpath_cru >/dev/null
 }

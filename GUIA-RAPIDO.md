@@ -24,56 +24,25 @@ um lugar, não repetir a explicação inteira de novo". Sem essa
 conversa, ela não sabe nada disso — e não é ela quem decide o que é
 regra: isso é sempre você quem escreve.
 
-## Passo 1 — deixar a pasta da ferramenta onde ela está
+## Antes das regras — ligar a ferramenta ao seu projeto
 
-A ferramenta fica na pasta dela, em qualquer lugar do computador. Nada
-dela é copiado pra dentro do seu projeto: o seu projeto só ganha uma
-configuração que chama a ferramenta lá onde ela está.
+Criar o seu documento de regras, rodar o instalador uma vez e ligar a
+sua IA à ferramenta: tudo isso está, em cinco passos curtos, no
+[MANUAL.md](MANUAL.md). Este guia continua daí, com um exemplo de cada
+tipo de regra.
 
-## Passo 2 — rodar um comando, uma vez só
+## Escrever as regras, uma de cada vez
 
-Dentro da pasta principal do SEU projeto, rode o comando que está na
-pasta da ferramenta:
-
-```
-/caminho/da/ferramenta/scripts/instalar.sh
-```
-
-(troque `/caminho/da/ferramenta` pelo lugar de verdade onde a pasta da
-ferramenta está). Isso escreve, no seu projeto, só a configuração que
-liga a ferramenta. Depois, uma vez só, o Claude Code pede que você
-confie nas pastas: abra o Claude Code na pasta da ferramenta e aceite;
-depois abra no seu projeto e, se pedir, aceite e abra de novo.
-Qualquer atualização futura da ferramenta passa a valer sozinha,
-porque o seu projeto chama a pasta dela.
-
-## Passo 3 — dizer onde fica o seu documento de regras
-
-Crie um arquivo chamado `.claude/instrucoes-caminho` (dentro da pasta
-`.claude` do seu projeto) com uma linha só: o caminho até o documento
-onde você escreve as regras do seu projeto. Por exemplo, se esse
-documento se chama `CLAUDE.md` e fica bem na raiz do projeto, o
-arquivo `.claude/instrucoes-caminho` deve conter só isto:
-
-```
-CLAUDE.md
-```
-
-Pode ser qualquer nome, em qualquer pasta — a ferramenta nunca
-adivinha, ela só olha pra esse arquivo pra saber onde procurar.
-
-## Passo 4 — escrever as regras, uma de cada vez
-
-Dentro do seu documento de regras (o mesmo que você apontou no Passo
-3), você acrescenta pedaços de texto curtos, cada um entre duas linhas
-marcadoras. A ferramenta lê só o que está entre essas duas linhas.
+Dentro do seu documento de regras, você acrescenta pedaços de texto
+curtos, cada um entre duas linhas marcadoras. A ferramenta lê só o que está entre essas duas linhas.
 Abaixo, um exemplo bem simples de cada tipo de regra que ela entende
 hoje — pra sintaxe completa e todas as opções, veja
 [COMO-USAR.md](COMO-USAR.md).
 
-### 1. Onde fica o seu documento de regras
+### 1. Onde fica o seu documento de regras, e como a sua IA conversa com a ferramenta
 
-Já é o Passo 3 acima — não precisa repetir nada aqui.
+Já estão no [MANUAL.md](MANUAL.md) (passos 1 e 2) — não precisa
+repetir nada aqui.
 
 ### 2. "Este tipo de arquivo sempre depende daquele"
 
@@ -125,7 +94,7 @@ Acrescente `ultimo-do-escopo=sim` na mesma linha:
 artefato: fechamento caminho=projetos/{nome}/fechamento.md ultimo-do-escopo=sim
 ```
 
-### 5. "Este texto nunca pode aparecer" (ou "este texto sempre precisa aparecer")
+### 5. "Este texto (ou esta ação) nunca pode aparecer" (ou "sempre precisa aparecer")
 
 Serve pra: proibir uma palavra ou frase (por exemplo, algo que você
 nunca quer ver numa mensagem de salvamento do trabalho), ou exigir
@@ -138,6 +107,13 @@ padrao: sem-emoji tipo=proibido valor=@emoji superficie=edicao
 ```
 
 Isso diz: "nunca aceitar um emoji sendo escrito num arquivo".
+
+Pra proibir uma ação da sua IA pelo nome dela (o nome que a sua IA
+usa), use `superficie=acao`:
+
+```
+padrao: sem-apagar tipo=proibido valor="^apagar_arquivo$" superficie=acao motivo="apagar arquivo é proibido."
+```
 
 ### 6. "Quando este arquivo muda de um jeito, aquele outro também precisa mudar junto"
 
@@ -207,13 +183,16 @@ arquivo lá na regra 2, acima.)
 
 ### 10. "Todo trabalho acontece numa pasta de trabalho separada"
 
-Serve pra: impedir que alguém escreva direto na pasta principal do
-projeto, e rodar um comando de limpeza antes de apagar uma pasta de
-trabalho.
+Serve pra: dizer onde as pastas de trabalho nascem, impedir que alguém
+escreva direto na pasta principal do projeto, e rodar um comando de
+limpeza antes de apagar uma pasta de trabalho. Nada precisa ser
+copiado pra dentro de cada pasta de trabalho: a ferramenta lê as suas
+regras sempre da pasta principal.
 
 ```
 <!-- conformidade-worktree-inicio -->
-worktree: obrigatoria caminho="*/.claude/worktrees/*"
+worktree: pasta caminho=tarefas
+worktree: obrigatoria caminho="*/tarefas/*"
 worktree: antes-de-remover se-existir=app/gradlew comando="./gradlew --stop"
 <!-- conformidade-worktree-fim -->
 ```
@@ -231,11 +210,27 @@ lembrete: pos-merge texto="Atualize a pasta principal com git pull."
 <!-- conformidade-lembretes-fim -->
 ```
 
+### 12. "Perguntas que só uma IA sabe responder"
+
+Serve pra: barrar uma edição, um commit ou uma resposta quando a
+resposta a uma pergunta sua for "sim" -- por exemplo, tom pessoal num
+documento. Quem responde é uma IA seguindo o juiz da ferramenta
+(ligado como diz o [MANUAL.md](MANUAL.md)); a pergunta é sua.
+
+```
+<!-- conformidade-julgamentos-inicio -->
+julgamento: tom-pessoal momento=edicao exceto-caminho="*rascunho.md" pergunta="O texto novo usa tom pessoal?"
+<!-- conformidade-julgamentos-fim -->
+```
+
 ## E se eu não quiser configurar nada disso?
 
-Sem problema — sem nenhuma dessas regras escritas, a ferramenta não
-aplica regra nenhuma: toda regra vem do que você escrever. Nenhuma regra nova aparece sozinha; você
-escolhe quais quer, uma de cada vez, no seu próprio ritmo.
+Sem problema — fora o bloco `chamada` do [MANUAL.md](MANUAL.md) (sem
+ele a ferramenta não sabe conversar com a sua IA, e avisa disso), sem
+nenhuma dessas regras escritas, a ferramenta não aplica regra nenhuma:
+toda regra vem do que você escrever. Nenhuma regra nova aparece
+sozinha; você escolhe quais quer, uma de cada vez, no seu próprio
+ritmo.
 
 ## Alguma coisa não ficou clara?
 

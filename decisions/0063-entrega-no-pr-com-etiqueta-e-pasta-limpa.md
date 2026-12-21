@@ -27,7 +27,7 @@ palavras comuns na resposta final (`pronto|conclu[ií]d|finalizad`, em
 qualquer ponto do texto). Disparou numa resposta que só usava "pronto"
 no sentido de "já preparado", cobrando arquivos soltos que já existiam
 na pasta principal antes da sessão. A lista nasceu no código do módulo
-e passou, sem mudança, pra declaração do projeto de origem
+e passou, sem mudança, pra declaração do projeto que usava o módulo
 ([decisions/0061](<0061-nenhuma-regra-de-projeto-no-codigo-do-modulo.md>));
 os comentários do módulo apresentavam "palavras de entrega" como
 exemplo de uso. Na superfície `comando`, `CONVENCAO_CWD` nunca era
@@ -55,14 +55,14 @@ Alternativas reais:
 
 - Peça 5 ganha `tipo=exigido-apos-comando` (`lib/convencao.sh`):
   depois que um comando que bate com `gatilho=` roda sem erro,
-  `dispatch_posttooluse.sh` grava uma marca na pasta da sessão; no fim
-  da resposta, `stop_padroes_resposta.sh` exige que o texto bata com
+  `depois-da-acao.sh` grava uma marca na pasta da sessão; no fim
+  da resposta, `fim-da-resposta-padroes.sh` exige que o texto bata com
   `valor=` e só então apaga a marca. Sem a etiqueta, a resposta é
   barrada (`AUTORIZO-TRAVA` libera, salvo `absoluto=sim`).
-- `dispatch_pretooluse.sh`, seção 1b: `CONVENCAO_CWD` passa a ser a
+- `antes-da-acao.sh`, seção dos padrões de comando: `CONVENCAO_CWD` passa a ser a
   pasta informada ao gancho, pra `@git-status-limpo` conferir a pasta
   onde o comando roda.
-- Comentários de `stop_padroes_resposta.sh` e `stop_fact_check.sh` e a
+- Comentários de `fim-da-resposta-padroes.sh` e `fim-da-resposta-fatos.sh` e a
   referência de `COMO-USAR.md` não apresentam palavra da resposta como
   gatilho de entrega. Forma de declarar, no arquivo de instruções do
   projeto hospedeiro (a etiqueta é escolha de cada projeto):

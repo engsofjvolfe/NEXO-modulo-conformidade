@@ -1,36 +1,23 @@
 #!/bin/bash
-# scripts-hooks/commit-msg -- destino real: scripts/hooks/commit-msg
+# commit-msg -- vigia nativo do git (core.hooksPath aponta pra
+# scripts/hooks/ do módulo, ver scripts/instalar.sh).
 #
-# ATENÇÃO -- este projeto já tem core.hooksPath apontando pra
-# scripts/hooks/ (onde mora um pre-commit real, que confere
-# versionamento dos documentos, ver TASKS.md "Resolvidas"). Copiar
-# este arquivo pra uma pasta .githooks/ separada e rodar
-# `git config core.hooksPath .githooks` DESLIGA esse pre-commit em
-# silêncio -- por isso este arquivo mora numa pasta chamada
-# scripts-hooks/ (não .githooks/), pra deixar claro que o destino é
-# scripts/hooks/, ao lado do pre-commit já existente, nunca um
-# hooksPath separado. Ver COMO-USAR.md, seção Instalação.
-#
-# Diferente de tudo em .claude/hooks/, isto roda pro git em si -- vale
-# pra qualquer commit, feito pelo Claude Code, por você direto no
-# terminal, ou por qualquer outra ferramenta. Cobre só a parte
-# mecânica do formato (trailer, prefixo, caminho antes de dois-pontos,
-# bullet points); a parte de "está em português mesmo" continua
-# exclusiva do revisor do Claude Code, porque isso exige entendimento,
-# não só formato.
+# Roda pro git em si -- vale pra qualquer commit, feito por uma IA, por
+# você direto no terminal, ou por qualquer outra ferramenta. Cobre só a
+# parte mecânica do formato (trailer, prefixo, caminho antes de
+# dois-pontos, forma do corpo); o que exige entendimento fica com o
+# julgamento que o projeto liga na própria ferramenta de IA.
 #
 # Trailer proibido, prefixo tipo "docs:"/"fix:" e caminho de arquivo
 # antes de dois-pontos no título são, os três, declaração de peça 5
 # (padrão exigido ou proibido -- ver lib/convencao.sh, padrao_checar)
-# do arquivo de instruções do projeto hospedeiro, localizado pelo
-# mesmo marcador da peça 1 (.claude/instrucoes-caminho -- ver
-# instructions_file_path). Lidos aqui com parser próprio, sem jq e sem
-# dar source em lib/common.sh/lib/convencao.sh (que dependem dos dois,
-# e assumem o ambiente do Claude Code, não o de um gancho de git puro)
-# -- duplicação de runtime aceita, a declaração em si nunca duplica,
-# só o código que a lê. Mesma declaração que dispatch_pretooluse.sh
-# (seção 3, antigo pre_commit_hygiene.sh) lê do lado Claude Code,
-# superfície "commit-mensagem".
+# do arquivo de declaração do projeto hospedeiro, achado pela mesma
+# fonte da peça 1 (chave conformidade.declaracoes da configuração do
+# git -- ver instructions_file_path). Lidos aqui com parser próprio,
+# sem jq e sem dar source na biblioteca -- duplicação de runtime
+# aceita, a declaração em si nunca duplica, só o código que a lê. Mesma
+# declaração que antes-da-acao.sh (seção 3) lê, superfície
+# "commit-mensagem".
 #
 # Detecção de commit de merge fica fixa aqui: é formato universal do
 # próprio git, nunca convenção de projeto. A forma do corpo (lista de
@@ -41,20 +28,20 @@ MSG_FILE="$1"
 MSG=$(cat "$MSG_FILE")
 TITLE=$(head -n 1 "$MSG_FILE")
 
-RAIZ=$(git rev-parse --show-toplevel 2>/dev/null)
-MARCADOR="${RAIZ}/.claude/instrucoes-caminho"
+# Raiz do projeto: a pasta principal do repositório (a mesma em
+# qualquer worktree dele) -- mesma regra de raiz_do_projeto_pelo_git,
+# lib/convencao.sh.
+COMUM=$(git rev-parse --path-format=absolute --git-common-dir 2>/dev/null)
+RAIZ=""
+[[ -n "$COMUM" ]] && RAIZ=$(dirname "$COMUM")
 
-# Mesmo marcador da peça 1 (ver instructions_file_path, lib/convencao.sh)
-# -- leitura própria porque este processo roda dentro do próprio git
-# do hospedeiro, nunca do repositório deste módulo (sem o problema de
-# decisions/0036, que é específico de worktree do Claude Code).
+# Mesma fonte da peça 1 (ver instructions_file_path, lib/convencao.sh).
 instrucoes_arquivo() {
   [[ -n "$RAIZ" ]] || return 0
-  [[ -f "$MARCADOR" ]] || return 0
   local relpath caminho
-  relpath=$(head -n 1 "$MARCADOR" 2>/dev/null)
+  relpath=$(git -C "$RAIZ" config --get conformidade.declaracoes 2>/dev/null | head -n 1 | tr -d '\r')
   [[ -n "$relpath" ]] || return 0
-  caminho="${RAIZ}/${relpath}"
+  if [[ "$relpath" == /* ]]; then caminho="$relpath"; else caminho="${RAIZ}/${relpath}"; fi
   [[ -f "$caminho" ]] && echo "$caminho"
 }
 
@@ -120,8 +107,8 @@ checar_padroes_proibidos "$MSG" "commit-mensagem"
 
 # Prefixo tipo "docs:"/"fix:" e caminho de arquivo antes de
 # dois-pontos -- superficie=commit-titulo, subsuperfície que só existe
-# neste runtime nativo (dispatch_pretooluse.sh, seção 3, do lado
-# Claude Code, já cobre o conteúdo equivalente via commit-mensagem,
+# neste runtime nativo (antes-da-acao.sh, seção 3, do lado da
+# ferramenta de IA, já cobre o conteúdo equivalente via commit-mensagem,
 # texto inteiro do comando -m/heredoc).
 checar_padroes_proibidos "$TITLE" "commit-titulo"
 

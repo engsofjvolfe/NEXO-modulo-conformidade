@@ -4,10 +4,11 @@
 
 Regras de como uma mudança entra neste repositório -- este projeto usa,
 nele mesmo, os vigias que ele fornece: as regras abaixo estão
-declaradas em [`.claude/regras-proprias.md`](.claude/regras-proprias.md)
-e são checadas mecanicamente pelos ganchos de `.claude/hooks/`
-(e por `scripts/hooks/commit-msg`, quando ligado), não é só um
-combinado escrito sem garantia.
+declaradas em [`regras-proprias.md`](regras-proprias.md) e são
+checadas mecanicamente pelos vigias do git de `scripts/hooks/`, quando
+ligados (`scripts/instalar-hooks.sh regras-proprias.md`), e pelos
+ganchos de `ganchos/`, quando quem trabalha aqui liga a própria
+ferramenta de IA a eles -- não é só um combinado escrito sem garantia.
 
 ## Branch e mesclagem
 
@@ -27,11 +28,9 @@ combinado escrito sem garantia.
 - Corpo, quando precisar de detalhe, como lista de itens objetivos
   (`- ...`) -- nunca narrativa em prosa corrida.
 - Nunca conta a jornada de investigação -- descreve o fato final.
-  Julgado em todo commit por um agente, que também olha os documentos
-  do commit (tom de correção ou versão subindo de novo dentro da mesma
-  tarefa) -- ver `.claude/settings.json` e
-  [decisions/0066](decisions/0066-projeto-chama-o-modulo-nada-copiado.md).
-- **Nunca** leva a linha `Co-Authored-By: Claude ...` (ou similar) --
+  Pergunta de julgamento declarada em `regras-proprias.md` (peça 13),
+  respondida pelo juiz do módulo quando ligado.
+- **Nunca** leva a linha `Co-Authored-By: ...` (ou similar) --
   omitida por completo, sempre. Bloqueado mecanicamente, sem exceção
   possível.
 - Nunca emoji, nem na mensagem nem em nenhum arquivo do commit.

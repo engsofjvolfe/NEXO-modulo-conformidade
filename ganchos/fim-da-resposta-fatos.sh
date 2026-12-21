@@ -1,19 +1,15 @@
 #!/bin/bash
-# stop_fact_check.sh -- evento: Stop
+# fim-da-resposta-fatos.sh -- momento: a IA terminou uma resposta.
 #
-# Três fatos puros (lista de worktree sem sobra, git status limpo,
-# base do PR na branch de integração declarada, peça 8) -- conferidos
-# por script, sem IA nenhuma: fato mecânico vira script que confere e
-# barra, sem perguntar nada (concept.md, Escopo). Julgamento nunca mora
-# aqui -- fica nos ganchos tipo "agent" do settings.json, cada um com
-# uma pergunta só, olhando só o pedaço que recebe.
+# Dois fatos puros (worktree já mesclada e não removida; PR aberto com
+# base na branch estável, peça 8) -- conferidos por script, sem IA
+# nenhuma: fato mecânico vira script que confere e barra, sem perguntar
+# nada (concept.md, Escopo). Julgamento nunca mora aqui -- fica no
+# julgamento que o projeto liga na própria ferramenta de IA, cada um
+# com uma pergunta só, olhando só o pedaço que recebe.
 #
-# Trava de verdade, não só aviso: pesquisa direta na documentação
-# oficial do Claude Code confirmou que "exit 2" é o único mecanismo de
-# bloqueio garantido em qualquer evento, incluindo Stop, com a
-# mensagem lida do stderr -- e que "additionalContext" (usado antes
-# aqui) não bloqueia nada, só aparece como texto que pode ser seguido
-# ou ignorado. Como os três fatos abaixo são objetivos (sem
+# Trava de verdade (código de saída 2), não só aviso: um aviso pode ser
+# seguido ou ignorado. Como os fatos abaixo são objetivos (sem
 # julgamento), block() aqui é seguro; AUTORIZO-TRAVA continua
 # liberando, pra não travar sem saída num caso excepcional real (por
 # exemplo, uma worktree "esquecida" que ainda está em uso de
@@ -24,11 +20,11 @@ source "$(dirname "$0")/lib/convencao.sh"
 read_input
 
 if is_authorized; then
-  log_override "stop_fact_check" "$(authorized_reason)"
+  log_override "fim-da-resposta-fatos" "$(authorized_reason)"
   exit 0
 fi
 
-CWD=$(normalize_path "$(hook_cwd)")
+CWD=$(normalize_path "$(entrada pasta-atual)")
 CONTEXT=""
 
 # 1) Worktree já mesclada na branch de integração (peça 8) e esquecida
@@ -79,9 +75,9 @@ fi
 
 # 2) Entrega com repositório limpo -- padrão declarado pelo projeto
 # sobre o comando que abre o PR (peca 5, superficie=comando,
-# valor=@git-status-limpo), em dispatch_pretooluse.sh, seção 1b --
+# valor=@git-status-limpo), em antes-da-acao.sh, seção 1b --
 # nunca por palavra da resposta (decisions/0063).
-LAST_MSG=$(hook_last_assistant_message)
+LAST_MSG=$(entrada ultima-resposta)
 
 # 3) Base do PR -- fato objetivo (nunca pergunta), só quando a
 # resposta menciona PR. Nome de branch estável/de integração (peça 8)

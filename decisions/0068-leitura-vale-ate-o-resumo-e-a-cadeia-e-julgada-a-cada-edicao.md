@@ -69,7 +69,7 @@ Alternativas reais:
   Catálogo (`/**`) lista cada arquivo existente nele.
 - `scripts/cadeia.sh <arquivo>`: imprime essa cadeia com caminho
   absoluto -- o comando que o julgamento de edição de cada projeto
-  chama. `dispatch_pretooluse.sh`, seção 1, deixa um assistente rodar
+  chama. `antes-da-acao.sh`, seção 1, deixa um assistente rodar
   esse comando (e só ele) antes da leitura obrigatória
   ([decisions/0067](<0067-assistente-so-lendo-passa-pelas-travas-de-leitura.md>)).
 - `lib/common.sh`: `leitura_registrar`, `leitura_valida`,
@@ -77,19 +77,21 @@ Alternativas reais:
   por tamanho da conversa. Toda checagem de leitura (leitura
   obrigatória, leitura parcial, reler antes de editar, citação,
   `depende-de=`) usa essa validade.
-  `session_start_reminder_compact.sh` apaga todas as leituras da sessão
+  `conversa-resumida.sh` apaga todas as leituras da sessão
   quando a conversa é resumida.
-- O julgamento em si é configuração de cada projeto (gancho tipo
-  `agent` no `settings.json` dele), que libera o comando da cadeia em
-  `permissions.allow` -- forma de configurar em `COMO-USAR.md`.
+- O julgamento em si é do juiz do módulo (`assistentes/juiz.md`),
+  contra as perguntas que o projeto declara (peça 13,
+  [decisions/0066](<0066-projeto-chama-o-modulo-nada-copiado.md>)); o
+  projeto só o chama, e libera na própria ferramenta o comando da
+  cadeia.
 
 ## Consequências
 
-- Teste da cadeia, projeto de teste com a declaração de artefatos do
-  projeto de origem: arquitetura lista o conceito; esquema, código e
+- Teste da cadeia, projeto de teste com a declaração de artefatos de
+  um projeto real: arquitetura lista o conceito; esquema, código e
   decisão listam arquitetura e conceito; pendências, molde e arquivo
-  fora do fluxo não listam nada. No projeto de origem, a arquitetura
-  do módulo `motor` lista o conceito dele.
+  fora do fluxo não listam nada. No próprio projeto real, a
+  arquitetura de um módulo lista o conceito dele.
 - Teste pelo despachante inteiro: editar sem leitura barra; com a
   leitura do próprio arquivo e do documento de que ele depende passa;
   depois do resumo da conversa barra até ler de novo.

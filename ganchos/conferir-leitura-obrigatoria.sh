@@ -1,6 +1,6 @@
 #!/bin/bash
-# session_start_import_check.sh -- evento: SessionStart, sem matcher
-# (roda em toda sessão nova, não só depois de compactação)
+# conferir-leitura-obrigatoria.sh -- momento: começo ou retomada de
+# uma sessão.
 #
 # A lista de leitura obrigatória do projeto hospedeiro
 # (mandatory_reading_doc_paths, lib/common.sh) pode citar um caminho que não
@@ -16,6 +16,7 @@ read_input
 MISSING=""
 while IFS= read -r caminho; do
   [[ -z "$caminho" ]] && continue
+  caminho=$(na_arvore_atual "$caminho")
   [[ -f "$caminho" ]] || MISSING+="  - $caminho"$'\n'
 done < <(mandatory_reading_doc_paths)
 

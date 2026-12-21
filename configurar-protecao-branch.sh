@@ -1,7 +1,7 @@
 #!/bin/bash
 # configurar-protecao-branch.sh
 #
-# Roda uma vez, fora de qualquer sessão do Claude Code, direto no seu
+# Roda uma vez, fora de qualquer sessão de IA, direto no seu
 # terminal (precisa do `gh` autenticado com permissão de admin no
 # repositório). Configura no GitHub -- não no seu computador -- a
 # única camada que ninguém localmente consegue burlar sozinho:

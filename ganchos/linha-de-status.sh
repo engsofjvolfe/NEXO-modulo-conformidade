@@ -1,32 +1,23 @@
 #!/bin/bash
-# statusline.sh
+# linha-de-status.sh -- momento: a ferramenta de IA pede o texto da
+# linha de status.
 #
-# Uso pouco comum de um recurso feito pra outra coisa: statusLine
-# existe oficialmente pra mostrar custo/contexto/modelo. Nada impede
-# de usar a mesma barra, sempre visível, sem precisar apertar nada,
-# pra mostrar se as regras do arquivo de instruções do projeto
-# hospedeiro estão sendo seguidas AGORA --
-# não só quando algo falha.
+# Mostra, sempre visível, sem precisar apertar nada, se as regras do
+# projeto hospedeiro estão sendo seguidas AGORA -- não só quando algo
+# falha: em que worktree/branch a sessão está, PR aberto, quantas
+# autorizações já foram usadas, último arquivo editado. Dados da
+# entrada: pasta-atual, pasta-de-tarefa-atual, pr-numero, pr-estado.
 
-# Formato de entrada deste evento é diferente de todo o resto -- usa
-# read_statusline_input (lib/common.sh) em vez de read_input, nenhum
-# nome de campo específico de ferramenta aparece aqui.
 source "$(dirname "$0")/lib/common.sh"
 source "$(dirname "$0")/lib/convencao.sh"
 
-read_statusline_input
-CWD="$STATUSLINE_CWD"
-WORKTREE="$STATUSLINE_WORKTREE"
-PR_NUM="$STATUSLINE_PR_NUMBER"
-PR_STATE="$STATUSLINE_PR_REVIEW_STATE"
-
-STATE_DIR="${HOST_PROJECT_DIR}/.claude/hooks/state"
-OVERRIDES_LOG="${STATE_DIR}/overrides.log"
-# edit-order.log mora na pasta exclusiva desta sessão (ver
-# init_session_state em lib/common.sh) -- nunca compartilhada entre
-# sessões diferentes, mesmo rodando ao mesmo tempo em worktrees
-# diferentes.
-EDIT_LOG="${STATE_DIR}/sessions/${SESSION_ID:-sem-id}/edit-order.log"
+read_input
+CWD=$(normalize_path "$(entrada pasta-atual)")
+WORKTREE=$(entrada pasta-de-tarefa-atual)
+PR_NUM=$(entrada pr-numero)
+PR_STATE=$(entrada pr-estado)
+# OVERRIDES_LOG e EDIT_LOG (este, na pasta exclusiva desta sessão)
+# vêm de read_input (iniciar_estado e init_session_state, lib/common.sh).
 
 RED='\033[31m'; YELLOW='\033[33m'; GREEN='\033[32m'; CYAN='\033[36m'; RESET='\033[0m'
 
