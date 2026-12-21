@@ -17,8 +17,8 @@
 source "$(dirname "$0")/lib/common.sh"
 read_input
 
-COMMAND=$(field '.tool_input.command')
-CWD=$(normalize_path "$(field '.cwd')")
+COMMAND=$(hook_command)
+CWD=$(normalize_path "$(hook_cwd)")
 
 # Auto-portão: mesmo motivo do auto-portão em pre_commit_hygiene.sh --
 # o filtro "if" do settings.json falha aberto em comando não

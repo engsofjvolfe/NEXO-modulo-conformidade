@@ -4,8 +4,8 @@
 |---|---|
 | Módulo | Conformidade |
 | Documento | Concept |
-| Versão | 0.5.0 |
-| Data | 10-09-2026 |
+| Versão | 0.6.0 |
+| Data | 20-12-2026 |
 | Licença | Todos os direitos reservados — ver [LICENSE](../LICENSE) |
 
 > Descreve o desenho pretendido do módulo — o que ele deve ser e como
@@ -45,21 +45,34 @@ serem lembradas numa sessão longa. Não decide quais são as regras
 (isso é sempre o `CLAUDE.md`) — decide como cada regra já escrita lá é
 aplicada de verdade.
 
-*Em detalhe técnico:* a fonte normativa deste módulo é o próprio
-`CLAUDE.md` (raiz do repositório), direto -- sem um manual separado
-descrevendo o sistema por cima dele: cada gancho, em
-`.claude/hooks/*.sh` e `.claude/settings.json`, cita no próprio
-comentário qual regra exata do `CLAUDE.md` ele aplica -- essa citação,
-junto ao código que a aplica, é a documentação de verdade. Manter as
-duas coisas juntas, no mesmo arquivo, evita o risco já confirmado uma
-vez neste módulo: um documento que descreve o sistema pode ficar
-desatualizado ou até errado sobre o que o código realmente faz (ver
-[findings.md](findings.md)), enquanto o comentário dentro do próprio
-gancho não tem como divergir de si mesmo. Um projeto hospedeiro pode
-manter, do lado de fora deste módulo, um checklist próprio cruzando
-cada faixa de linha do `CLAUDE.md` dele contra o gancho real que a
-aplica -- prova de cobertura, não narrativa, nunca distribuído junto
-deste módulo por ser sempre específico de cada projeto (ver
+*Em detalhe técnico:* a fonte normativa deste módulo é o arquivo de
+instruções do projeto hospedeiro -- não necessariamente chamado
+`CLAUDE.md`, nem em caminho fixo algum: localizado via um marcador
+dedicado (`.claude/instrucoes-caminho`, uma linha, caminho relativo),
+nunca por nome adivinhado. Sem um manual separado descrevendo o
+sistema por cima dele: cada gancho, em `.claude/hooks/*.sh` e
+`.claude/settings.json`, cita no próprio comentário qual regra ele
+aplica -- essa citação, junto ao código que a aplica, é a documentação
+de verdade. Manter as duas coisas juntas, no mesmo arquivo, evita o
+risco já confirmado uma vez neste módulo: um documento que descreve o
+sistema pode ficar desatualizado ou até errado sobre o que o código
+realmente faz (ver [findings.md](findings.md)), enquanto o comentário
+dentro do próprio gancho não tem como divergir de si mesmo.
+
+Todo fato específico de UM projeto hospedeiro (nome de branch
+protegida, caminho de artefato, frase proibida, documento de leitura
+obrigatória) nunca mora em código deste módulo -- mora só na
+declaração que o próprio projeto hospedeiro escreve, dentro do seu
+próprio arquivo de instruções, em blocos marcados
+(`<!-- conformidade-<peça>-inicio -->`/`-fim -->`), lidos por
+`.claude/hooks/lib/convencao.sh`. O módulo não conhece nome de pasta,
+nome de documento, nome de branch, ou exemplo de projeto algum -- só a
+gramática da declaração (ver comentário de topo de cada peça em
+`lib/convencao.sh`). Um projeto hospedeiro pode manter, do lado de
+fora deste módulo, um checklist próprio cruzando cada faixa de linha
+do seu arquivo de instruções contra o gancho real que a aplica --
+prova de cobertura, não narrativa, nunca distribuído junto deste
+módulo por ser sempre específico de cada projeto (ver
 [`COMO-USAR.md`, Prática recomendada](<../COMO-USAR.md#prática-recomendada-fora-do-que-o-módulo-checa-sozinho>)).
 
 Dentro do escopo: qualquer regra do `CLAUDE.md` que dê pra checar como
@@ -89,8 +102,9 @@ solução técnica possível, listados em
 
 | Assunto | Onde está |
 |---|---|
-| Cada gancho do Claude Code (o que faz, qual regra do `CLAUDE.md` aplica) | `.claude/hooks/*.sh`, comentário no topo de cada arquivo |
+| Cada gancho do Claude Code (o que faz, qual regra aplica) | `.claude/hooks/*.sh`, comentário no topo de cada arquivo |
 | Funções compartilhadas (leitura de JSON, `AUTORIZO-TRAVA`, normalização de caminho) | `.claude/hooks/lib/common.sh` |
+| Gramática da declaração específica de cada projeto hospedeiro (branch protegida, artefato, padrão, sincronia, portão de julgamento) | `.claude/hooks/lib/convencao.sh` |
 | Qual gancho liga a qual evento do Claude Code | `.claude/settings.json` |
 | Hooks nativos do git (rodam fora do Claude Code, pra qualquer ferramenta) | `scripts/hooks/*` |
 | Layout completo de arquivos | [`architecture.md`](architecture.md) |
@@ -98,12 +112,14 @@ solução técnica possível, listados em
 | Armadilhas de ferramenta/ambiente já encontradas | [`pitfalls.md`](pitfalls.md) |
 
 Qualquer mudança de comportamento deste módulo começa relendo o
-`CLAUDE.md`, nunca um resumo dele -- `concept.md` só existe pra dar a
-este módulo o ponto de entrada que todo módulo tem (ver
+arquivo de instruções do projeto hospedeiro usado como referência,
+nunca um resumo dele -- `concept.md` só existe pra dar a este módulo o
+ponto de entrada que todo módulo tem (ver
 [Convenções, Como navegar](<../CONVENCOES.md#como-navegar>)). Divergência entre o código
-deste módulo e o que o `CLAUDE.md` decide vira achado em
+deste módulo e o que esse arquivo de instruções decide vira achado em
 `findings.md`, resolvida corrigindo o gancho, nunca reescrevendo o
-`CLAUDE.md` pra bater com o que o gancho já faz.
+arquivo de instruções do projeto hospedeiro pra bater com o que o
+gancho já faz.
 
 ## Limites reconhecidos
 
@@ -158,6 +174,7 @@ ao vivo, fora do modo automático, em [tasks.md](tasks.md).
 
 | Versão | Data | Alteração | Origem da alteração |
 |---|---|---|---|
+| 0.6.0 | 20-12-2026 | Fonte normativa deixa de ser `CLAUDE.md` em caminho fixo -- passa a ser o arquivo de instruções do projeto hospedeiro, localizado via marcador dedicado; todo fato específico de projeto (branch, artefato, padrão) passa a morar só na declaração que o projeto hospedeiro escreve, nunca em código deste módulo. | Resolução de [decisions/0039](<../decisions/0039-generalizacao-via-declaracao-do-projeto-hospedeiro.md>) |
 | 0.1.0 | 27-08-2026 | Criação inicial -- módulo formalizado a partir do sistema de conformidade já existente em `.claude/hooks/`/`MANUAL.md`, sem repetir o conteúdo, só apontando pra ele como fonte normativa. | Criação inicial do módulo |
 | 0.2.0 | 27-08-2026 | Limites reconhecidos: terceiro ponto acrescentado (bloqueio real do evento `Stop` por gancho `agent`/`prompt`, mecanismo experimental sem confirmação oficial). | Resolução de [decisions/0008](<../decisions/0008-formato-de-bloqueio-nos-ganchos-de-julgamento-do-stop.md>) |
 | 0.3.0 | 28-08-2026 | Limites reconhecidos, terceiro ponto reescrito: formato de resposta de todo gancho `agent`/`prompt` corrigido (era o formato de um gancho comum, por engano); dois ganchos `agent` removidos por completo; acrescentado o limite de acesso a ferramenta depender do modo automático da sessão, confirmado ao vivo. | Resolução de [decisions/0014](<../decisions/0014-remocao-dos-ganchos-tipo-agent-substituidos-por-script-mais-confirmacao.md>) |

@@ -9,7 +9,7 @@
 source "$(dirname "$0")/lib/common.sh"
 read_input
 
-FILE_PATH=$(normalize_path "$(field '.tool_input.file_path')")
+FILE_PATH=$(normalize_path "$(hook_file_path)")
 
 if [[ -n "$FILE_PATH" ]]; then
   echo "$(date -u +%FT%TZ) $FILE_PATH" >> "$EDIT_LOG"

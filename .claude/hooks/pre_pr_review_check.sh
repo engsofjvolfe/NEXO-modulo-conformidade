@@ -8,7 +8,7 @@
 source "$(dirname "$0")/lib/common.sh"
 read_input
 
-COMMAND=$(field '.tool_input.command')
+COMMAND=$(hook_command)
 
 # Auto-portão contra falha aberta do filtro `if` (decisions/0011) --
 # confirma o próprio padrão de novo, sem depender só do `if` do

@@ -22,11 +22,11 @@
 source "$(dirname "$0")/lib/common.sh"
 read_input
 
-MARCADOR_CAMINHO="${CLAUDE_PROJECT_DIR}/.claude/conformidade-caminho"
+MARCADOR_CAMINHO="${HOST_PROJECT_DIR}/.claude/conformidade-caminho"
 [[ -f "$MARCADOR_CAMINHO" ]] || exit 0
 CAMINHO_RELATIVO=$(cat "$MARCADOR_CAMINHO" 2>/dev/null)
 [[ -n "$CAMINHO_RELATIVO" ]] || exit 0
-MODULO_DIR="${CLAUDE_PROJECT_DIR}/${CAMINHO_RELATIVO}"
+MODULO_DIR="${HOST_PROJECT_DIR}/${CAMINHO_RELATIVO}"
 [[ -d "$MODULO_DIR" ]] || exit 0
 
 # .claude/hooks tem tratamento próprio, antes do resto -- cópia item a
@@ -36,7 +36,7 @@ MODULO_DIR="${CLAUDE_PROJECT_DIR}/${CAMINHO_RELATIVO}"
 # problema (nenhum estado próprio dentro dela), segue o mesmo laço
 # genérico do resto, abaixo.
 HOOKS_ORIGEM="${MODULO_DIR}/.claude/hooks"
-HOOKS_DESTINO="${CLAUDE_PROJECT_DIR}/.claude/hooks"
+HOOKS_DESTINO="${HOST_PROJECT_DIR}/.claude/hooks"
 if [[ -d "$HOOKS_ORIGEM" ]]; then
   mkdir -p "$HOOKS_DESTINO"
   for item in "$HOOKS_ORIGEM"/*; do
@@ -61,7 +61,7 @@ SYNC_TARGETS=(
 
 for rel in "${SYNC_TARGETS[@]}"; do
   origem="${MODULO_DIR}/${rel}"
-  destino="${CLAUDE_PROJECT_DIR}/${rel}"
+  destino="${HOST_PROJECT_DIR}/${rel}"
   [[ -e "$origem" ]] || continue
 
   if [[ -d "$origem" ]]; then

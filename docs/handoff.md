@@ -4,8 +4,8 @@
 |---|---|
 | Módulo | Conformidade |
 | Documento | Handoff |
-| Versão | 0.27.0 |
-| Data | 18-12-2026 |
+| Versão | 0.28.0 |
+| Data | 20-12-2026 |
 | Licença | Todos os direitos reservados — ver [LICENSE](../LICENSE) |
 
 > Resumo curto de "onde este módulo está" e "o que fazer a seguir" nele.
@@ -177,6 +177,14 @@
 - [decisions/0038-copia-substitui-atalho-de-pasta-para-hooks-e-agents.md](<../decisions/0038-copia-substitui-atalho-de-pasta-para-hooks-e-agents.md>) —
   `.claude/hooks`/`.claude/agents` voltam a ser cópia simples, nunca
   mais atalho de pasta.
+- [decisions/0039-generalizacao-via-declaracao-do-projeto-hospedeiro.md](<../decisions/0039-generalizacao-via-declaracao-do-projeto-hospedeiro.md>) —
+  todo fato de projeto hospedeiro (branch, artefato, arquivo de
+  instruções) passa a vir de declaração, nunca fixo no código.
+- [decisions/0040-isolamento-do-formato-de-entrada-da-ferramenta-hospedeira.md](<../decisions/0040-isolamento-do-formato-de-entrada-da-ferramenta-hospedeira.md>) —
+  nome de campo JSON da ferramenta de IA hospedeira isolado em
+  `lib/common.sh`, nunca espalhado em cada gancho.
+- [decisions/0041-checagem-do-corpo-do-pr-tambem-via-body-file.md](<../decisions/0041-checagem-do-corpo-do-pr-tambem-via-body-file.md>) —
+  checagem do corpo do PR passa a ler `--body-file` de verdade.
 - [tasks.md, Em aberto](<tasks.md#em-aberto>) — pendências abertas,
   todas com data explícita, nunca "hoje" ou "esta sessão".
 
@@ -198,6 +206,7 @@ controle de versão; ver
 
 | Versão | Data | Alteração | Origem da alteração |
 |---|---|---|---|
+| 0.28.0 | 20-12-2026 | Acrescentados ponteiros para decisions/0039, 0040 e 0041. | Generalização via declaração do projeto hospedeiro, isolamento do formato de entrada da ferramenta, checagem do corpo do PR via `--body-file` |
 | 0.1.0 | 27-08-2026 | Criação inicial. | Criação inicial do módulo |
 | 0.2.0 | 27-08-2026 | Acrescentados ponteiros para decisions/0006 a 0008. | Segunda rodada de correção: formato de resposta dos ganchos revisados por IA nunca era reconhecido como bloqueio pelo Claude Code |
 | 0.3.0 | 28-08-2026 | Acrescentado ponteiro para decisions/0009 e para o MANUAL.md recriado como checklist. | Terceira rodada: auditoria linha a linha do CLAUDE.md contra o código real, seis checagens movidas do commit pro momento da edição, systemMessage acrescentado em toda checagem de julgamento |

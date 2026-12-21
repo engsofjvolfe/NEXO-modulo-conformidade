@@ -25,6 +25,7 @@
 # propósito).
 
 source "$(dirname "$0")/lib/common.sh"
+source "$(dirname "$0")/lib/convencao.sh"
 read_input
 
 if is_authorized; then
@@ -32,8 +33,12 @@ if is_authorized; then
   exit 0
 fi
 
-CWD=$(normalize_path "$(field '.cwd')")
+CWD=$(normalize_path "$(hook_cwd)")
 CONTEXT=""
+
+# Nomes de branch vêm de .claude/regras-locais.md; vazio = checagem não aciona.
+BRANCH_INTEGRACAO=$(branch_do_papel integracao)
+BRANCH_ESTAVEL=$(branch_do_papel estavel)
 
 # 1) Worktree já mesclada em develop e esquecida (CLAUDE.md: "rodar
 # git worktree list de vez em quando pra conferir que não sobrou
@@ -53,31 +58,33 @@ CONTEXT=""
 # (b) a pasta principal aparecia, por engano, como "worktree esquecida"
 # -- achado ao vivo, confirmado pelo próprio gancho disparando errado
 # nesta sessão.
-MERGED_BRANCHES=$(git -C "$CWD" branch --merged develop --format='%(refname:short)' 2>/dev/null)
-STALE_WORKTREES=""
-while IFS= read -r line; do
-  WT_PATH=$(echo "$line" | awk '{print $1}')
-  WT_BRANCH=$(echo "$line" | grep -oE '\[[^]]+\]' | tr -d '[]')
-  [[ -z "$WT_BRANCH" ]] && continue
-  [[ "$WT_BRANCH" == "develop" || "$WT_BRANCH" == "main" ]] && continue
-  paths_equal "$WT_PATH" "$CWD" && continue
-  # Só conta como "já mesclada e esquecida" se a branch tiver pelo
-  # menos um commit próprio -- uma branch sem commit ainda é idêntica a
-  # develop, "--merged" a lista mesmo sem nenhuma mesclagem real ter
-  # acontecido.
-  COMMITS_PROPRIOS=$(git -C "$CWD" rev-list --count "develop..${WT_BRANCH}" 2>/dev/null)
-  [[ "${COMMITS_PROPRIOS:-0}" -eq 0 ]] && continue
-  if echo "$MERGED_BRANCHES" | grep -qxF "$WT_BRANCH"; then
-    STALE_WORKTREES+="  - $WT_PATH (branch '$WT_BRANCH', já mesclada em develop)"$'\n'
+if [[ -n "$BRANCH_INTEGRACAO" ]]; then
+  MERGED_BRANCHES=$(git -C "$CWD" branch --merged "$BRANCH_INTEGRACAO" --format='%(refname:short)' 2>/dev/null)
+  STALE_WORKTREES=""
+  while IFS= read -r line; do
+    WT_PATH=$(echo "$line" | awk '{print $1}')
+    WT_BRANCH=$(echo "$line" | grep -oE '\[[^]]+\]' | tr -d '[]')
+    [[ -z "$WT_BRANCH" ]] && continue
+    branch_e_protegida "$WT_BRANCH" && continue
+    paths_equal "$WT_PATH" "$CWD" && continue
+    # Só conta como "já mesclada e esquecida" se a branch tiver pelo
+    # menos um commit próprio -- uma branch sem commit ainda é idêntica
+    # à branch de integração, "--merged" a lista mesmo sem nenhuma
+    # mesclagem real ter acontecido.
+    COMMITS_PROPRIOS=$(git -C "$CWD" rev-list --count "${BRANCH_INTEGRACAO}..${WT_BRANCH}" 2>/dev/null)
+    [[ "${COMMITS_PROPRIOS:-0}" -eq 0 ]] && continue
+    if echo "$MERGED_BRANCHES" | grep -qxF "$WT_BRANCH"; then
+      STALE_WORKTREES+="  - $WT_PATH (branch '$WT_BRANCH', já mesclada em $BRANCH_INTEGRACAO)"$'\n'
+    fi
+  done < <(git -C "$CWD" worktree list 2>/dev/null)
+  if [[ -n "$STALE_WORKTREES" ]]; then
+    CONTEXT+="FATO: existe worktree já mesclada em $BRANCH_INTEGRACAO e não removida:"$'\n'"$STALE_WORKTREES"
   fi
-done < <(git -C "$CWD" worktree list 2>/dev/null)
-if [[ -n "$STALE_WORKTREES" ]]; then
-  CONTEXT+="FATO: existe worktree já mesclada em develop e não removida:"$'\n'"$STALE_WORKTREES"
 fi
 
 # 2) git status --porcelain limpo -- só relevante se a resposta
 # sinaliza entrega ("pronto", "concluíd", "finalizad").
-LAST_MSG=$(field '.last_assistant_message')
+LAST_MSG=$(hook_last_assistant_message)
 if echo "$LAST_MSG" | grep -Eiq 'pronto|conclu[ií]d|finalizad'; then
   DIRTY=$(git -C "$CWD" status --porcelain 2>/dev/null)
   if [[ -n "$DIRTY" ]]; then
@@ -87,12 +94,12 @@ fi
 
 # 3) Base do PR -- fato objetivo (nunca pergunta), só quando a
 # resposta menciona PR.
-if echo "$LAST_MSG" | grep -Eiq '\bPR\b|pull request'; then
+if [[ -n "$BRANCH_ESTAVEL" ]] && echo "$LAST_MSG" | grep -Eiq '\bPR\b|pull request'; then
   PR_JSON=$(gh pr view --json baseRefName,url 2>/dev/null)
   if [[ -n "$PR_JSON" ]]; then
     BASE=$(echo "$PR_JSON" | jq -r '.baseRefName // empty')
-    if [[ "$BASE" == "main" ]]; then
-      CONTEXT+="FATO: PR aberto com base em 'main' -- nunca permitido, sempre 'develop'."$'\n'
+    if [[ "$BASE" == "$BRANCH_ESTAVEL" ]]; then
+      CONTEXT+="FATO: PR aberto com base em '$BRANCH_ESTAVEL' -- nunca permitido, sempre '$BRANCH_INTEGRACAO'."$'\n'
     fi
   fi
 fi

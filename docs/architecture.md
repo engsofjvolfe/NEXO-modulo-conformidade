@@ -4,8 +4,8 @@
 |---|---|
 | Módulo | Conformidade |
 | Documento | Architecture |
-| Versão | 0.10.0 |
-| Data | 18-12-2026 |
+| Versão | 0.11.0 |
+| Data | 20-12-2026 |
 | Licença | Todos os direitos reservados — ver [LICENSE](../LICENSE) |
 
 > Descreve como o módulo é construído por dentro — layout de arquivos,
@@ -101,7 +101,16 @@ checklist, do lado de fora (ver
   do estado atual da sessão -- "isto já foi lido/editado, há quantas
   ações" -- mantido incrementalmente, pra checagens não precisarem
   reler o diário completo a cada chamada; o diário completo continua
-  existindo do lado, como prova bruta).
+  existindo do lado, como prova bruta; funções nomeadas
+  (`hook_command`, `hook_cwd`, etc.) que isolam o formato de entrada
+  da ferramenta de IA hospedeira -- ver
+  [decisions/0040](<../decisions/0040-isolamento-do-formato-de-entrada-da-ferramenta-hospedeira.md>)).
+- `.claude/hooks/lib/convencao.sh` -- gramática da declaração que
+  cada projeto hospedeiro escreve (branch protegida, artefato,
+  padrão, sincronia, portão de julgamento) -- nenhum nome de projeto
+  ou de ferramenta aparece aqui, só a leitura do bloco marcado dentro
+  do arquivo de instruções do projeto hospedeiro -- ver
+  [decisions/0039](<../decisions/0039-generalizacao-via-declaracao-do-projeto-hospedeiro.md>).
 - `scripts/hooks/` -- hooks nativos do git (`commit-msg`, `pre-push`,
   `pre-rebase`, ao lado do `pre-commit` já existente antes deste
   sistema) -- rodam pra qualquer ferramenta, não só o Claude Code.
@@ -137,6 +146,7 @@ checklist, do lado de fora (ver
 
 | Versão | Data | Alteração | Origem da alteração |
 |---|---|---|---|
+| 0.11.0 | 20-12-2026 | Acrescentado `lib/convencao.sh` ao layout; `lib/common.sh` ganha funções nomeadas que isolam o formato de entrada da ferramenta hospedeira. | Resolução de [decisions/0039](<../decisions/0039-generalizacao-via-declaracao-do-projeto-hospedeiro.md>) e [0040](<../decisions/0040-isolamento-do-formato-de-entrada-da-ferramenta-hospedeira.md>) |
 | 0.1.0 | 27-08-2026 | Criação inicial -- aponta pro layout já descrito em `MANUAL.md`, acrescenta só a pasta `decisions/` própria do módulo. | Criação inicial do módulo |
 | 0.2.0 | 28-08-2026 | Layout reescrito direto (sem apontar pras seções antigas de MANUAL.md, que virou um índice por faixa de linha do CLAUDE.md, não mais numerado por seção) -- lista completa dos arquivos reais, incluindo session_start_import_check.sh, novo nesta rodada. | Segunda rodada de correção do sistema de conformidade |
 | 0.4.0 | 28-08-2026 | Acrescentado `pre_preview_check.sh` à lista de arquivos. | Resolução de [decisions/0014](<../decisions/0014-remocao-dos-ganchos-tipo-agent-substituidos-por-script-mais-confirmacao.md>) |

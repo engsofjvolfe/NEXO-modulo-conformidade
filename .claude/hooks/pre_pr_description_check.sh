@@ -9,14 +9,16 @@
 # seção existe no texto, sim ou não), não julgamento sobre o
 # conteúdo de cada seção.
 #
-# Não confere --body-file (aponta pra um arquivo em disco, fora do
-# texto do próprio comando) -- limite conhecido, registrado em
-# findings.md.
+# --body-file lê o arquivo de verdade, resolvendo caminho relativo
+# contra o cwd do próprio comando (mesmo mecanismo de resolve_path_string
+# já usado em lib/common.sh) -- fecha o limite que existia antes
+# (decisions/0022), registrado em findings.md.
 
 source "$(dirname "$0")/lib/common.sh"
 read_input
 
-COMMAND=$(field '.tool_input.command')
+COMMAND=$(hook_command)
+CWD=$(normalize_path "$(hook_cwd)")
 
 # Auto-portão contra falha aberta do filtro `if` (decisions/0011) --
 # confirma o próprio padrão de novo, sem depender só do `if` do
@@ -30,17 +32,24 @@ if is_authorized; then
   exit 0
 fi
 
-# --body-file aponta pro corpo num arquivo em disco, fora do texto do
-# próprio comando -- não dá pra checar o conteúdo aqui (limite
-# conhecido, findings.md), então pula. Mas comando sem --body e sem
-# --body-file não tem corpo nenhum pra seguir o modelo -- bloqueia
-# igual a um corpo fora do modelo, em vez de deixar passar batido.
+SOURCE_TEXT=""
 if echo "$COMMAND" | grep -Eq -- '--body-file\b'; then
-  exit 0
-fi
-
-if ! echo "$COMMAND" | grep -Eq -- '--body\b'; then
-  block "corpo do PR ausente" "o comando 'gh pr create' não usa --body nem --body-file -- sem corpo nenhum, não tem como seguir o modelo do projeto (.github/pull_request_template.md), que exige as quatro seções (O que muda, Por quê, Como testar, Checklist do fluxo de documentação). Use --body com o modelo preenchido, ou scripts/abrir-pr.sh. Se isso for engano, use AUTORIZO-TRAVA: <motivo>."
+  BODY_FILE_RAW=$(echo "$COMMAND" | sed -E 's/.*--body-file[[:space:]]+//' | awk '{print $1}')
+  BODY_FILE_RAW="${BODY_FILE_RAW%\"}"; BODY_FILE_RAW="${BODY_FILE_RAW#\"}"
+  BODY_FILE_RAW="${BODY_FILE_RAW%\'}"; BODY_FILE_RAW="${BODY_FILE_RAW#\'}"
+  if [[ "$BODY_FILE_RAW" == /* || "$BODY_FILE_RAW" =~ ^[A-Za-z]:/ ]]; then
+    BODY_FILE_PATH="$BODY_FILE_RAW"
+  else
+    BODY_FILE_PATH=$(resolve_path_string "$CWD" "$BODY_FILE_RAW")
+  fi
+  if [[ ! -f "$BODY_FILE_PATH" ]]; then
+    block "corpo do PR (arquivo) não encontrado" "o comando usa --body-file apontando pra '$BODY_FILE_RAW', mas nenhum arquivo foi encontrado em '$BODY_FILE_PATH' -- sem conseguir ler o conteúdo, não dá pra confirmar se segue o modelo do projeto (.github/pull_request_template.md). Se isso for engano, use AUTORIZO-TRAVA: <motivo>."
+  fi
+  SOURCE_TEXT=$(cat "$BODY_FILE_PATH")
+elif echo "$COMMAND" | grep -Eq -- '--body\b'; then
+  SOURCE_TEXT="$COMMAND"
+else
+  block "corpo do PR ausente" "o comando 'gh pr create' não usa --body nem --body-file -- sem corpo nenhum, não tem como seguir o modelo do projeto (.github/pull_request_template.md), que exige as quatro seções (O que muda, Por quê, Como testar, Checklist do fluxo de documentação). Se isso for engano, use AUTORIZO-TRAVA: <motivo>."
 fi
 
 REQUIRED_HEADINGS=(
@@ -51,7 +60,7 @@ REQUIRED_HEADINGS=(
 )
 
 for heading in "${REQUIRED_HEADINGS[@]}"; do
-  if ! echo "$COMMAND" | grep -qF -- "$heading"; then
+  if ! echo "$SOURCE_TEXT" | grep -qF -- "$heading"; then
     block "corpo do PR fora do modelo" "o corpo do PR não segue o modelo do projeto (.github/pull_request_template.md) -- falta a seção '$heading'. Reescreva o corpo com as quatro seções na ordem certa (O que muda, Por quê, Como testar, Checklist do fluxo de documentação). Se isso for engano, use AUTORIZO-TRAVA: <motivo>."
   fi
 done

@@ -7,14 +7,19 @@
 # pra mostrar se as regras do CLAUDE.md estão sendo seguidas AGORA --
 # não só quando algo falha.
 
-input=$(cat)
-CWD=$(echo "$input" | jq -r '.workspace.current_dir // .cwd // empty')
-WORKTREE=$(echo "$input" | jq -r '.workspace.git_worktree // .worktree.name // empty')
-PR_NUM=$(echo "$input" | jq -r '.pr.number // empty')
-PR_STATE=$(echo "$input" | jq -r '.pr.review_state // empty')
-SESSION_ID=$(echo "$input" | jq -r '.session_id // empty')
+# Formato de entrada deste evento é diferente de todo o resto -- usa
+# read_statusline_input (lib/common.sh) em vez de read_input, nenhum
+# nome de campo específico de ferramenta aparece aqui.
+source "$(dirname "$0")/lib/common.sh"
+source "$(dirname "$0")/lib/convencao.sh"
 
-STATE_DIR="${CLAUDE_PROJECT_DIR}/.claude/hooks/state"
+read_statusline_input
+CWD="$STATUSLINE_CWD"
+WORKTREE="$STATUSLINE_WORKTREE"
+PR_NUM="$STATUSLINE_PR_NUMBER"
+PR_STATE="$STATUSLINE_PR_REVIEW_STATE"
+
+STATE_DIR="${HOST_PROJECT_DIR}/.claude/hooks/state"
 OVERRIDES_LOG="${STATE_DIR}/overrides.log"
 # edit-order.log mora na pasta exclusiva desta sessão (ver
 # init_session_state em lib/common.sh) -- nunca compartilhada entre
@@ -29,7 +34,7 @@ BRANCH=$(git -C "$CWD" branch --show-current 2>/dev/null)
 # Segmento 1: worktree e branch
 if [[ -n "$WORKTREE" ]]; then
   SEG1="${GREEN}worktree: ${WORKTREE}${RESET}"
-elif [[ "$BRANCH" == "develop" || "$BRANCH" == "main" ]]; then
+elif branch_e_protegida "$BRANCH"; then
   SEG1="${RED}FORA de worktree, em ${BRANCH}${RESET}"
 else
   SEG1="${YELLOW}branch: ${BRANCH:-?} (sem worktree nomeada)${RESET}"

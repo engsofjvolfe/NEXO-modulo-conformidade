@@ -2,11 +2,12 @@
 # pre_commit_hygiene.sh -- evento: PreToolUse, filtro: Bash(git commit *)
 
 source "$(dirname "$0")/lib/common.sh"
+source "$(dirname "$0")/lib/convencao.sh"
 read_input
 
-COMMAND=$(field '.tool_input.command')
-CWD=$(field '.cwd')
-TRANSCRIPT=$(field '.transcript_path')
+COMMAND=$(hook_command)
+CWD=$(hook_cwd)
+TRANSCRIPT=$(hook_transcript_path)
 
 # Auto-portão: confirma de novo que o comando é um "git commit" real,
 # sem depender só do filtro "if" do settings.json (que falha aberto em
@@ -222,5 +223,15 @@ for mod in $MODULOS_TOCADOS_DOCS; do
     block "commit revisado" "este commit toca $QTD arquivos em $mod/docs/ ou $mod/decisions/ -- confirme que nenhuma explicação foi duplicada entre eles (cada uma mora só no documento dono, o resto aponta) e que cada arquivo tocado foi relido, por completo, contra a própria descrição no topo dele (CLAUDE.md, Fluxo de escrita e revisão de documentação). Se estiver tudo certo, responda com a frase exata 'commit revisado, confirmado'; se encontrar duplicação ou divergência, corrija antes de commitar; se isso for engano de outro tipo, use AUTORIZO-TRAVA: <motivo>."
   fi
 done
+
+# 14) Pendência resolvida vira ponteiro, nunca repete a explicação
+# (regra em .claude/regras-locais.md).
+while IFS= read -r VIOLACAO; do
+  [[ -z "$VIOLACAO" ]] && continue
+  ARQ_V=$(echo "$VIOLACAO" | awk '{print $1}')
+  ID_V=$(echo "$VIOLACAO" | awk '{print $2}')
+  LINHA_V=$(echo "$VIOLACAO" | cut -d' ' -f3-)
+  block "pendência resolvida sem ponteiro" "$ARQ_V ('$ID_V'): pendência resolvida repete explicação em vez de só apontar: '$LINHA_V'. Vira link curto pro achado/ADR dono. AUTORIZO-TRAVA: <motivo> se for engano."
+done < <(pendencias_resolvidas_violacoes_commit "$CWD")
 
 exit 0

@@ -20,7 +20,7 @@ if is_authorized; then
   exit 0
 fi
 
-LAST_MSG=$(field '.last_assistant_message')
+LAST_MSG=$(hook_last_assistant_message)
 
 if [[ -n "$LAST_MSG" ]] && echo "$LAST_MSG" | has_emoji; then
   block "emoji na resposta" "a resposta final contém um emoji -- regra geral: nunca usar emojis em nada escrito neste projeto, inclusive no chat. Reescreva sem o emoji antes de terminar a resposta."

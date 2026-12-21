@@ -10,10 +10,10 @@
 source "$(dirname "$0")/lib/common.sh"
 read_input
 
-FILE_PATH=$(normalize_path "$(field '.tool_input.file_path')")
-OFFSET=$(field '.tool_input.offset')
-LIMIT=$(field '.tool_input.limit')
-TRANSCRIPT=$(field '.transcript_path')
+FILE_PATH=$(normalize_path "$(hook_file_path)")
+OFFSET=$(hook_read_offset)
+LIMIT=$(hook_read_limit)
+TRANSCRIPT=$(hook_transcript_path)
 
 # Todo documento deve ser lido na íntegra, sem ferramenta de resumo,
 # sem corte, sem exceção -- vale pra qualquer documento do projeto

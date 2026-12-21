@@ -4,17 +4,25 @@
 # scripts-hooks/commit-msg. Nunca mudar core.hooksPath.)
 #
 # Roda antes de qualquer push sair da máquina, de qualquer ferramenta.
-# Bloqueia force-push em develop/main. Pode ser pulado com
-# git push --no-verify -- a garantia que ninguém pula sozinho é a
-# proteção de branch do GitHub (ver MANUAL.md, seção Instalação,
-# passo 4, e configurar-protecao-branch.sh).
+# Bloqueia force-push em branch protegida (declarada pelo projeto
+# hospedeiro, nunca fixa aqui -- ver lib/convencao.sh, peça 8). Pode
+# ser pulado com git push --no-verify -- a garantia que ninguém pula
+# sozinho é a proteção de branch do GitHub (ver MANUAL.md, seção
+# Instalação, passo 4, e configurar-protecao-branch.sh).
+
+HOST_PROJECT_DIR="$(git rev-parse --show-toplevel)"
+LIB_DIR="${HOST_PROJECT_DIR}/.claude/hooks/lib"
+if [[ -f "${LIB_DIR}/common.sh" && -f "${LIB_DIR}/convencao.sh" ]]; then
+  source "${LIB_DIR}/common.sh"
+  source "${LIB_DIR}/convencao.sh"
+fi
 
 remote="$1"
 url="$2"
 
 while read -r local_ref local_sha remote_ref remote_sha; do
   BRANCH=$(echo "$remote_ref" | sed 's#refs/heads/##')
-  if [[ "$BRANCH" == "develop" || "$BRANCH" == "main" ]]; then
+  if command -v branch_e_protegida >/dev/null 2>&1 && branch_e_protegida "$BRANCH"; then
     # Push normal (fast-forward) sempre passa; só barra quando o
     # histórico remoto não é ancestral do que está sendo enviado,
     # ou seja, quando seria necessário sobrescrever.

@@ -56,3 +56,15 @@ só checagem manual, sujeita a passar despercebida.
 - Limite conhecido: comando `gh pr create --body-file <caminho>` não é
   conferido por esta trava — só `--body` com o texto direto no próprio
   comando.
+
+### Nota de acompanhamento -- 20-12-2026
+
+*Em resumo:* o limite do `--body-file` acima deixou de existir -- a
+trava agora lê o arquivo de verdade.
+
+*Em detalhe técnico:* resolvido em
+[decisions/0041](<0041-checagem-do-corpo-do-pr-tambem-via-body-file.md>),
+usando o mesmo mecanismo de resolução de caminho relativo contra o
+`cwd` do comando que outro gancho deste módulo já usava -- o motivo
+original pra descartar essa alternativa (falta desse mecanismo) não
+existe mais.

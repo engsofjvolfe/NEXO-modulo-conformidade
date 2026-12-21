@@ -21,7 +21,7 @@
 source "$(dirname "$0")/lib/common.sh"
 read_input
 
-PROMPT=$(field '.prompt')
+PROMPT=$(hook_user_prompt)
 
 # Achado ao vivo nesta rodada: uma mensagem que só CITA a frase
 # "AUTORIZO-TRAVA: <motivo>." -- por exemplo, colando o texto de um

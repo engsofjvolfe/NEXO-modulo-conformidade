@@ -16,7 +16,7 @@
 source "$(dirname "$0")/lib/common.sh"
 read_input
 
-WT_PATH=$(field '.worktree_path')
+WT_PATH=$(hook_worktree_path)
 
 if [[ -n "$WT_PATH" && -f "${WT_PATH}/gradlew" ]]; then
   (cd "$WT_PATH" && ./gradlew --stop) >/dev/null 2>&1

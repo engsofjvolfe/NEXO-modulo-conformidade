@@ -9,13 +9,21 @@
 # trocando core.hooksPath ou apagando o arquivo. A garantia de
 # verdade, que ninguém localmente derruba sozinho, é a proteção de
 # branch do GitHub (ver MANUAL.md, seção Instalação, passo 4, e
-# configurar-protecao-branch.sh).
+# configurar-protecao-branch.sh). Branch protegida vem da declaração
+# do projeto hospedeiro (lib/convencao.sh, peça 8), nunca fixa aqui.
+
+HOST_PROJECT_DIR="$(git rev-parse --show-toplevel)"
+LIB_DIR="${HOST_PROJECT_DIR}/.claude/hooks/lib"
+if [[ -f "${LIB_DIR}/common.sh" && -f "${LIB_DIR}/convencao.sh" ]]; then
+  source "${LIB_DIR}/common.sh"
+  source "${LIB_DIR}/convencao.sh"
+fi
 
 UPSTREAM="$1"
 BRANCH="${2:-$(git branch --show-current)}"
 
-if [[ "$BRANCH" == "develop" || "$BRANCH" == "main" ]]; then
-  echo "Rebase rejeitado: develop e main nunca são reescritas, sem exceção." >&2
+if command -v branch_e_protegida >/dev/null 2>&1 && branch_e_protegida "$BRANCH"; then
+  echo "Rebase rejeitado: branch protegida (declarada pelo projeto hospedeiro) nunca é reescrita, sem exceção." >&2
   exit 1
 fi
 

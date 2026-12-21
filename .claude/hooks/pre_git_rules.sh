@@ -2,11 +2,12 @@
 # pre_git_rules.sh -- evento: PreToolUse, filtro: Bash(git *) e Bash(gh pr create *)
 
 source "$(dirname "$0")/lib/common.sh"
+source "$(dirname "$0")/lib/convencao.sh"
 read_input
 
-COMMAND=$(field '.tool_input.command')
-CWD=$(normalize_path "$(field '.cwd')")
-TRANSCRIPT=$(field '.transcript_path')
+COMMAND=$(hook_command)
+CWD=$(normalize_path "$(hook_cwd)")
+TRANSCRIPT=$(hook_transcript_path)
 
 # Auto-portao: confirma de novo que o comando e git ou gh, sem depender
 # so do filtro se do settings.json (que falha aberto em comando
@@ -17,6 +18,12 @@ fi
 
 BRANCH=$(git -C "$CWD" branch --show-current 2>/dev/null)
 
+# Nomes de branch protegida vêm de .claude/regras-locais.md -- nunca
+# "develop"/"main" fixo aqui.
+BRANCH_E_PROTEGIDA=false
+branch_e_protegida "$BRANCH" && BRANCH_E_PROTEGIDA=true
+BRANCH_INTEGRACAO=$(branch_do_papel integracao)
+
 IS_REWRITE=false
 if echo "$COMMAND" | grep -Eq '\brebase\b|\bcommit[[:space:]]+--amend\b|\breset[[:space:]]+--hard\b|\bpush[[:space:]]+--force\b|[[:space:]]-f([[:space:]]|$)'; then
   IS_REWRITE=true
@@ -26,11 +33,11 @@ fi
 # libera isso, de propósito (ver abaixo); só libera com a frase
 # própria AUTORIZO-SOBRESCREVER-DEVELOP-OU-MAIN, mais rara, exigindo o
 # mesmo motivo real que AUTORIZO-TRAVA já exige (user_prompt_submit.sh).
-if [[ "$BRANCH" == "develop" || "$BRANCH" == "main" ]] && $IS_REWRITE; then
+if $BRANCH_E_PROTEGIDA && $IS_REWRITE; then
   if confirmation_confirmed "sobrescrever-develop-main"; then
     log_override "pre_git_rules" "reescrita de histórico em $BRANCH: $(cat "${CONFIRM_DIR}/sobrescrever-develop-main" 2>/dev/null)"
   else
-    block "reescrita de histórico" "reescrever histórico não é permitido em develop/main -- AUTORIZO-TRAVA não libera isso, de propósito (risco grande demais pra confirmação genérica de rotina). Só libera com a frase específica, escrita por você: AUTORIZO-SOBRESCREVER-DEVELOP-OU-MAIN: <motivo real>."
+    block "reescrita de histórico" "reescrever histórico não é permitido em $BRANCH (branch protegida) -- AUTORIZO-TRAVA não libera isso, de propósito (risco grande demais pra confirmação genérica de rotina). Só libera com a frase específica, escrita por você: AUTORIZO-SOBRESCREVER-DEVELOP-OU-MAIN: <motivo real>."
   fi
 fi
 
@@ -57,26 +64,26 @@ fi
 GIT_DIR=$(git -C "$CWD" rev-parse --git-dir 2>/dev/null)
 MERGE_EM_ANDAMENTO=false
 [[ -n "$GIT_DIR" && -f "$GIT_DIR/MERGE_HEAD" ]] && MERGE_EM_ANDAMENTO=true
-if [[ "$BRANCH" == "develop" || "$BRANCH" == "main" ]] && echo "$COMMAND" | grep -Eq '\bgit[[:space:]]+commit\b' && ! echo "$COMMAND" | grep -Eq '\bgit[[:space:]]+merge\b' && ! $MERGE_EM_ANDAMENTO; then
+if $BRANCH_E_PROTEGIDA && echo "$COMMAND" | grep -Eq '\bgit[[:space:]]+commit\b' && ! echo "$COMMAND" | grep -Eq '\bgit[[:space:]]+merge\b' && ! $MERGE_EM_ANDAMENTO; then
   if confirmation_confirmed "sobrescrever-develop-main"; then
     log_override "pre_git_rules" "commit direto em $BRANCH: $(cat "${CONFIRM_DIR}/sobrescrever-develop-main" 2>/dev/null)"
   else
-    block "commit direto em develop/main" "commit novo direto em $BRANCH não é permitido -- AUTORIZO-TRAVA não libera isso, de propósito. Todo trabalho nasce numa branch de tarefa, numa worktree própria (ver regras gerais do projeto, secao Trabalho em multiplas frentes); $BRANCH só recebe conteúdo por 'git merge --no-ff', nunca por 'git commit' direto. Se for mesmo necessário, só libera com a frase específica, escrita por você: AUTORIZO-SOBRESCREVER-DEVELOP-OU-MAIN: <motivo real>."
+    block "commit direto em branch protegida" "commit novo direto em $BRANCH não é permitido -- AUTORIZO-TRAVA não libera isso, de propósito. Todo trabalho nasce numa branch de tarefa, numa worktree própria (ver regras gerais do projeto, secao Trabalho em multiplas frentes); $BRANCH só recebe conteúdo por 'git merge --no-ff', nunca por 'git commit' direto. Se for mesmo necessário, só libera com a frase específica, escrita por você: AUTORIZO-SOBRESCREVER-DEVELOP-OU-MAIN: <motivo real>."
   fi
 fi
 
-# 2) Merge sem --no-ff -- sem chave, é trivial de corrigir direto
-if [[ "$BRANCH" == "develop" ]] && echo "$COMMAND" | grep -Eq '\bgit[[:space:]]+merge\b'; then
+# 2) Merge sem --no-ff na branch de integração (papel=integracao).
+if [[ -n "$BRANCH_INTEGRACAO" && "$BRANCH" == "$BRANCH_INTEGRACAO" ]] && echo "$COMMAND" | grep -Eq '\bgit[[:space:]]+merge\b'; then
   if ! echo "$COMMAND" | grep -q -- '--no-ff'; then
-    block "merge sem --no-ff" "merge em develop sempre usa --no-ff. Só adicionar a flag, não precisa de autorização."
+    block "merge sem --no-ff" "merge em $BRANCH_INTEGRACAO sempre usa --no-ff. Só adicionar a flag, não precisa de autorização."
   fi
 fi
 
-# 3) Base do PR tem que ser develop, nunca main -- fato objetivo, não
-# julgamento: gh pr view devolve isso com certeza depois de criado.
-if echo "$COMMAND" | grep -Eq '\bgh[[:space:]]+pr[[:space:]]+create\b'; then
-  if echo "$COMMAND" | grep -Eq '\-\-base[[:space:]]+main\b'; then
-    block "PR com base errada" "PR nunca vai direto pra main, sempre pra develop."
+# 3) Base do PR não pode ser a branch estavel (papel=estavel).
+BRANCH_ESTAVEL=$(branch_do_papel estavel)
+if [[ -n "$BRANCH_ESTAVEL" ]] && echo "$COMMAND" | grep -Eq '\bgh[[:space:]]+pr[[:space:]]+create\b'; then
+  if echo "$COMMAND" | grep -Eq "\-\-base[[:space:]]+${BRANCH_ESTAVEL}\b"; then
+    block "PR com base errada" "PR nunca vai direto pra $BRANCH_ESTAVEL, sempre pra $BRANCH_INTEGRACAO."
   fi
 fi
 
@@ -118,26 +125,21 @@ fi
 # confere --no-ff; esta confere que o branch mesclado teve um PR
 # (aberto, fechado ou já mesclado -- qualquer estado conta, o que
 # importa é ter existido o ponto de checagem) antes desse momento.
-if [[ "$BRANCH" == "develop" ]] && echo "$COMMAND" | grep -Eq '\bgit[[:space:]]+merge\b'; then
+if [[ -n "$BRANCH_INTEGRACAO" && "$BRANCH" == "$BRANCH_INTEGRACAO" ]] && echo "$COMMAND" | grep -Eq '\bgit[[:space:]]+merge\b'; then
   MERGE_TARGET=$(echo "$COMMAND" | sed -E 's/.*\bmerge\b//' | tr ' ' '\n' | grep -Ev '^-' | grep -v '^$' | head -n 1)
   if [[ -n "$MERGE_TARGET" ]]; then
     PR_COUNT=$(gh pr list --state all --head "$MERGE_TARGET" --json number 2>/dev/null | jq 'length' 2>/dev/null)
     if [[ "${PR_COUNT:-0}" -eq 0 ]]; then
-      block "merge sem PR" "nenhum PR (aberto, fechado ou mesclado) encontrado com origem no branch '$MERGE_TARGET' -- CLAUDE.md exige PR sempre antes de mesclar em develop, nunca merge direto. Se isso for engano (gh não autenticado, PR criado por outro caminho), use AUTORIZO-TRAVA: <motivo>."
+      block "merge sem PR" "nenhum PR (aberto, fechado ou mesclado) encontrado com origem no branch '$MERGE_TARGET' -- CLAUDE.md exige PR sempre antes de mesclar em $BRANCH_INTEGRACAO, nunca merge direto. Se isso for engano (gh não autenticado, PR criado por outro caminho), use AUTORIZO-TRAVA: <motivo>."
     fi
   fi
 fi
 
-# 7) "git worktree add" manual com base "develop" (ref local), nunca
-# "origin/develop" -- mesma causa raiz já corrigida no gancho nativo
-# WorktreeCreate (worktree_create_setup.sh): a ref local pode estar
-# atrasada em relação ao remoto se ninguém tiver dado "git pull" na
-# pasta principal recentemente, e nasceria uma worktree desatualizada
-# sem erro nenhum. Caminho manual (fora da ferramenta EnterWorktree,
-# documentado no CLAUDE.md) não passa por aquele gancho, por isso
-# precisa da mesma checagem aqui.
-if echo "$COMMAND" | grep -Eq '\bgit[[:space:]]+worktree[[:space:]]+add\b' && echo "$COMMAND" | grep -Eq '(^|[[:space:]])develop([[:space:]]|$)' && ! echo "$COMMAND" | grep -q 'origin/develop'; then
-  block "worktree pode nascer desatualizada" "'git worktree add' com base 'develop' (ref local) pode criar uma worktree atrasada em relação ao remoto -- já aconteceu de verdade (uma worktree nasceu 11 minutos depois de uma mesclagem já aceita no remoto). Rode 'git fetch origin develop' e use 'origin/develop' como base em vez de 'develop'. Se isso for engano (ref local já confirmada fresca agora mesmo), use AUTORIZO-TRAVA: <motivo>."
+# 7) "git worktree add" manual com ref local da branch de integração,
+# nunca "origin/<branch>" -- mesma checagem de worktree_create_setup.sh,
+# pro caminho manual (fora de EnterWorktree).
+if [[ -n "$BRANCH_INTEGRACAO" ]] && echo "$COMMAND" | grep -Eq '\bgit[[:space:]]+worktree[[:space:]]+add\b' && echo "$COMMAND" | grep -Eq "(^|[[:space:]])${BRANCH_INTEGRACAO}([[:space:]]|\$)" && ! echo "$COMMAND" | grep -q "origin/${BRANCH_INTEGRACAO}"; then
+  block "worktree pode nascer desatualizada" "'git worktree add' com base '$BRANCH_INTEGRACAO' (ref local) pode criar uma worktree atrasada em relação ao remoto -- já aconteceu de verdade (uma worktree nasceu 11 minutos depois de uma mesclagem já aceita no remoto). Rode 'git fetch origin $BRANCH_INTEGRACAO' e use 'origin/$BRANCH_INTEGRACAO' como base em vez de '$BRANCH_INTEGRACAO'. Se isso for engano (ref local já confirmada fresca agora mesmo), use AUTORIZO-TRAVA: <motivo>."
 fi
 
 exit 0

@@ -12,7 +12,7 @@
 source "$(dirname "$0")/lib/common.sh"
 read_input
 
-COMMAND=$(field '.tool_input.command')
+COMMAND=$(hook_command)
 
 if echo "$COMMAND" | grep -Eq '\bgit[[:space:]]+push\b.*\b(develop|main)\b' || echo "$COMMAND" | grep -Eq '\bgh[[:space:]]+pr[[:space:]]+merge\b'; then
   jq -n '{

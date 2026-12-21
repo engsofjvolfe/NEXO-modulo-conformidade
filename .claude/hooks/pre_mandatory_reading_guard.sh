@@ -28,10 +28,11 @@
 # livre, sem essa restrição.
 
 source "$(dirname "$0")/lib/common.sh"
+source "$(dirname "$0")/lib/convencao.sh"
 read_input
 
-TOOL_NAME=$(field '.tool_name')
-TRANSCRIPT=$(field '.transcript_path')
+TOOL_NAME=$(hook_tool_name)
+TRANSCRIPT=$(hook_transcript_path)
 
 # Reforço pro evento nativo WorktreeCreate (worktree_create_setup.sh) --
 # cobre o caminho de "git worktree add" digitado à mão, que pode não
@@ -41,7 +42,7 @@ TRANSCRIPT=$(field '.transcript_path')
 # barato (só confere se o atalho já existe antes de fazer qualquer
 # coisa), então rodar toda vez não pesa. Ver ensure_worktree_links em
 # lib/common.sh.
-ensure_worktree_links "$(field '.cwd')"
+ensure_worktree_links "$(hook_cwd)"
 
 if [[ "$TOOL_NAME" == "TodoWrite" ]]; then
   exit 0
@@ -57,7 +58,7 @@ fi
 # `file_path`, `command`, `path` e `pattern` juntos (cobre Read/Write/
 # Edit, Bash, Grep/Glob) -- se nenhum campo desses existir no tipo de
 # ferramenta, a checagem simplesmente não bate com nada, sem erro.
-ALVO_FERRAMENTA="$(normalize_path "$(field '.tool_input.file_path')")$(field '.tool_input.command')$(normalize_path "$(field '.tool_input.path')")$(field '.tool_input.pattern')"
+ALVO_FERRAMENTA="$(normalize_path "$(hook_file_path)")$(hook_command)$(normalize_path "$(hook_search_path)")$(hook_search_pattern)"
 if command_touches_internal_tooling "$ALVO_FERRAMENTA"; then
   exit 0
 fi
@@ -84,7 +85,7 @@ fi
 # commit (ver findings.md). "COMMAND" (mesmo nome já usado em
 # pre_git_rules.sh e pre_commit_hygiene.sh) não colide com nada.
 if [[ "$TOOL_NAME" == "Bash" ]]; then
-  COMMAND=$(field '.tool_input.command')
+  COMMAND=$(hook_command)
   # Registro de todo comando de Bash usado nesta sessão -- ver
   # decisions/0024. Não impede nada sozinho: um comando que leia
   # conteúdo de arquivo por um programa fora da lista já negada
@@ -105,7 +106,7 @@ fi
 UNREAD_DOC=$(first_unread_mandatory_doc)
 
 if [[ "$TOOL_NAME" == "Read" ]]; then
-  REQUESTED_FILE=$(normalize_path "$(field '.tool_input.file_path')")
+  REQUESTED_FILE=$(normalize_path "$(hook_file_path)")
 
   # Regra: ler CLAUDE.md (documento de instruções do projeto
   # hospedeiro) ou a transcrição da própria sessão nunca exige a lista
@@ -117,7 +118,7 @@ if [[ "$TOOL_NAME" == "Read" ]]; then
   # nenhuma -- caso real observado ao vivo). Transcrição é dado bruto
   # de diagnóstico, não documentação a internalizar, mesma exceção por
   # motivo diferente. Ver decisions/0035.
-  CLAUDE_MD_PATH=$(normalize_path "$(mandatory_reading_claude_md_path)")
+  CLAUDE_MD_PATH=$(normalize_path "$(instructions_file_path)")
   TRANSCRIPT_PATH=$(normalize_path "$TRANSCRIPT")
   if { [[ -n "$TRANSCRIPT_PATH" ]] && paths_equal "$REQUESTED_FILE" "$TRANSCRIPT_PATH"; } || \
      { [[ -n "$CLAUDE_MD_PATH" ]] && paths_equal "$REQUESTED_FILE" "$CLAUDE_MD_PATH"; }; then
@@ -135,11 +136,29 @@ if [[ "$TOOL_NAME" == "Read" ]]; then
     fi
   fi
 
-  OFFSET_PARCIAL=$(field '.tool_input.offset')
-  LIMIT_PARCIAL=$(field '.tool_input.limit')
+  OFFSET_PARCIAL=$(hook_read_offset)
+  LIMIT_PARCIAL=$(hook_read_limit)
   if [[ -n "$OFFSET_PARCIAL" || -n "$LIMIT_PARCIAL" ]]; then
     if ! synthesis_fresh_bytes "leitura_bytes.$(path_key "$REQUESTED_FILE")" "$TRANSCRIPT" "$LIMIAR_TOKENS_FRESCOR"; then
       block "leitura parcial sem leitura completa fresca" "leitura parcial de '$REQUESTED_FILE' sem leitura completa fresca dele nesta sessão. Leia o arquivo inteiro primeiro. Se isso for engano, use AUTORIZO-TRAVA: <motivo>."
+    fi
+  fi
+
+  # Ler um artefato marcado fluxo=sim (.claude/regras-locais.md) sempre
+  # pergunta se precisa escrever ali -- nunca guarda lembranca de
+  # pergunta anterior; cada leitura e um evento novo. "_template" e a
+  # excecao ja usada em pre_edit_safety.sh.
+  CAMINHO_REL_FLUXO=$(echo "$REQUESTED_FILE" | grep -oE 'modulos/.*$')
+  if [[ -n "$CAMINHO_REL_FLUXO" ]]; then
+    MATCH_FLUXO=$(artefato_casar_caminho "$CAMINHO_REL_FLUXO")
+    if [[ -n "$MATCH_FLUXO" ]]; then
+      read -r ART_ID_FLUXO ART_ESCOPO_FLUXO <<< "$MATCH_FLUXO"
+      if [[ "$ART_ESCOPO_FLUXO" != "_template" ]]; then
+        LINHA_ART_FLUXO=$(artefato_linha_por_id "$ART_ID_FLUXO")
+        if [[ "$(convencao_campo "$LINHA_ART_FLUXO" "fluxo")" == "sim" ]]; then
+          block "fluxo" "lendo $CAMINHO_REL_FLUXO (fluxo=sim). Precisa escrever aqui? Se sim, escreva antes; se não, diga por que e use AUTORIZO-TRAVA: <motivo>."
+        fi
+      fi
     fi
   fi
 

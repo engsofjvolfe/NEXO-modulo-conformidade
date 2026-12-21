@@ -4,8 +4,8 @@
 |---|---|
 | Módulo | Conformidade |
 | Documento | Tasks |
-| Versão | 0.26.0 |
-| Data | 18-12-2026 |
+| Versão | 0.27.0 |
+| Data | 20-12-2026 |
 | Licença | Todos os direitos reservados — ver [LICENSE](../LICENSE) |
 
 > Lista mutável de pendências só deste módulo. Lida depois de
@@ -31,6 +31,24 @@
 - [Controle de versão](#controle-de-versão)
 
 ## Em aberto
+
+- [ ] **Confirmar ao vivo, numa sessão nova, com o projeto hospedeiro
+      de origem (NEXO), que a generalização via declaração
+      (`.claude/regras-locais.md`) e o isolamento do formato de
+      entrada se comportam exatamente como antes dessas mudanças.**
+      Ver [decisions/0039](<../decisions/0039-generalizacao-via-declaracao-do-projeto-hospedeiro.md>)
+      e [decisions/0040](<../decisions/0040-isolamento-do-formato-de-entrada-da-ferramenta-hospedeira.md>).
+
+- [ ] **Instalar e testar este módulo num SEGUNDO projeto hospedeiro,
+      com convenção diferente da do NEXO (outro nome de branch de
+      integração, sem pasta `modulos/`, ou sem nenhuma declaração).**
+      Confirma de verdade a generalização de
+      [decisions/0039](<../decisions/0039-generalizacao-via-declaracao-do-projeto-hospedeiro.md>) --
+      só testada até agora por leitura de código.
+
+- [ ] **Testar ao vivo `gh pr create --body-file` com corpo fora do
+      modelo, confirmando que `pre_pr_description_check.sh` bloqueia
+      de verdade.** Ver [decisions/0041](<../decisions/0041-checagem-do-corpo-do-pr-tambem-via-body-file.md>).
 
 - [ ] **Confirmar ao vivo, numa sessão nova, os mecanismos
       acrescentados em 18-12-2026.** Ver
@@ -367,6 +385,22 @@
 
 ## Resolvidas
 
+- [x] **Tirar todo fato específico de projeto hospedeiro (branch,
+      caminho de artefato, arquivo de instruções) de dentro do código
+      deste módulo.** Resolvido -- ver
+      [decisions/0039](<../decisions/0039-generalizacao-via-declaracao-do-projeto-hospedeiro.md>).
+
+- [x] **Isolar o formato de entrada específico do Claude Code (nome de
+      campo JSON, variável de ambiente) num lugar só, nunca espalhado
+      em cada script.** Resolvido -- ver
+      [decisions/0040](<../decisions/0040-isolamento-do-formato-de-entrada-da-ferramenta-hospedeira.md>).
+
+- [x] **Checar o corpo do PR também quando o comando usa
+      `--body-file`, fechando o limite de
+      [decisions/0022](<../decisions/0022-checagem-do-corpo-do-pr-contra-o-modelo-oficial.md>).**
+      Resolvido -- ver
+      [decisions/0041](<../decisions/0041-checagem-do-corpo-do-pr-tambem-via-body-file.md>).
+
 - [x] **Investigar a causa raiz do "modo sem perguntar" que bloqueou o
       gancho de `Stop` durante parte de uma sessão anterior.**
       Resolvido -- ver
@@ -444,6 +478,7 @@
 
 | Versão | Data | Alteração | Origem da alteração |
 |---|---|---|---|
+| 0.27.0 | 20-12-2026 | Três pendências resolvidas (generalização via declaração, isolamento do formato de entrada, checagem via `--body-file`), três pendências novas de confirmação ao vivo. | Resolução de [decisions/0039](<../decisions/0039-generalizacao-via-declaracao-do-projeto-hospedeiro.md>), [0040](<../decisions/0040-isolamento-do-formato-de-entrada-da-ferramenta-hospedeira.md>) e [0041](<../decisions/0041-checagem-do-corpo-do-pr-tambem-via-body-file.md>) |
 | 0.1.0 | 27-08-2026 | Criação inicial -- quatro pendências registradas. | Criação inicial do módulo |
 | 0.2.0 | 27-08-2026 | Pendência nova acrescentada: confirmação de ponta a ponta dos cinco mecanismos corrigidos na segunda rodada (decisions/0006 a 0008). | Correção do formato de bloqueio que nunca era reconhecido pelo Claude Code |
 | 0.3.0 | 28-08-2026 | Pendência de investigação da causa raiz do "modo sem perguntar" atualizada com pista nova; pendência nova acrescentada (confirmação do auto-portão de decisions/0011 nos dois ganchos agent). | Correção da falha aberta do filtro `if` |

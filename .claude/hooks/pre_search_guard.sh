@@ -37,8 +37,8 @@
 source "$(dirname "$0")/lib/common.sh"
 read_input
 
-TOOL_NAME=$(field '.tool_name')
-COMMAND=$(field '.tool_input.command')
+TOOL_NAME=$(hook_tool_name)
+COMMAND=$(hook_command)
 
 # Só se aplica a ferramentas que aceitam comando de texto livre --
 # identificado pelo campo em si (tool_input.command existir), não por

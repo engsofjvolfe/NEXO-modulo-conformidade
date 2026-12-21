@@ -14,8 +14,8 @@
 source "$(dirname "$0")/lib/common.sh"
 read_input
 
-COMMAND=$(field '.tool_input.command')
-EXIT_CODE=$(field '.tool_response.exit_code')
+COMMAND=$(hook_command)
+EXIT_CODE=$(hook_exit_code)
 
 echo "$(date -u +%FT%TZ) cmd=[$COMMAND] exit=[${EXIT_CODE:-desconhecido}]" >> "$PREVIEW_LOG"
 
