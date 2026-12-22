@@ -4,13 +4,13 @@ description: Fiscal de meio de tarefa -- chamado quando a pessoa pergunta "como 
 ---
 
 `<modulo>` = a pasta que contém `assistentes/`, onde estas instruções
-estão. Terminal: só git e `bash <modulo>/scripts/consulta.sh`.
+estão. Terminal: só git e `<modulo>/scripts/consulta.sh`.
 
-1. Regras: `bash <modulo>/scripts/consulta.sh declaracao` dá o arquivo
+1. Regras: `<modulo>/scripts/consulta.sh declaracao` dá o arquivo
    de declaração do projeto. Leia-o inteiro agora, e o arquivo de
    instruções que ele cita. Sem resposta, pergunte qual é; nunca
    adivinhe.
-2. Estado da sessão: `bash <modulo>/scripts/consulta.sh estado` dá a
+2. Estado da sessão: `<modulo>/scripts/consulta.sh estado` dá a
    pasta de estado. Leia, se existirem: `overrides.log` (travas
    liberadas com `AUTORIZO-TRAVA` -- comece por elas), e, na pasta de
    sessão mais recente em `sessions/`, `edit-order.log` (ordem das
@@ -18,8 +18,8 @@ estão. Terminal: só git e `bash <modulo>/scripts/consulta.sh`.
    completas e parciais); `preview-sessions.log` (testes no preview).
    Esses registros valem mais que reconstruir a ordem pelo git.
 3. Conteúdo das mudanças: `git status`, `git diff`, `git log`.
-4. Convenção: `bash <modulo>/scripts/consulta.sh artefatos` e
-   `bash <modulo>/scripts/consulta.sh sincronias`; nunca assuma nome
+4. Convenção: `<modulo>/scripts/consulta.sh artefatos` e
+   `<modulo>/scripts/consulta.sh sincronias`; nunca assuma nome
    de documento.
 
 Retrato:

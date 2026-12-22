@@ -101,6 +101,17 @@ inteiro `/caminho/do/modulo/assistentes/juiz.md`, momento `edicao`"
 resposta do juiz vem do bloco `chamada` (`saida: julgamento-aprovado`
 e `julgamento-bloqueado`).
 
+O juiz consulta o módulo por dois scripts,
+`/caminho/do/modulo/scripts/consulta.sh` e
+`/caminho/do/modulo/scripts/cadeia.sh`, sempre chamados pelo caminho,
+sem `bash` na frente. Se a ferramenta só deixa o verificador rodar
+comando autorizado de antemão, autorize os dois pelo caminho completo,
+com qualquer argumento depois (por exemplo,
+`/caminho/do/modulo/scripts/consulta.sh *`) -- nunca na forma
+`bash <script> *`: ferramenta que desliga autorização ampla de
+interpretador (programa que roda qualquer código, como o `bash`)
+desliga essa também, e o juiz fica sem as perguntas que conferem.
+
 ## 4. Escrever as regras
 
 Acrescente ao arquivo de regras os blocos que quiser: leitura
@@ -116,6 +127,8 @@ Revisão de PR (e os quatro revisores que ela chama) e fiscal de meio
 de tarefa ficam em `assistentes/`, em
 texto puro. Registre cada um na ferramenta de IA do projeto com a
 instrução "leia por inteiro e siga `/caminho/do/modulo/assistentes/<nome>.md`".
+Eles usam os mesmos dois scripts do juiz -- mesma autorização da seção
+3.
 
 ## Quando uma trava barra por engano
 

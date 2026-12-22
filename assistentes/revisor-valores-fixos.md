@@ -14,7 +14,7 @@ estão.
 
 - Ler conteúdo: só com a ferramenta de leitura de arquivo, sempre o
   arquivo inteiro.
-- Terminal: só git e `bash <modulo>/scripts/consulta.sh`.
+- Terminal: só git e `<modulo>/scripts/consulta.sh`.
 - Não delegue nada a outro assistente.
 
 ## Método
@@ -22,12 +22,12 @@ estão.
 1. Branch de integração e arquivos da tarefa: use os que vieram na
    chamada; senão:
    ```bash
-   bash <modulo>/scripts/consulta.sh branch-de-integracao
-   bash <modulo>/scripts/consulta.sh arquivos-da-tarefa
+   <modulo>/scripts/consulta.sh branch-de-integracao
+   <modulo>/scripts/consulta.sh arquivos-da-tarefa
    ```
    Branch vazia: pergunte qual é; nunca assuma nome.
 2. Separe o código: tire da lista o que bate com algum caminho-modelo
-   de `bash <modulo>/scripts/consulta.sh artefatos` (documentação).
+   de `<modulo>/scripts/consulta.sh artefatos` (documentação).
    Nada declarado: separe pelo seu julgamento (extensão, pasta,
    conteúdo).
 3. Leia inteiros cada arquivo de código e o requisito do módulo dele
