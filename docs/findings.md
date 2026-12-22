@@ -4,7 +4,7 @@
 |---|---|
 | Módulo | Conformidade |
 | Documento | Findings |
-| Versão | 0.25.0 |
+| Versão | 0.26.0 |
 | Data | 21-12-2026 |
 | Licença | Todos os direitos reservados — ver [LICENSE](../LICENSE) |
 
@@ -1111,6 +1111,28 @@ sempre no modelo do módulo. As seções eram reconhecidas pelo início de
 linha fixo `## `. Resolvido por
 [decisions/0070](<../decisions/0070-gabaritos-de-commit-e-de-pr-declarados-pelo-projeto.md>).
 
+### 2026-12-21-juiz-sem-consulta-no-modo-automatico
+
+**Confirmado por:** teste ao vivo.
+
+*Em resumo:* numa sessão real de um projeto que usa o módulo, em modo
+automático, o juiz não conseguia rodar a consulta do módulo em nenhum
+momento (edição, commit, fim de resposta): sem o formato da resposta e
+sem as perguntas declaradas, julgava pela metade ou bloqueava por falta
+de verificação.
+
+*Em detalhe técnico:* `assistentes/juiz.md` mandava chamar
+`bash <modulo>/scripts/consulta.sh ...`, e o projeto autorizava
+`bash <caminho>/scripts/consulta.sh *`. O verificador de IA da
+ferramenta usada nessa sessão só roda comando autorizado de antemão, e
+o modo automático dela desliga autorização de interpretador seguido de
+curinga -- documentação oficial dela. O
+registro de comandos da sessão mostra o juiz tentando outros comandos
+(listar pasta, `echo test`) depois da negação. Com a consulta do fim da
+resposta autorizada por inteiro, sem curinga, a resposta seguinte
+passou pelo juiz sem aviso de comando negado. Resolvido por
+[decisions/0071](<../decisions/0071-assistentes-chamam-os-scripts-do-modulo-pelo-caminho.md>).
+
 ## Controle de versão
 
 | Versão | Data | Alteração | Origem da alteração |
@@ -1136,3 +1158,4 @@ linha fixo `## `. Resolvido por
 | 0.23.0 | 21-12-2026 | Quatro achados novos: duas versões paralelas do módulo; verificadores `agent` barrados pelas travas do próprio módulo; frescor por tamanho do arquivo da conversa expirando cedo demais; comando antes de remover worktree que nunca rodava no projeto de origem. | Resolução de [decisions/0060](<../decisions/0060-unificacao-das-duas-versoes-paralelas-do-modulo.md>) e [decisions/0061](<../decisions/0061-nenhuma-regra-de-projeto-no-codigo-do-modulo.md>) |
 | 0.24.0 | 21-12-2026 | Seis achados novos: trava de git e de PR lendo o comando inteiro como um texto só; entrega com repositório limpo disparando por palavra comum; trava de versão exigindo versão nova dentro da mesma tarefa; revisores usando a branch padrão do remoto como base; cópias do módulo dentro do projeto de origem e revisores ausentes nele; vigias do git sem efeito nas pastas de trabalho de tarefa. | Resolução de [decisions/0062](<../decisions/0062-reescrita-de-historico-reconhecida-so-no-pedaco-git-do-comando.md>) a [decisions/0069](<../decisions/0069-vigias-do-git-acham-a-biblioteca-pela-propria-pasta.md>) |
 | 0.25.0 | 21-12-2026 | Achado novo: modelo de PR com caminho fixo no código, procurado na pasta de trabalho da tarefa, com reserva no próprio módulo; nenhum modelo de mensagem de commit do projeto chegava à IA. | Resolução de [decisions/0070](<../decisions/0070-gabaritos-de-commit-e-de-pr-declarados-pelo-projeto.md>) |
+| 0.26.0 | 21-12-2026 | Achado novo: juiz sem a consulta do módulo numa sessão em modo automático, por autorização na forma `bash <script> *`. | Resolução de [decisions/0071](<../decisions/0071-assistentes-chamam-os-scripts-do-modulo-pelo-caminho.md>) |

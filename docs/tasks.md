@@ -4,7 +4,7 @@
 |---|---|
 | Módulo | Conformidade |
 | Documento | Tasks |
-| Versão | 0.35.0 |
+| Versão | 0.36.0 |
 | Data | 21-12-2026 |
 | Licença | Todos os direitos reservados — ver [LICENSE](../LICENSE) |
 
@@ -31,6 +31,22 @@
 - [Controle de versão](#controle-de-versão)
 
 ## Em aberto
+
+- [ ] **Confirmar ao vivo, numa sessão real em modo automático, o juiz
+      chamando os scripts do módulo pelo caminho (decisions/0071).**
+
+      *Resumo simples:* em 21-12-2026, numa sessão real, só a consulta
+      do fim da resposta foi vista funcionando, autorizada por inteiro
+      e ainda com `bash` na frente; a chamada pelo caminho, nos três
+      momentos, ainda não foi vista.
+
+      *Detalhe técnico:* confirmar, num projeto hospedeiro com os dois
+      scripts autorizados pelo caminho (`<modulo>/scripts/consulta.sh *`,
+      `<modulo>/scripts/cadeia.sh *`): o juiz roda a consulta sem aviso
+      de comando negado na edição (inclusive `julgamentos edicao
+      <arquivo>` e `cadeia.sh <arquivo>`), no commit e no fim da
+      resposta. Ver
+      [decisions/0071](<../decisions/0071-assistentes-chamam-os-scripts-do-modulo-pelo-caminho.md>).
 
 - [ ] **Confirmar ao vivo, numa sessão real, a peça 14 (gabaritos de
       commit e de PR, decisions/0070).**
@@ -749,3 +765,4 @@
 | 0.33.0 | 21-12-2026 | Quatro pendências resolvidas (junção das duas versões, nenhuma regra de projeto no código, isolamento do formato de entrada, corpo do PR em arquivo); seis pendências novas (liberar verificadores das travas do módulo, critério de frescor da leitura, dois alarmes falsos, confirmação ao vivo do vocabulário novo, segundo projeto hospedeiro, teste ao vivo do corpo do PR em arquivo); pendência dos assistentes ajustada (mecanismos de subagente saíram). | Resolução de [decisions/0060](<../decisions/0060-unificacao-das-duas-versoes-paralelas-do-modulo.md>) e [decisions/0061](<../decisions/0061-nenhuma-regra-de-projeto-no-codigo-do-modulo.md>) |
 | 0.34.0 | 21-12-2026 | Pendências resolvidas: dois alarmes falsos; liberar os ganchos tipo `agent` das travas do módulo; critério de quando uma leitura deixa de valer; sincronização das cópias e instalador que copiava (de outra forma). Pendência nova: confirmação ao vivo de decisions/0062 a 0069, inclusive a interface própria do módulo, sem ferramenta de IA (peça 12), e o juiz das perguntas declaradas (peça 13). | Resolução de [decisions/0062](<../decisions/0062-reescrita-de-historico-reconhecida-so-no-pedaco-git-do-comando.md>) a [decisions/0069](<../decisions/0069-vigias-do-git-acham-a-biblioteca-pela-propria-pasta.md>) |
 | 0.35.0 | 21-12-2026 | Pendência nova: confirmação ao vivo da peça 14 (gabaritos de commit e de PR). | Resolução de [decisions/0070](<../decisions/0070-gabaritos-de-commit-e-de-pr-declarados-pelo-projeto.md>) |
+| 0.36.0 | 21-12-2026 | Pendência nova: confirmação ao vivo, em modo automático, do juiz chamando os scripts do módulo pelo caminho. | Resolução de [decisions/0071](<../decisions/0071-assistentes-chamam-os-scripts-do-modulo-pelo-caminho.md>) |

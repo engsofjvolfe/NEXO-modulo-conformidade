@@ -7,8 +7,8 @@ description: Revisa a tarefa atual (tudo o que ela mexeu desde a branch de integ
 estão. Rode da pasta de trabalho da tarefa.
 
 1. ```bash
-   bash <modulo>/scripts/consulta.sh branch-de-integracao
-   bash <modulo>/scripts/consulta.sh arquivos-da-tarefa
+   <modulo>/scripts/consulta.sh branch-de-integracao
+   <modulo>/scripts/consulta.sh arquivos-da-tarefa
    ```
    Branch vazia: pergunte qual é; nunca assuma nome.
 2. Chame ao mesmo tempo os quatro revisores (instruções em
@@ -20,7 +20,7 @@ estão. Rode da pasta de trabalho da tarefa.
    nem filtrar; revisor sem achado também aparece.
 4. Registre que a revisão rodou:
    ```bash
-   bash <modulo>/scripts/consulta.sh registrar-revisao
+   <modulo>/scripts/consulta.sh registrar-revisao
    ```
 
 Cada achado é pergunta em aberto pra quem pediu a revisão; nunca

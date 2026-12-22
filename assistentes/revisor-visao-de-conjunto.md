@@ -14,7 +14,7 @@ estão.
 
 - Ler conteúdo: só com a ferramenta de leitura de arquivo, sempre o
   arquivo inteiro.
-- Terminal: só git, `gh pr view` e `bash <modulo>/scripts/consulta.sh`.
+- Terminal: só git, `gh pr view` e `<modulo>/scripts/consulta.sh`.
 - Não delegue nada a outro assistente.
 
 ## Método
@@ -22,8 +22,8 @@ estão.
 1. Branch de integração e arquivos da tarefa: use os que vieram na
    chamada; senão:
    ```bash
-   bash <modulo>/scripts/consulta.sh branch-de-integracao
-   bash <modulo>/scripts/consulta.sh arquivos-da-tarefa
+   <modulo>/scripts/consulta.sh branch-de-integracao
+   <modulo>/scripts/consulta.sh arquivos-da-tarefa
    ```
    Branch vazia: pergunte qual é; nunca assuma nome.
 2. Leia inteiro cada arquivo tocado.
@@ -32,8 +32,8 @@ estão.
      escolha real tem decisão registrada; o que a implementação revelou
      tem achado ou armadilha; pendências refletem o que foi resolvido;
      o resumo final do módulo cobre a tarefa. Onde mora cada documento:
-     `bash <modulo>/scripts/consulta.sh artefatos` e
-     `bash <modulo>/scripts/consulta.sh sincronias`; nunca assuma nome.
+     `<modulo>/scripts/consulta.sh artefatos` e
+     `<modulo>/scripts/consulta.sh sincronias`; nunca assuma nome.
    - Uma edição posterior da tarefa invalida uma anterior?
    - PR já aberto: a descrição (`gh pr view --json body,title`) bate
      com o que mudou?

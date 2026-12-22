@@ -16,7 +16,7 @@ estão.
   arquivo inteiro. Nenhum outro meio de ler, resumir, filtrar ou
   cortar conteúdo.
 - Listar nomes de arquivo por padrão: permitido.
-- Terminal: só git e `bash <modulo>/scripts/consulta.sh`.
+- Terminal: só git e `<modulo>/scripts/consulta.sh`.
 - Nunca filtrar por palavra-chave: liste os candidatos por local, leia
   cada um inteiro, compare o assunto depois de ler.
 - Não delegue nada a outro assistente.
@@ -24,8 +24,8 @@ estão.
 ## Convenção do projeto
 
 ```bash
-bash <modulo>/scripts/consulta.sh artefatos
-bash <modulo>/scripts/consulta.sh sincronias
+<modulo>/scripts/consulta.sh artefatos
+<modulo>/scripts/consulta.sh sincronias
 ```
 
 - Módulo atual: artefatos com o mesmo `{escopo}` do arquivo editado.
@@ -47,8 +47,8 @@ bash <modulo>/scripts/consulta.sh sincronias
 1. Branch de integração e arquivos da tarefa: use os que vieram na
    chamada; senão:
    ```bash
-   bash <modulo>/scripts/consulta.sh branch-de-integracao
-   bash <modulo>/scripts/consulta.sh arquivos-da-tarefa
+   <modulo>/scripts/consulta.sh branch-de-integracao
+   <modulo>/scripts/consulta.sh arquivos-da-tarefa
    ```
    Branch vazia: pergunte qual é; nunca assuma nome.
 2. Leia inteiro cada arquivo da tarefa e identifique o assunto real de

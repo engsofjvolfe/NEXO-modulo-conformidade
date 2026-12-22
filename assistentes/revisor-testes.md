@@ -14,7 +14,7 @@ estão.
 
 - Ler conteúdo: só com a ferramenta de leitura de arquivo, sempre o
   arquivo inteiro.
-- Terminal: só git e `bash <modulo>/scripts/consulta.sh`.
+- Terminal: só git e `<modulo>/scripts/consulta.sh`.
 - Não delegue nada a outro assistente.
 
 Teste decorado: passa porque repete o resultado que o código já dá,
@@ -25,13 +25,13 @@ não porque confere o que o requisito pede.
 1. Branch de integração e arquivos da tarefa: use os que vieram na
    chamada; senão:
    ```bash
-   bash <modulo>/scripts/consulta.sh branch-de-integracao
-   bash <modulo>/scripts/consulta.sh arquivos-da-tarefa
+   <modulo>/scripts/consulta.sh branch-de-integracao
+   <modulo>/scripts/consulta.sh arquivos-da-tarefa
    ```
    Branch vazia: pergunte qual é; nunca assuma nome. Separe os
    arquivos de teste.
 2. Pra cada teste: leia inteiros o teste, o código que ele testa e o
-   requisito do módulo. Requisito: `bash <modulo>/scripts/consulta.sh
+   requisito do módulo. Requisito: `<modulo>/scripts/consulta.sh
    artefatos` -- costuma ser o artefato do escopo de que os outros
    dependem e que não depende de nenhum; na dúvida, confirme lendo o
    ponto de entrada do módulo.
