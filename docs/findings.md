@@ -1281,6 +1281,30 @@ Relatado pela IA de uma sessão real de um projeto que usa o módulo.
 Resolvido por
 [decisions/0074](<../decisions/0074-bloqueio-sem-resposta-e-comandos-permitidos.md>).
 
+### 2026-12-28-citacao-de-nome-com-espaco-nunca-se-resolvia
+
+**Confirmado por:** leitura de código e teste ao vivo.
+
+*Em resumo:* um texto que citava um arquivo com espaço no nome (por
+exemplo, "3 - especificacao-conceito-geral.md") era barrado por
+"citação sem leitura" mesmo depois de o arquivo ser lido por inteiro;
+reler não resolvia.
+
+*Em detalhe técnico:* a trava tira o nome citado pela expressão
+declarada pelo projeto; uma expressão sem espaço (ou sem letra
+acentuada) corta o nome ali, e sobra só o fim dele. O módulo procurava
+a leitura pelo caminho do fim cortado e, por último, por arquivo lido
+cujo nome fosse exatamente esse fim -- o arquivo real, com o começo do
+nome, nunca batia. Relatado pela IA de uma sessão real de um projeto
+que usa o módulo; reproduzido num projeto de teste. Corrigido em
+`leitura_valida_do_nome_citado` (`lib/common.sh`): vale também o
+arquivo lido cujo nome inteiro termina com o trecho citado e aparece
+escrito no texto. Testado com 7 começos de nome (com espaço, acento,
+hífen, sublinhado), 3 nomes e 3 jeitos de citar: passa só quando o
+arquivo citado foi lido; outro arquivo de nome parecido, lido no lugar
+dele, continua barrando; onde o nome não é cortado, igual à versão
+anterior.
+
 ### 2026-12-27-caminho-com-glob-expandia-contra-a-pasta-atual
 
 **Confirmado por:** leitura de código e teste ao vivo.
@@ -1327,4 +1351,4 @@ unidade).
 | 0.24.0 | 21-12-2026 | Seis achados novos: trava de git e de PR lendo o comando inteiro como um texto só; entrega com repositório limpo disparando por palavra comum; trava de versão exigindo versão nova dentro da mesma tarefa; revisores usando a branch padrão do remoto como base; cópias do módulo dentro do projeto de origem e revisores ausentes nele; vigias do git sem efeito nas pastas de trabalho de tarefa. | Resolução de [decisions/0062](<../decisions/0062-reescrita-de-historico-reconhecida-so-no-pedaco-git-do-comando.md>) a [decisions/0069](<../decisions/0069-vigias-do-git-acham-a-biblioteca-pela-propria-pasta.md>) |
 | 0.25.0 | 21-12-2026 | Achado novo: modelo de PR com caminho fixo no código, procurado na pasta de trabalho da tarefa, com reserva no próprio módulo; nenhum modelo de mensagem de commit do projeto chegava à IA. | Resolução de [decisions/0070](<../decisions/0070-gabaritos-de-commit-e-de-pr-declarados-pelo-projeto.md>) |
 | 0.26.0 | 21-12-2026 | Achado novo: juiz sem a consulta do módulo numa sessão em modo automático, por autorização na forma `bash <script> *`. | Resolução de [decisions/0071](<../decisions/0071-assistentes-chamam-os-scripts-do-modulo-pelo-caminho.md>) |
-| 0.27.0 | 27-12-2026 | Nove achados novos: juiz barrado ao abrir as próprias instruções por comando de terminal; juiz recebendo a regra do projeto antes da própria lista; juiz sem nome e sem aprovação no modo automático; juiz tomando a própria instrução como vinda dos dados; caminho com `*` ou `?` expandindo contra a pasta atual; `AUTORIZO-TRAVA` liberando tudo até a mensagem seguinte; `fluxo=sim` só saindo pela liberação geral; "conte e pare" sem trava depois; proibir pelo nome do comando deixando outro comando. | Resolução de [decisions/0072](<../decisions/0072-assistente-do-modulo-so-faz-o-que-declara.md>), [decisions/0073](<../decisions/0073-liberacao-presa-a-trava-e-a-uma-acao.md>) e [decisions/0074](<../decisions/0074-bloqueio-sem-resposta-e-comandos-permitidos.md>) |
+| 0.27.0 | 27-12-2026 | Dez achados novos: juiz barrado ao abrir as próprias instruções por comando de terminal; juiz recebendo a regra do projeto antes da própria lista; juiz sem nome e sem aprovação no modo automático; juiz tomando a própria instrução como vinda dos dados; caminho com `*` ou `?` expandindo contra a pasta atual; `AUTORIZO-TRAVA` liberando tudo até a mensagem seguinte; `fluxo=sim` só saindo pela liberação geral; "conte e pare" sem trava depois; proibir pelo nome do comando deixando outro comando; citação de nome com espaço nunca se resolvendo. | Resolução de [decisions/0072](<../decisions/0072-assistente-do-modulo-so-faz-o-que-declara.md>), [decisions/0073](<../decisions/0073-liberacao-presa-a-trava-e-a-uma-acao.md>) e [decisions/0074](<../decisions/0074-bloqueio-sem-resposta-e-comandos-permitidos.md>) |
