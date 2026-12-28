@@ -47,8 +47,15 @@ saída padrão, no formato que o projeto declarar pra aquele momento.
 Os **assistentes** (`assistentes/*.md`: o juiz, a revisão de PR e os
 quatro revisores que ela chama, o fiscal de meio de tarefa) são instruções em
 texto puro; o projeto os registra na própria ferramenta de IA, cada
-um apontando pro arquivo na pasta do módulo. Eles usam
-`scripts/consulta.sh` pra ler a declaração e o git da tarefa.
+um pela consulta `scripts/consulta.sh instrucoes <nome>`, que mostra as
+instruções dele com a pasta do módulo na primeira linha. Cada um
+declara, na lista `pode:` do topo do arquivo, tudo o que faz (ler e
+listar dentro do projeto, a forma exata de cada comando, quem ele
+chama); o gancho reconhece o assistente pelo dado `assistente-nome`
+ou por ele ter pedido as próprias instruções pela consulta, barra o
+resto e, com `saida: permitir` declarado, aprova o que está na lista
+(ver
+[decisions/0072](<decisions/0072-assistente-do-modulo-so-faz-o-que-declara.md>)).
 
 Atualizar o módulo (puxar uma versão nova do repositório dele) passa a
 valer sozinho, porque o projeto chama a pasta do módulo. Mover a pasta
@@ -138,8 +145,10 @@ escopo-ignorado: <nome>[,<nome>...]
 
 - `escopo-ignorado:` -- escopo (ex.: uma pasta-molde) que nunca casa
   artefato nenhum; nenhuma peça age sobre ele.
-- `fluxo=sim` -- ler o artefato pergunta se precisa escrever ali
-  (liberado com `AUTORIZO-TRAVA`).
+- `fluxo=sim` -- depois de cada leitura do artefato, a sessão
+  principal recebe a pergunta "precisa escrever aqui?" (lembrete, sem
+  barrar a leitura -- ver
+  [decisions/0073](<decisions/0073-liberacao-presa-a-trava-e-a-uma-acao.md>)).
 - Artefato de comando com `depende-de=` -- antes de rodar o comando,
   cada escopo com arquivo alterado (num artefato-catálogo `/**`)
   precisa ter um desses artefatos tocado na sessão.
@@ -396,7 +405,10 @@ saída de ferramenta nenhuma.
   configuração faltando.
 - `campo:` -- um por dado que a ferramenta entrega. Nomes de dado do
   módulo: `sessao`, `acao`, `assistente` (preenchido só quando quem
-  age é um assistente, nunca a sessão principal), `pasta-atual`,
+  age é um assistente, nunca a sessão principal), `assistente-nome`
+  (nome do assistente do módulo que age: o arquivo dele em
+  `assistentes/`, sem `.md`), `assistente-chamado` (o assistente que
+  a ação chama), `pasta-atual`,
   `registro-da-conversa`, `comando`, `arquivo`, `conteudo-novo`
   (arquivo inteiro), `trecho-antigo`, `trecho-novo` (edição de
   trecho), `leitura-inicio`, `leitura-limite` (leitura parcial),
@@ -406,11 +418,14 @@ saída de ferramenta nenhuma.
   `pasta-de-tarefa-atual`, `pr-numero`, `pr-estado`. Dado não
   declarado chega vazio.
 - `acao:` -- tipos de ação do módulo: `terminal`, `ler`, `escrever`
-  (arquivo inteiro), `editar` (trecho de arquivo), `buscar`, `livre`
-  (nenhuma checagem). Ação sem tipo declarado passa só pelas checagens
+  (arquivo inteiro), `editar` (trecho de arquivo), `buscar` (procurar
+  texto dentro de arquivos), `listar` (listar arquivos pelo nome),
+  `chamar` (chamar outro assistente), `livre` (nenhuma checagem). Ação sem tipo declarado passa só pelas checagens
   que valem pra qualquer ação.
 - `saida:` -- momentos: `perguntar` (pedir confirmação à pessoa antes
-  da ação, padrão com `acao=perguntar`) e o nome de cada gancho que
+  da ação, padrão com `acao=perguntar`), `permitir` (aprovar a ação da
+  lista `pode:` de um assistente do módulo, quando nada a barrou nem
+  pediu confirmação) e o nome de cada gancho que
   avisa algo à IA (`depois-da-acao`,
   `depois-de-entrar-na-pasta-de-tarefa`, `conversa-resumida`,
   `mensagem-da-pessoa`), mais `julgamento-aprovado` e

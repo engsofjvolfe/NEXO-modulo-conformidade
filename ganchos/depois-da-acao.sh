@@ -42,7 +42,7 @@ if [[ "$ACAO" == "ler" ]]; then
 # Leitura feita por assistente nunca conta como leitura da sessao
 # principal (decisions/0067) -- senao um verificador que le um
 # documento deixaria a sessao principal "em dia" sem ela ter lido.
-[[ -n "$(entrada assistente)" ]] && exit 0
+e_assistente && exit 0
 FILE_PATH=$(normalize_path "$(entrada arquivo)")
 CWD=$(normalize_path "$(entrada pasta-atual)")
 FILE_PATH_REL="${FILE_PATH#$CWD/}"
@@ -59,6 +59,17 @@ if [[ -n "$FILE_PATH" ]]; then
     synthesis_set "leitura.$(path_key "$FILE_PATH")"
     leitura_registrar "$FILE_PATH"
     [[ "$FILE_PATH_REL" != "$FILE_PATH" ]] && leitura_registrar "$FILE_PATH_REL"
+  fi
+  # Artefato com fluxo=sim (peca 2): toda leitura pergunta se precisa
+  # escrever ali -- lembrete, sem barrar nada (decisions/0073). Escopo
+  # declarado em escopo-ignorado nunca casa artefato, entao nunca
+  # pergunta.
+  MATCH_FLUXO=$(artefato_casar_caminho "$FILE_PATH_REL")
+  if [[ -n "$MATCH_FLUXO" ]]; then
+    read -r ART_ID_FLUXO _ <<< "$MATCH_FLUXO"
+    if [[ "$(convencao_campo "$(artefato_linha_por_id "$ART_ID_FLUXO")" "fluxo")" == "sim" ]]; then
+      saida_aviso "depois-da-acao" "Você leu $FILE_PATH_REL (fluxo=sim). Precisa escrever aqui? Se sim, escreva agora; se não, diga por que na resposta."
+    fi
   fi
 fi
 

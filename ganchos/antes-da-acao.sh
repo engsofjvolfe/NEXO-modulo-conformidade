@@ -12,7 +12,8 @@
 # bloquear, propagando o código de saída a quem chamou o gancho: a
 # primeira trava que bloqueia, bloqueia.
 #
-# Cobre tudo que roda antes de uma ação: leitura obrigatória, guarda de
+# Cobre tudo que roda antes de uma ação: o que cada assistente do
+# módulo pode fazer (lista "pode:" do arquivo dele), leitura obrigatória, guarda de
 # busca ampla, segurança de edição, higiene de commit, regras de
 # git/gh, revisão de PR, gabaritos de commit e de PR (peça 14) e
 # checagem de preview.
@@ -37,6 +38,36 @@ bloquear_gabarito() {
 }
 
 # ===================================================================
+# SECAO 0a -- assistente do modulo so faz o que as instrucoes dele
+# declaram (lista "pode:" no topo de assistentes/<nome>.md,
+# decisions/0072). Roda antes dos padroes do projeto (secao 0): acao
+# fora da lista recebe esta mensagem, que diz o que ele pode fazer.
+# Quem age e reconhecido pelo dado assistente-nome ou por ter pedido as
+# proprias instrucoes (consulta.sh instrucoes <nome>); quem nao e
+# assistente do modulo nao e com esta secao. Fora da lista,
+# toda acao e barrada, sem excecao -- e o motivo sai sem o lembrete de
+# block(): o assistente refaz pelo que a lista permite, nao para.
+# ===================================================================
+(
+NOME_ASSISTENTE=$(assistente_do_modulo)
+# Assistente ainda nao reconhecido que pede as proprias instrucoes passa
+# a ser esse assistente do modulo, nesta acao e nas proximas.
+if [[ -z "$NOME_ASSISTENTE" ]] && e_assistente; then
+  NOME_ASSISTENTE=$(assistente_reivindicado)
+  [[ -n "$NOME_ASSISTENTE" ]] && assistente_registrar "$NOME_ASSISTENTE"
+fi
+[[ -z "$NOME_ASSISTENTE" ]] && exit 0
+assistente_permite "$NOME_ASSISTENTE" && exit 0
+MODULO_ATUAL=$(modulo_dir)
+LISTA=$(assistente_pode "$NOME_ASSISTENTE")
+LISTA="${LISTA//<modulo>/$MODULO_ATUAL}"
+LISTA="${LISTA//$'\n'/; }"
+echo "[assistente do módulo] '$NOME_ASSISTENTE' só faz o que as instruções dele declaram: $LISTA. Ler e listar valem só dentro do projeto; comando, um por vez, palavra por palavra como na lista, sem nada que componha, redirecione ou expanda no shell (<valor> = uma palavra que não começa com '-'). Esta ação não está na lista: refaça com uma das formas dela. Sem exceção, não é autorizável." >&2
+exit 2
+)
+EC=$?; [[ $EC -ne 0 ]] && exit $EC
+
+# ===================================================================
 # SECAO 0 -- padroes declarados sobre a acao (peca 5): o nome da acao
 # (superficie=acao) e o comando de terminal (superficie=comando, pra
 # toda acao que traga o dado "comando"). Qual acao ou comando e
@@ -45,7 +76,7 @@ bloquear_gabarito() {
 # confirmacao pendente nunca pula um padrao que bloqueia; ela so sai no
 # fim, se nada bloquear. Roda antes de tudo, pra toda acao.
 # ===================================================================
-(
+SAIDA_PADROES=$(
 # Pasta onde o comando roda -- usada por valor=@git-status-limpo (ex.:
 # exigir pasta limpa ao abrir PR, decisions/0063).
 CONVENCAO_CWD=$(normalize_path "$(entrada pasta-atual)")
@@ -62,13 +93,13 @@ conferir_padroes() {
     motivo=$(padrao_campo "$linha" "motivo")
     [[ -z "$motivo" ]] && motivo="esta ação bate com o padrão '$padrao_id', declarado no arquivo de instruções do projeto."
     if [[ "$(padrao_campo "$linha" "acao")" == "perguntar" ]]; then
-      is_authorized && continue
-      [[ -z "$PERGUNTA_PENDENTE" ]] && PERGUNTA_PENDENTE="$motivo"
+      trava_liberada "padrão '$padrao_id'" && continue
+      [[ -z "$PERGUNTA_PENDENTE" ]] && { PERGUNTA_PENDENTE="$motivo"; PERGUNTA_ROTULO="padrão '$padrao_id'"; }
       continue
     fi
     padrao_aplicar "$padrao_id" "$texto" && continue
     if padrao_absoluto "$padrao_id"; then
-      block "padrão '$padrao_id'" "$motivo Sem exceção, não é autorizável."
+      block_absoluto "padrão '$padrao_id'" "$motivo Sem exceção, não é autorizável."
     else
       block "padrão '$padrao_id'" "$motivo Se isso for engano, use AUTORIZO-TRAVA: <motivo>."
     fi
@@ -77,7 +108,7 @@ conferir_padroes() {
 
 conferir_padroes "acao" "$ACAO_NOME"
 conferir_padroes "comando" "$COMMAND"
-[[ -n "$PERGUNTA_PENDENTE" ]] && saida_perguntar "$PERGUNTA_PENDENTE"
+[[ -n "$PERGUNTA_PENDENTE" ]] && saida_perguntar "$PERGUNTA_PENDENTE" "$PERGUNTA_ROTULO"
 
 exit 0
 )
@@ -99,18 +130,28 @@ fi
 # quem trabalha na sessao principal, nunca de quem so confere uma parte
 # -- ler nao muda nada (decisions/0067). Tudo que muda arquivo, e todo
 # comando, continua passando pelas mesmas travas.
-if [[ -n "$(entrada assistente)" && "$ACAO" =~ ^(ler|buscar)$ ]]; then
+if e_assistente && [[ "$ACAO" =~ ^(ler|buscar|listar)$ ]]; then
   exit 0
 fi
-# Os comandos de consulta deste modulo (scripts/cadeia.sh,
-# scripts/consulta.sh) so leem a declaracao, o git e o disco -- o
-# julgamento de edicao de cada projeto e os assistentes de revisao
-# chamam eles (decisions/0068). Passa so quando todo pedaco do comando
-# e um deles.
-if [[ -n "$(entrada assistente)" && "$ACAO" == "terminal" ]]; then
+# Assistente do modulo so chega aqui com acao da lista "pode:" dele
+# (secao 0a) -- toda ela so le, entao as travas de leitura nao valem
+# (decisions/0072).
+[[ -n "$(assistente_do_modulo)" ]] && exit 0
+# Os scripts que os assistentes do modulo rodam (scripts_dos_assistentes,
+# tirados das listas "pode:") so leem a declaracao, o git e o disco
+# (decisions/0068, 0072). Pra qualquer outro assistente, passa so
+# quando todo pedaco do comando e um deles, desta pasta do modulo.
+if e_assistente && [[ "$ACAO" == "terminal" ]]; then
   SO_CADEIA=true
+  PASTA_CMD=$(normalize_path "$(entrada pasta-atual)")
+  SCRIPTS_MODULO=$(scripts_dos_assistentes)
   while IFS= read -r SEG; do
-    [[ "$SEG" =~ ^(bash[[:space:]]+)?[^[:space:]]*scripts/(cadeia|consulta)\.sh([[:space:]]|$) ]] || SO_CADEIA=false
+    PRIMEIRA=$(segmento_palavras "$SEG" | head -n 1)
+    E_DO_MODULO=false
+    while IFS= read -r SCRIPT; do
+      e_script_do_modulo "$PRIMEIRA" "$PASTA_CMD" "$SCRIPT" && { E_DO_MODULO=true; break; }
+    done <<< "$SCRIPTS_MODULO"
+    $E_DO_MODULO || SO_CADEIA=false
   done < <(comando_segmentos "$COMMAND")
   $SO_CADEIA && exit 0
 fi
@@ -127,10 +168,6 @@ if [[ "$ACAO" == "terminal" ]]; then
   fi
 fi
 
-if is_authorized; then
-  log_override "antes-da-acao:leitura_obrigatoria" "$(authorized_reason)"
-  exit 0
-fi
 
 UNREAD_DOC=$(first_unread_mandatory_doc)
 
@@ -163,20 +200,9 @@ if [[ "$ACAO" == "ler" ]]; then
     fi
   fi
 
-  # Ler um artefato declarado com fluxo=sim (peca 2) sempre pergunta se
-  # precisa escrever ali -- nunca guarda lembranca de pergunta anterior;
-  # cada leitura e um evento novo. Caminho comparado relativo ao cwd,
-  # mesma regra da secao 2. Escopo declarado em escopo-ignorado: nunca
-  # casa artefato (lib/convencao.sh), entao nunca pergunta.
-  CWD_LEITURA=$(normalize_path "$(entrada pasta-atual)")
-  CAMINHO_REL_FLUXO="${REQUESTED_FILE#$CWD_LEITURA/}"
-  MATCH_FLUXO=$(artefato_casar_caminho "$CAMINHO_REL_FLUXO")
-  if [[ -n "$MATCH_FLUXO" ]]; then
-    read -r ART_ID_FLUXO ART_ESCOPO_FLUXO <<< "$MATCH_FLUXO"
-    if [[ "$(convencao_campo "$(artefato_linha_por_id "$ART_ID_FLUXO")" "fluxo")" == "sim" ]]; then
-      block "fluxo" "lendo $CAMINHO_REL_FLUXO (fluxo=sim). Precisa escrever aqui? Se sim, escreva antes; se não, diga por que e use AUTORIZO-TRAVA: <motivo>."
-    fi
-  fi
+  # Artefato com fluxo=sim (peca 2): a pergunta "precisa escrever aqui?"
+  # sai depois da leitura (depois-da-acao.sh), sem barrar a leitura --
+  # editar exige ter lido (decisions/0073).
 
   exit 0
 fi
@@ -218,7 +244,7 @@ NEW_FRAGMENT="$NEW_CONTENT"
 # pelo proprio modulo -- nunca por uma escrita ou edicao da IA, com ou
 # sem autorizacao.
 if [[ -n "$FILE_PATH" ]] && [[ "$(path_key "$FILE_PATH")/" == "$(path_key "$STATE_DIR")/"* ]]; then
-  block "pasta de estado" "$FILE_PATH fica na pasta de estado do módulo de conformidade, que só o módulo escreve. Sem exceção, não é autorizável."
+  block_absoluto "pasta de estado" "$FILE_PATH fica na pasta de estado do módulo de conformidade, que só o módulo escreve. Sem exceção, não é autorizável."
 fi
 
 # Itens absolutos (10/11, 17-bloqueio) rodam SEMPRE, antes do portão
@@ -240,7 +266,7 @@ if [[ -n "$NEW_FRAGMENT" ]]; then
       PADRAO_TIPO=$(convencao_campo "$PADRAO_LINHA" "tipo")
       PADRAO_MOTIVO=$(padrao_campo "$PADRAO_LINHA" "motivo")
       if padrao_absoluto "$PADRAO_ID"; then
-        block "padrão '$PADRAO_ID'" "${PADRAO_MOTIVO:-este texto viola o padrão '$PADRAO_ID' (tipo=$PADRAO_TIPO), declarado no arquivo de instruções.} Sem exceção, não é autorizável."
+        block_absoluto "padrão '$PADRAO_ID'" "${PADRAO_MOTIVO:-este texto viola o padrão '$PADRAO_ID' (tipo=$PADRAO_TIPO), declarado no arquivo de instruções.} Sem exceção, não é autorizável."
       else
         block "padrão '$PADRAO_ID'" "${PADRAO_MOTIVO:-este texto viola o padrão '$PADRAO_ID' (tipo=$PADRAO_TIPO), declarado no arquivo de instruções.} Se isso for engano, use AUTORIZO-TRAVA: <motivo>."
       fi
@@ -257,7 +283,7 @@ if [[ -n "$NEW_FRAGMENT" ]]; then
     PADRAO_VALOR=$(convencao_campo "$PADRAO_LINHA" "valor")
     [[ -z "$PADRAO_VALOR" ]] && continue
     if echo "$NEW_FRAGMENT" | schema_block_impure "$PADRAO_VALOR"; then
-      block "esquema puro" "este texto tem um bloco de esquema embutido (cercado por \`\`\`yaml ou \`\`\`json) que viola o padrão '$PADRAO_ID' -- esquema de dado carrega só dado puro, mesmo embutido num documento. Sem exceção, não é autorizável."
+      block_absoluto "esquema puro" "este texto tem um bloco de esquema embutido (cercado por \`\`\`yaml ou \`\`\`json) que viola o padrão '$PADRAO_ID' -- esquema de dado carrega só dado puro, mesmo embutido num documento. Sem exceção, não é autorizável."
     fi
   done < <(padrao_ids_por_superficie "esquema-embutido")
 fi
@@ -270,8 +296,8 @@ if [[ -n "$NEW_FRAGMENT" && -n "$ARTEFATO_ID" ]]; then
   MODO_PONTEIRO=$(artefato_so_ponteiro_modo "$ARTEFATO_ID")
   if [[ -n "$MODO_PONTEIRO" ]] && linha_ponteiro_violada "$NEW_FRAGMENT"; then
     if [[ "$MODO_PONTEIRO" == "bloqueio" ]]; then
-      block "ponteiro só aponta" "'$ARTEFATO_ID' só deve apontar (link + frase curta), nunca descrever o que outro documento já diz -- encontrei uma linha de lista longa sem link markdown. Sem exceção, não é autorizável."
-    elif ! is_authorized; then
+      block_absoluto "ponteiro só aponta" "'$ARTEFATO_ID' só deve apontar (link + frase curta), nunca descrever o que outro documento já diz -- encontrei uma linha de lista longa sem link markdown. Sem exceção, não é autorizável."
+    elif ! trava_liberada "ponteiro só aponta"; then
       PORTAO_PONTEIRO_LINHA=$(portao_por_id "$ARTEFATO_ID")
       if [[ -z "$PORTAO_PONTEIRO_LINHA" ]]; then
         block "ponteiro só aponta" "so-ponteiro=sim declarado pra '$ARTEFATO_ID' sem nenhum portao: correspondente no arquivo de instruções -- lacuna de configuração, falha fechada."
@@ -284,10 +310,6 @@ if [[ -n "$NEW_FRAGMENT" && -n "$ARTEFATO_ID" ]]; then
   fi
 fi
 
-if is_authorized; then
-  log_override "antes-da-acao:edicao" "$(authorized_reason)"
-  exit 0
-fi
 
 # 1) Reler antes de editar/sobrescrever.
 if [[ -n "$FILE_PATH" ]] && { [[ "$ACAO" == "editar" ]] || { [[ "$ACAO" == "escrever" ]] && [[ -f "$FILE_PATH" ]]; }; }; then
@@ -461,7 +483,7 @@ while IFS= read -r PADRAO_ID; do
   [[ -z "$PADRAO_ID" ]] && continue
   if ! padrao_aplicar "$PADRAO_ID" "$COMMAND"; then
     if padrao_absoluto "$PADRAO_ID"; then
-      block "padrão '$PADRAO_ID'" "a mensagem de commit viola o padrão '$PADRAO_ID', declarado no arquivo de instruções. Sem exceção, não é autorizável."
+      block_absoluto "padrão '$PADRAO_ID'" "a mensagem de commit viola o padrão '$PADRAO_ID', declarado no arquivo de instruções. Sem exceção, não é autorizável."
     else
       block "padrão '$PADRAO_ID'" "a mensagem de commit viola o padrão '$PADRAO_ID', declarado no arquivo de instruções. Se isso for engano, use AUTORIZO-TRAVA: <motivo>."
     fi
@@ -480,7 +502,7 @@ for f in $STAGED_FILES; do
     fi
     if ! padrao_aplicar "$PADRAO_ID" "$CONTENT"; then
       if padrao_absoluto "$PADRAO_ID"; then
-        block "padrão '$PADRAO_ID'" "$f viola o padrão '$PADRAO_ID', declarado no arquivo de instruções. Sem exceção, não é autorizável."
+        block_absoluto "padrão '$PADRAO_ID'" "$f viola o padrão '$PADRAO_ID', declarado no arquivo de instruções. Sem exceção, não é autorizável."
       else
         block "padrão '$PADRAO_ID'" "$f viola o padrão '$PADRAO_ID', declarado no arquivo de instruções. Se isso for engano, use AUTORIZO-TRAVA: <motivo>."
       fi
@@ -496,15 +518,11 @@ for f in $STAGED_FILES; do
     PADRAO_VALOR=$(convencao_campo "$PADRAO_LINHA" "valor")
     [[ -z "$PADRAO_VALOR" ]] && continue
     if echo "$CONTENT" | schema_block_impure "$PADRAO_VALOR"; then
-      block "esquema puro" "$f tem um bloco de esquema embutido (cercado por \`\`\`yaml ou \`\`\`json) que viola o padrão '$PADRAO_ID'. Esquema de dado carrega só dado puro, mesmo embutido num documento. Sem exceção, não é autorizável."
+      block_absoluto "esquema puro" "$f tem um bloco de esquema embutido (cercado por \`\`\`yaml ou \`\`\`json) que viola o padrão '$PADRAO_ID'. Esquema de dado carrega só dado puro, mesmo embutido num documento. Sem exceção, não é autorizável."
     fi
   done < <(padrao_ids_por_superficie "esquema-embutido")
 done
 
-if is_authorized; then
-  log_override "antes-da-acao:commit" "$(authorized_reason)"
-  exit 0
-fi
 
 # Gabarito de commit declarado pelo projeto (peça 14, decisions/0070):
 # lido por inteiro nesta sessão antes do commit; com secao=, cada seção
@@ -646,7 +664,7 @@ if branch_e_protegida "$BRANCH" && $IS_REWRITE; then
   if confirmation_confirmed "sobrescrever-branch-protegida"; then
     log_override "antes-da-acao:git_rules" "reescrita de histórico em $BRANCH: $(cat "${CONFIRM_DIR}/sobrescrever-branch-protegida" 2>/dev/null)"
   else
-    block "reescrita de histórico" "reescrever histórico não é permitido em '$BRANCH' (branch protegida, declarada no arquivo de instruções) -- AUTORIZO-TRAVA não libera isso, de propósito (risco grande demais pra confirmação genérica de rotina). Só libera com a frase específica, escrita por você: AUTORIZO-SOBRESCREVER-BRANCH-PROTEGIDA: <motivo real>."
+    block_absoluto "reescrita de histórico" "reescrever histórico não é permitido em '$BRANCH' (branch protegida, declarada no arquivo de instruções) -- AUTORIZO-TRAVA não libera isso, de propósito (risco grande demais pra confirmação genérica de rotina). Só libera com a frase específica, escrita por você: AUTORIZO-SOBRESCREVER-BRANCH-PROTEGIDA: <motivo real>."
   fi
 fi
 
@@ -657,7 +675,7 @@ if branch_e_protegida "$BRANCH" && echo "$COMMAND" | grep -Eq '\bgit[[:space:]]+
   if confirmation_confirmed "sobrescrever-branch-protegida"; then
     log_override "antes-da-acao:git_rules" "commit direto em $BRANCH: $(cat "${CONFIRM_DIR}/sobrescrever-branch-protegida" 2>/dev/null)"
   else
-    block "commit direto em branch protegida" "commit novo direto em '$BRANCH' (branch protegida) não é permitido -- AUTORIZO-TRAVA não libera isso, de propósito. '$BRANCH' só recebe conteúdo por 'git merge --no-ff', nunca por 'git commit' direto (branch protegida, declarada no arquivo de instruções). Se for mesmo necessário, só libera com a frase específica, escrita por você: AUTORIZO-SOBRESCREVER-BRANCH-PROTEGIDA: <motivo real>."
+    block_absoluto "commit direto em branch protegida" "commit novo direto em '$BRANCH' (branch protegida) não é permitido -- AUTORIZO-TRAVA não libera isso, de propósito. '$BRANCH' só recebe conteúdo por 'git merge --no-ff', nunca por 'git commit' direto (branch protegida, declarada no arquivo de instruções). Se for mesmo necessário, só libera com a frase específica, escrita por você: AUTORIZO-SOBRESCREVER-BRANCH-PROTEGIDA: <motivo real>."
   fi
 fi
 
@@ -682,10 +700,6 @@ if echo "$COMMAND" | grep -Eq '\bgit[[:space:]]+worktree[[:space:]]+remove\b'; t
   worktree_rodar_antes_de_remover "$FULL_WT_PATH" >/dev/null
 fi
 
-if is_authorized; then
-  log_override "antes-da-acao:git_rules" "$(authorized_reason)"
-  exit 0
-fi
 
 # Investigar antes de reescrever (peca 8, reescrita-exige-investigacao:)
 # -- confere no registro de comandos desta sessao, nunca na conversa.
@@ -729,10 +743,6 @@ if ! comando_tem_segmento 'gh[[:space:]]+pr[[:space:]]+create\b' "$COMMAND"; the
   exit 0
 fi
 
-if is_authorized; then
-  log_override "antes-da-acao:pr_review" "$(authorized_reason)"
-  exit 0
-fi
 
 if [[ "$(regra_git_campo "pr-exige-revisao")" == "sim" && -s "$EDIT_LOG" ]]; then
   LAST_EDIT=$(tail -n 1 "$EDIT_LOG" | awk '{print $1}')
@@ -790,10 +800,6 @@ CWD=$(normalize_path "$(entrada pasta-atual)")
 CMD_ID=$(artefato_casar_comando "$COMMAND")
 [[ -z "$CMD_ID" ]] && exit 0
 
-if is_authorized; then
-  log_override "antes-da-acao:preview" "$(authorized_reason)"
-  exit 0
-fi
 
 # Antes de rodar o comando declarado (peca 2, artefato comando=), cada
 # escopo com arquivo alterado que cai num artefato-catalogo ("/**")
@@ -829,6 +835,23 @@ fi
 exit 0
 )
 EC=$?; [[ $EC -ne 0 ]] && exit $EC
+fi
+
+# A acao passa: as liberacoes dela (AUTORIZO-TRAVA) foram usadas e se
+# gastam aqui (decisions/0073).
+liberacoes_gastar
+
+# Uma decisao so, no fim, depois de tudo conferido: a pergunta de um
+# padrao do projeto (secao 0), se houver; senao, a aprovacao da acao que
+# esta na lista "pode:" do assistente do modulo que age (decisions/0072)
+# -- no formato que o projeto declarou (saida: permitir); sem formato,
+# nada sai e a ferramenta decide como sempre.
+if [[ -n "$SAIDA_PADROES" ]]; then
+  printf '%s\n' "$SAIDA_PADROES"
+else
+  NOME_ASSISTENTE=$(assistente_do_modulo)
+  [[ -n "$NOME_ASSISTENTE" ]] && assistente_permite "$NOME_ASSISTENTE" && \
+    saida_permitir "ação da lista pode: de '$NOME_ASSISTENTE', assistente do módulo de conformidade."
 fi
 
 exit 0

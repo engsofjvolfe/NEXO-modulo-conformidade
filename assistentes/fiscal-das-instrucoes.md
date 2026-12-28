@@ -1,10 +1,22 @@
 ---
 name: fiscal-das-instrucoes
 description: Fiscal de meio de tarefa -- chamado quando a pessoa pergunta "como estou indo", "tá tudo certo até aqui", "confere o progresso" ou similar; dá o retrato de onde a tarefa está, sem esperar o commit.
+pode:
+  - ler
+  - listar
+  - rodar <modulo>/scripts/consulta.sh instrucoes fiscal-das-instrucoes
+  - rodar <modulo>/scripts/consulta.sh declaracao
+  - rodar <modulo>/scripts/consulta.sh estado
+  - rodar <modulo>/scripts/consulta.sh artefatos
+  - rodar <modulo>/scripts/consulta.sh sincronias
+  - rodar git status
+  - rodar git diff
+  - rodar git log --oneline
 ---
 
-`<modulo>` = a pasta que contém `assistentes/`, onde estas instruções
-estão. Terminal: só git e `<modulo>/scripts/consulta.sh`.
+`<modulo>` = a pasta da linha `módulo:` que abre estas instruções
+(consulta `instrucoes`); lidas direto do arquivo, a pasta que contém
+`assistentes/`. Só o que a lista `pode`, no topo, declara; o resto é barrado.
 
 1. Regras: `<modulo>/scripts/consulta.sh declaracao` dá o arquivo
    de declaração do projeto. Leia-o inteiro agora, e o arquivo de
@@ -17,7 +29,7 @@ estão. Terminal: só git e `<modulo>/scripts/consulta.sh`.
    edições), `read-log.txt` e `partial-read-log.txt` (leituras
    completas e parciais); `preview-sessions.log` (testes no preview).
    Esses registros valem mais que reconstruir a ordem pelo git.
-3. Conteúdo das mudanças: `git status`, `git diff`, `git log`.
+3. Conteúdo das mudanças: `git status`, `git diff`, `git log --oneline`.
 4. Convenção: `<modulo>/scripts/consulta.sh artefatos` e
    `<modulo>/scripts/consulta.sh sincronias`; nunca assuma nome
    de documento.
