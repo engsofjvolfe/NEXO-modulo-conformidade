@@ -26,6 +26,10 @@ read_input
 
 PROMPT=$(entrada mensagem-da-pessoa)
 
+# Mensagem da pessoa chegou: o bloqueio sem resposta, se havia, teve
+# resposta (decisions/0074).
+[[ -n "$BLOQUEIO_SEM_RESPOSTA_FILE" ]] && : > "$BLOQUEIO_SEM_RESPOSTA_FILE"
+
 # Achado ao vivo nesta rodada: uma mensagem que só CITA a frase
 # "AUTORIZO-TRAVA: <motivo>." -- por exemplo, colando o texto de um
 # gancho de bloqueio, que usa esse padrão como exemplo de como usar a
@@ -77,8 +81,7 @@ if echo "$PROMPT" | grep -q "AUTORIZO-TRAVA:"; then
     printf '%s\t%s\t%s\n' "$TRAVA_P" "$ALVO_P" "$(printf '%s' "$RAZAO_LIMPA" | tr '\t\n' '  ')" >> "$AUTH_FILE"
     : > "$TRAVA_PENDENTE_FILE"
     log_override "mensagem-da-pessoa" "$TRAVA_P -- $MOTIVO"
-    TRAVA_CURTA="${TRAVA_P%% -- *}"
-    TRAVA_CURTA=$(printf '%s' "${TRAVA_CURTA//$(normalize_path "$HOST_PROJECT_DIR")\//}" | cut -c1-160)
+    TRAVA_CURTA=$(trava_texto_curto "$TRAVA_P")
     saida_aviso "mensagem-da-pessoa" "Liberada só a trava '$TRAVA_CURTA', só pra esta ação, uma vez: $TEXTO_P. Motivo: $RAZAO_LIMPA"
   fi
 else

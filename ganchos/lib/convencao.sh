@@ -1,7 +1,7 @@
 #!/bin/bash
 # lib/convencao.sh
 #
-# Catorze peças genéricas de convenção de projeto -- o módulo nunca
+# Quinze peças genéricas de convenção de projeto -- o módulo nunca
 # conhece nome de pasta, nome de documento, quantidade ou ordem de
 # artefato, frase proibida, ou exemplo de projeto algum. Toda
 # declaração mora no arquivo de instruções do projeto hospedeiro
@@ -1251,4 +1251,19 @@ iniciar_pelo_git() {
   HOST_PROJECT_DIR=$(raiz_do_projeto_pelo_git "${1:-.}")
   unset DECLARACOES_RELPATH
   instructions_file_relpath_cru >/dev/null
+}
+
+# --- Peça 15 -- comandos permitidos no terminal (decisions/0074) -----
+#
+# Bloco: <!-- conformidade-terminal-permitido-inicio --> / -fim -->.
+#
+# permitido: <forma>
+#
+# Forma: palavras; <valor> = uma palavra que não começa com "-";
+# <resto> (só no fim) = qualquer palavra até o fim. Declarado o bloco,
+# todo pedaço de todo comando de terminal (de quem não é assistente do
+# módulo) precisa bater com uma forma; sem o bloco, nada muda.
+
+terminal_permitido_formas() {
+  instructions_section "terminal-permitido" | tr -d '\r' | sed -n 's/^permitido:[[:space:]]*//p' | sed 's/[[:space:]]*$//'
 }

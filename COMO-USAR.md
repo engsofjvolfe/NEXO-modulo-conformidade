@@ -44,6 +44,14 @@ padrão, como ela vier (lida pelo bloco `chamada` do projeto); bloqueio
 é código de saída 2 com o motivo na saída de erro; aviso pra IA sai na
 saída padrão, no formato que o projeto declarar pra aquele momento.
 
+Cada bloqueio diz quem o resolve. O que a IA resolve (ler o arquivo
+inteiro, ler o documento de que este depende, rodar a revisão) pede
+que ela faça o que o motivo diz, sem chegar ao mesmo resultado por
+outro caminho. O que só a pessoa resolve (portão, branch protegida,
+padrão do projeto sem `resolve=ia`) para o trabalho: nenhuma ação
+passa até a próxima mensagem dela (ver
+[decisions/0074](<decisions/0074-bloqueio-sem-resposta-e-comandos-permitidos.md>)).
+
 Os **assistentes** (`assistentes/*.md`: o juiz, a revisão de PR e os
 quatro revisores que ela chama, o fiscal de meio de tarefa) são instruções em
 texto puro; o projeto os registra na própria ferramenta de IA, cada
@@ -113,9 +121,9 @@ projeto, e cada peça exige a própria declaração explícita.
   cada worktree: o módulo lê a declaração e guarda o estado na pasta
   principal do repositório.
 
-## Catorze peças genéricas de convenção de projeto
+## Quinze peças genéricas de convenção de projeto
 
-Além do que a seção anterior cobre, o módulo oferece catorze peças
+Além do que a seção anterior cobre, o módulo oferece quinze peças
 genéricas -- nenhuma delas conhece nome de pasta, nome de documento,
 quantidade ou ordem de artefato, frase proibida, ou exemplo de projeto
 algum. Toda declaração mora dentro do arquivo de declaração do projeto
@@ -215,6 +223,9 @@ padrao: <id> tipo=exigido-se gatilho=<regex> valor=<regex> superficie=<lista> [c
   da ferramenta -- proíbe ou pede confirmação antes de uma ação),
   `resposta` (texto final da resposta da IA).
 - Campos opcionais: `absoluto=sim` (nem `AUTORIZO-TRAVA` libera),
+  `resolve=ia` (a IA resolve o bloqueio fazendo o que o motivo pede;
+  sem ele, só a pessoa resolve, e nenhuma ação passa até a próxima
+  mensagem dela -- ver [decisions/0074](<decisions/0074-bloqueio-sem-resposta-e-comandos-permitidos.md>)),
   `motivo="<texto>"` (mensagem mostrada), `acao=perguntar` (só em
   `comando` e `acao`: pergunta à pessoa em vez de bloquear), `ate=<regex>` (só
   em `commit-corpo-linha`: para de checar a partir da linha que bate),
@@ -479,6 +490,34 @@ gabarito: <momento> caminho=<arquivo do projeto> [secao="<regex>"]
 - Sem gabarito declarado pro momento, nada é exigido -- nem corpo de
   PR. Ver
   [decisions/0070](<decisions/0070-gabaritos-de-commit-e-de-pr-declarados-pelo-projeto.md>).
+
+### Peça 15 — comandos permitidos no terminal
+
+```
+<!-- conformidade-terminal-permitido-inicio -->
+permitido: <forma>
+<!-- conformidade-terminal-permitido-fim -->
+```
+
+- Forma: palavras; `<valor>` = uma palavra que não começa com `-`;
+  `<resto>` (só no fim) = qualquer palavra até o fim, nenhuma
+  inclusive. Exemplo: `permitido: git status`, `permitido: git diff
+  <resto>`.
+- Declarado o bloco, cada programa que um comando roda precisa bater
+  com uma forma: todo pedaço separado por `;`, `&`, `|`, `&&`, `||`,
+  quebra de linha, parênteses, crase ou substituição de comando,
+  inclusive dentro de aspas duplas. Separador dentro de aspas, ou
+  escapado, não separa; corpo de here-document não é comando;
+  atribuição de variável no começo não conta.
+- Nenhum pedaço escreve arquivo por redirecionamento (`/dev/null` e
+  descritor, como `2>&1`, não contam): escrever arquivo é ação de
+  edição, com as travas dela.
+- Vale pra sessão principal e pra assistente do projeto; assistente do
+  módulo segue a própria lista `pode:`. Comando fora da lista é
+  barrado (liberável com `AUTORIZO-TRAVA`); a IA tenta com um da lista.
+- Programa que roda outro (`env`, `bash -c`, `xargs`, `timeout`)
+  declarado com `<resto>` libera o que vier depois dele.
+- Sem o bloco, nada muda. Ver [decisions/0074](<decisions/0074-bloqueio-sem-resposta-e-comandos-permitidos.md>).
 
 ## Prática recomendada, fora do que o módulo checa sozinho
 

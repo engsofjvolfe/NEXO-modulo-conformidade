@@ -158,5 +158,8 @@ autorização da seção 3.
 Só a pessoa libera, escrevendo na própria mensagem
 `AUTORIZO-TRAVA: <motivo>`; a IA nunca escreve essa frase. A frase
 libera só a trava que acabou de barrar, só naquela ação, uma vez.
-Algumas travas não aceitam liberação. Ver
+Algumas travas não aceitam liberação. Trava que só a pessoa resolve
+para o trabalho até a próxima mensagem dela; a que a IA resolve (ler
+antes, rodar a revisão) só pede que ela faça isso -- num padrão do
+projeto, declare `resolve=ia` pra ele ser desses. Ver
 [FRASES-DE-CONFIRMACAO.md](FRASES-DE-CONFIRMACAO.md).
