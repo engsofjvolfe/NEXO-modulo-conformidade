@@ -50,9 +50,7 @@ bloquear_gabarito() {
 # ===================================================================
 (
 [[ -s "$BLOQUEIO_SEM_RESPOSTA_FILE" ]] || exit 0
-NOME_MOD=$(assistente_do_modulo)
-[[ -z "$NOME_MOD" ]] && e_assistente && NOME_MOD=$(assistente_reivindicado)
-[[ -n "$NOME_MOD" ]] && exit 0
+[[ -n "$(assistente_do_modulo_agindo)" ]] && exit 0
 IFS=$'\t' read -r TRAVA_MARCA ALVO_MARCA < "$BLOQUEIO_SEM_RESPOSTA_FILE"
 echo "[bloqueio sem resposta] a trava '$(trava_texto_curto "$TRAVA_MARCA")' barrou '$ALVO_MARCA', e só a pessoa resolve: nenhuma ação passa até a próxima mensagem dela. $BLOCK_REMINDER" >&2
 exit 2
@@ -90,26 +88,75 @@ exit 2
 EC=$?; [[ $EC -ne 0 ]] && exit $EC
 
 # ===================================================================
+# SECAO 0p -- regras protegidas e conferencias do git (decisions/0075):
+# a IA nunca escreve nem cita no terminal um caminho protegido
+# (caminhos_protegidos, lib/common.sh: a pasta do modulo, o arquivo de
+# declaracao, a configuracao e os vigias do git, e os declarados pelo
+# projeto -- peca 16), nem pula ou desliga as conferencias do git. So a
+# pessoa decide. Ler pela acao de leitura continua valendo. Assistente do
+# modulo segue so a propria lista (secao 0a).
+# ===================================================================
+(
+[[ -n "$(assistente_do_modulo_agindo)" ]] && exit 0
+CAMINHOS_PROTEGIDOS_CACHE=$(caminhos_protegidos)
+PASTA_P=$(normalize_path "$(entrada pasta-atual)")
+[[ -z "$PASTA_P" ]] && PASTA_P=$(normalize_path "$HOST_PROJECT_DIR")
+MOTIVO_PROTEGIDO="é regra ou ferramenta protegida (a pasta do módulo de conformidade, o arquivo de regras do projeto, a configuração e os vigias do git, ou um caminho que o projeto declarou protegido): a IA nunca escreve nem mexe aqui -- só a pessoa decide. Ler pela ação de leitura continua valendo. Se isso for engano, a pessoa usa AUTORIZO-TRAVA: <motivo>."
+case "$ACAO" in
+  escrever|editar)
+    ALVO_P=$(caminho_absoluto "$(entrada arquivo)" "$PASTA_P")
+    caminho_protegido "$ALVO_P" && block "regra protegida" "'$ALVO_P' $MOTIVO_PROTEGIDO"
+    ;;
+  terminal)
+    SCRIPTS_MODULO=$(scripts_dos_assistentes)
+    while IFS= read -r -d '' PEDACO; do
+      pedaco_analisar "$PEDACO"
+      MOTIVO_GIT=$(git_conferencia_desligada "$PEDACO")
+      [[ -n "$MOTIVO_GIT" ]] && block "conferência do git desligada" "'$MOTIVO_GIT' pula ou desliga as conferências do git, ou mexe na ligação do módulo -- só a pessoa decide. Se isso for engano, a pessoa usa AUTORIZO-TRAVA: <motivo>."
+      pedaco_sem_palavras_reservadas
+      # Script de consulta do modulo como programa: so le (decisions/0068).
+      E_CONSULTA=false
+      if [[ ${#PEDACO_PALAVRAS[@]} -gt 0 ]]; then
+        while IFS= read -r SCRIPT_M; do
+          e_script_do_modulo "${PEDACO_PALAVRAS[0]}" "$PASTA_P" "$SCRIPT_M" && { E_CONSULTA=true; break; }
+        done <<< "$SCRIPTS_MODULO"
+      fi
+      $E_CONSULTA && continue
+      for PALAVRA_P in "${PEDACO_PALAVRAS[@]}" "$PEDACO_REDIR_ARQUIVO"; do
+        [[ -z "$PALAVRA_P" ]] && continue
+        ALVO_P=$(caminho_absoluto "$PALAVRA_P" "$PASTA_P")
+        caminho_protegido "$ALVO_P" && block "regra protegida" "o comando cita '$ALVO_P', que $MOTIVO_PROTEGIDO"
+      done
+      CITADO_P=$(texto_cita_protegido "$PEDACO")
+      [[ -n "$CITADO_P" ]] && block "regra protegida" "o comando cita '$CITADO_P', que $MOTIVO_PROTEGIDO"
+    done < <(comando_pedacos "$COMMAND")
+    ;;
+esac
+exit 0
+)
+EC=$?; [[ $EC -ne 0 ]] && exit $EC
+
+# ===================================================================
 # SECAO 0t -- comandos permitidos no terminal (peca 15, decisions/0074):
 # declarado o bloco, cada pedaco de cada comando (comando_pedacos,
-# lib/common.sh) precisa bater com uma forma "permitido:", e nenhum
-# escreve arquivo por redirecionamento -- escrever arquivo e acao de
-# edicao, com as travas dela. Sem o bloco, nada muda. Assistente do
+# lib/common.sh; palavras reservadas do shell nao sao programa) precisa
+# bater com uma forma "permitido:", e nenhum escreve arquivo do projeto
+# por redirecionamento -- escrever arquivo do projeto e acao de edicao,
+# com as travas dela. Sem o bloco, nada muda. Assistente do
 # modulo segue so a propria lista (secao 0a).
 # ===================================================================
 (
 [[ "$ACAO" == "terminal" ]] || exit 0
 FORMAS_TERMINAL=$(terminal_permitido_formas)
 [[ -z "$FORMAS_TERMINAL" ]] && exit 0
-NOME_MOD=$(assistente_do_modulo)
-[[ -z "$NOME_MOD" ]] && e_assistente && NOME_MOD=$(assistente_reivindicado)
-[[ -n "$NOME_MOD" ]] && exit 0
+[[ -n "$(assistente_do_modulo_agindo)" ]] && exit 0
 PASTA_TERMINAL=$(normalize_path "$(entrada pasta-atual)")
 LISTA_TERMINAL="${FORMAS_TERMINAL//$'\n'/; }"
 while IFS= read -r -d '' PEDACO; do
   pedaco_analisar "$PEDACO"
+  pedaco_sem_palavras_reservadas
   PEDACO_CURTO=$(printf '%s' "$PEDACO" | tr '\n\t' '  ' | sed -E 's/^[[:space:]]+//' | cut -c1-120)
-  if [[ -n "$PEDACO_REDIR_ARQUIVO" ]]; then
+  if [[ -n "$PEDACO_REDIR_ARQUIVO" ]] && dentro_do_projeto "$(caminho_absoluto "$PEDACO_REDIR_ARQUIVO" "$PASTA_TERMINAL")"; then
     block_resolvivel "terminal: escrita por redirecionamento" "'$PEDACO_CURTO' escreve em '$PEDACO_REDIR_ARQUIVO' por redirecionamento -- escrever arquivo é ação de edição, com as travas dela. Use a ação de escrever ou de editar arquivo. Se isso for engano, use AUTORIZO-TRAVA: <motivo>."
   fi
   [[ ${#PEDACO_PALAVRAS[@]} -eq 0 ]] && continue

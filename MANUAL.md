@@ -161,5 +161,8 @@ libera só a trava que acabou de barrar, só naquela ação, uma vez.
 Algumas travas não aceitam liberação. Trava que só a pessoa resolve
 para o trabalho até a próxima mensagem dela; a que a IA resolve (ler
 antes, rodar a revisão) só pede que ela faça isso -- num padrão do
-projeto, declare `resolve=ia` pra ele ser desses. Ver
+projeto, declare `resolve=ia` pra ele ser desses. A IA nunca mexe nas
+próprias regras (a pasta do módulo, o arquivo de regras, a ligação no
+git e o que o projeto declarar protegido, peça 16) nem pula as
+conferências do git: isso é sempre da pessoa. Ver
 [FRASES-DE-CONFIRMACAO.md](FRASES-DE-CONFIRMACAO.md).

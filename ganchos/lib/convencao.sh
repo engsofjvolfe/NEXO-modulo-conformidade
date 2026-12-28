@@ -1,7 +1,7 @@
 #!/bin/bash
 # lib/convencao.sh
 #
-# Quinze peças genéricas de convenção de projeto -- o módulo nunca
+# Dezesseis peças genéricas de convenção de projeto -- o módulo nunca
 # conhece nome de pasta, nome de documento, quantidade ou ordem de
 # artefato, frase proibida, ou exemplo de projeto algum. Toda
 # declaração mora no arquivo de instruções do projeto hospedeiro
@@ -1266,4 +1266,20 @@ iniciar_pelo_git() {
 
 terminal_permitido_formas() {
   instructions_section "terminal-permitido" | tr -d '\r' | sed -n 's/^permitido:[[:space:]]*//p' | sed 's/[[:space:]]*$//'
+}
+
+# --- Peça 16 -- caminhos protegidos (decisions/0075) ------------------
+#
+# Bloco: <!-- conformidade-protegidos-inicio --> / -fim -->.
+#
+# protegido: <caminho>
+#
+# Caminho absoluto, com "~", ou relativo à pasta principal do projeto;
+# arquivo ou pasta (vale tudo dentro). A IA nunca escreve nem cita no
+# terminal um caminho protegido -- só a pessoa decide. Além desses, o
+# módulo protege sempre a própria pasta, o arquivo de declaração do
+# projeto e a configuração e os vigias do git.
+
+protegidos_declarados() {
+  instructions_section "protegidos" | tr -d '\r' | sed -n 's/^protegido:[[:space:]]*//p' | sed 's/[[:space:]]*$//'
 }
