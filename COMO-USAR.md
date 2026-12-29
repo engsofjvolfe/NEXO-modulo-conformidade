@@ -121,9 +121,9 @@ projeto, e cada peça exige a própria declaração explícita.
   cada worktree: o módulo lê a declaração e guarda o estado na pasta
   principal do repositório.
 
-## Quinze peças genéricas de convenção de projeto
+## Dezesseis peças genéricas de convenção de projeto
 
-Além do que a seção anterior cobre, o módulo oferece quinze peças
+Além do que a seção anterior cobre, o módulo oferece dezesseis peças
 genéricas -- nenhuma delas conhece nome de pasta, nome de documento,
 quantidade ou ordem de artefato, frase proibida, ou exemplo de projeto
 algum. Toda declaração mora dentro do arquivo de declaração do projeto
@@ -503,23 +503,50 @@ permitido: <forma>
 
 - Forma: palavras; `<valor>` = uma palavra que não começa com `-`;
   `<resto>` (só no fim) = qualquer palavra até o fim, nenhuma
-  inclusive. Exemplo: `permitido: git status`, `permitido: git diff
+  inclusive; palavra com `*` ou `?` = curinga. Exemplo: `permitido: git
+  status`, `permitido: git diff <resto>`, `permitido: */gradlew
   <resto>`.
 - Declarado o bloco, cada programa que um comando roda precisa bater
   com uma forma: todo pedaço separado por `;`, `&`, `|`, `&&`, `||`,
   quebra de linha, parênteses, crase ou substituição de comando,
   inclusive dentro de aspas duplas. Separador dentro de aspas, ou
   escapado, não separa; corpo de here-document não é comando;
-  atribuição de variável no começo não conta.
-- Nenhum pedaço escreve arquivo por redirecionamento (`/dev/null` e
-  descritor, como `2>&1`, não contam): escrever arquivo é ação de
-  edição, com as travas dela.
+  atribuição de variável no começo e palavra reservada do shell (`if`,
+  `then`, `do`, `for`, `done`, `fi` e parecidas) não contam.
+- Nenhum pedaço escreve arquivo do projeto por redirecionamento:
+  escrever arquivo do projeto é ação de edição, com as travas dela.
+  Fora do projeto (por exemplo, `/tmp`), passa.
 - Vale pra sessão principal e pra assistente do projeto; assistente do
   módulo segue a própria lista `pode:`. Comando fora da lista é
   barrado (liberável com `AUTORIZO-TRAVA`); a IA tenta com um da lista.
 - Programa que roda outro (`env`, `bash -c`, `xargs`, `timeout`)
   declarado com `<resto>` libera o que vier depois dele.
 - Sem o bloco, nada muda. Ver [decisions/0074](<decisions/0074-bloqueio-sem-resposta-e-comandos-permitidos.md>).
+
+### Peça 16 — caminhos protegidos
+
+```
+<!-- conformidade-protegidos-inicio -->
+protegido: <caminho>
+<!-- conformidade-protegidos-fim -->
+```
+
+- Caminho absoluto, com `~`, ou relativo à pasta principal do projeto;
+  arquivo ou pasta (vale tudo dentro). Exemplo: o arquivo que liga a
+  ferramenta de IA aos ganchos, a pasta de assistentes dela.
+- A IA nunca escreve, nunca edita e nunca cita no terminal um caminho
+  protegido -- nem em código entre aspas, nem como destino de
+  redirecionamento. Ler pela ação de leitura continua valendo. Só a
+  pessoa decide: a trava para o trabalho até a próxima mensagem dela.
+- O módulo protege sempre, sem declaração: a própria pasta (salvo quando
+  o módulo é o projeto, ou um fica dentro do outro), o arquivo de
+  declaração do projeto, e a configuração e os vigias do git do
+  projeto.
+- Pular ou desligar as conferências do git também é sempre da pessoa:
+  `--no-verify` (e `-n` no commit), `core.hooksPath` ou
+  `conformidade.*` em `git config` ou em linha (`-c`), configuração do
+  git por variável de ambiente.
+- Ver [decisions/0075](<decisions/0075-regras-protegidas-e-conferencias-do-git.md>).
 
 ## Prática recomendada, fora do que o módulo checa sozinho
 

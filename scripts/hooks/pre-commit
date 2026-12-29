@@ -128,8 +128,8 @@ if [ "$falhou" -eq 1 ]; then
     echo "suba a versao uma vez nesta tarefa (campo Versão + tabela Controle de"
     echo "versão, ou schema_version) antes de commitar -- ajustes seguintes na"
     echo "mesma tarefa nao pedem versao nova. Se for so ajuste cosmetico, sem"
-    echo "mudanca de sentido, pule esse commit especifico com:"
-    echo "  git commit --no-verify"
+    echo "mudanca de sentido, quem decide pular esse commit especifico e a"
+    echo "pessoa que conduz o trabalho, nunca a IA."
     exit 1
 fi
 

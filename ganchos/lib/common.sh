@@ -1047,8 +1047,9 @@ comando_palavras() {
 # 0 = as palavras ($3...) batem com a forma declarada ($1), rodando na
 # pasta $2. Na forma: "<modulo>/<caminho>" = esse arquivo do módulo;
 # "<valor>" = uma palavra que não começa com "-"; "<resto>" (só no fim)
-# = qualquer palavra até o fim, nenhuma inclusive; o resto, palavra
-# igual. Sem "<resto>", mesma quantidade de palavras.
+# = qualquer palavra até o fim, nenhuma inclusive; palavra com "*" ou
+# "?" = curinga (ex.: "*/gradlew"); o resto, palavra igual. Sem
+# "<resto>", mesma quantidade de palavras.
 forma_bate() {
   local forma="$1" pasta="$2" i f p
   shift 2
@@ -1066,6 +1067,7 @@ forma_bate() {
       "<resto>") return 0 ;;
       "<valor>") [[ -n "$p" && "$p" != -* ]] || return 1 ;;
       "<modulo>/"*) e_script_do_modulo "$p" "$pasta" "${f#<modulo>/}" || return 1 ;;
+      *[\*\?]*) [[ "$p" == $f ]] || return 1 ;;
       *) [[ "$p" == "$f" ]] || return 1 ;;
     esac
   done
@@ -1141,6 +1143,16 @@ assistente_reivindicado() {
     e_script_do_modulo "${ws[0]}" "$pasta" "scripts/consulta.sh" || continue
     assistente_arquivo "${ws[2]}" >/dev/null && { printf '%s' "${ws[2]}"; return 0; }
   done < <(comando_segmentos "$(entrada comando)")
+}
+
+# Nome do assistente do módulo que age agora, reconhecido pelo nome ou
+# por estar pedindo as próprias instruções neste comando; vazio se quem
+# age não é um deles.
+assistente_do_modulo_agindo() {
+  local nome
+  nome=$(assistente_do_modulo)
+  [[ -z "$nome" ]] && e_assistente && nome=$(assistente_reivindicado)
+  printf '%s' "$nome"
 }
 
 # Guarda, pra sessão, que o assistente que age ($(entrada assistente))
@@ -1333,5 +1345,106 @@ pedaco_analisar() {
     w+="$c"; tem=true; ((i++))
   done
   $tem && _pedaco_palavra "$w"
+  return 0
+}
+
+# --- Regras protegidas e conferências do git (decisions/0075) -------
+
+# Caminhos que a IA nunca escreve nem cita no terminal, um por linha:
+# a pasta do módulo (salvo quando o módulo é o projeto, ou um fica
+# dentro do outro), o arquivo de declaração do projeto, a configuração
+# e os vigias do git do projeto, e os que o projeto declarar (peça 16).
+caminhos_protegidos() {
+  local m proj gd p
+  if [[ -n "${CAMINHOS_PROTEGIDOS_CACHE+x}" ]]; then printf '%s\n' "$CAMINHOS_PROTEGIDOS_CACHE"; return 0; fi
+  m=$(modulo_dir); proj=$(normalize_path "$HOST_PROJECT_DIR")
+  if [[ -n "$proj" ]] && ! caminho_dentro_de "$proj" "$m" && ! caminho_dentro_de "$m" "$proj"; then
+    printf '%s\n' "$m"
+  fi
+  p=$(instructions_file_path); [[ -n "$p" ]] && printf '%s\n' "$(normalize_path "$p")"
+  if [[ -n "$proj" ]]; then
+    gd=$(git -C "$proj" rev-parse --path-format=absolute --git-common-dir 2>/dev/null)
+    [[ -n "$gd" ]] && printf '%s\n%s\n' "$(normalize_path "$gd")/config" "$(normalize_path "$gd")/hooks"
+  fi
+  while IFS= read -r p; do
+    [[ -n "$p" ]] && caminho_absoluto "$p" "$proj"
+  done < <(protegidos_declarados)
+}
+
+# 0 = o caminho absoluto $1 é, ou fica dentro de, um caminho protegido.
+caminho_protegido() {
+  local p
+  [[ -z "$1" ]] && return 1
+  while IFS= read -r p; do
+    [[ -n "$p" ]] && caminho_dentro_de "$1" "$p" && return 0
+  done < <(caminhos_protegidos)
+  return 1
+}
+
+# Caminho protegido escrito em algum lugar do texto $1 (inclusive dentro
+# de outra palavra, como código entre aspas): na forma absoluta, relativa
+# à pasta principal do projeto, ou a partir da pasta pessoal ("~/",
+# "$HOME/"); vazio se nenhum.
+texto_cita_protegido() {
+  local t p proj casa forma
+  t=$(normalize_path "$1"); proj=$(normalize_path "$HOST_PROJECT_DIR"); casa=$(normalize_path "$HOME")
+  while IFS= read -r p; do
+    [[ -z "$p" ]] && continue
+    for forma in "$p" \
+                 "$( [[ -n "$proj" && "$p" == "$proj/"* ]] && printf '%s' "${p#"$proj"/}" )" \
+                 "$( [[ -n "$casa" && "$p" == "$casa/"* ]] && printf '~/%s' "${p#"$casa"/}" )" \
+                 "$( [[ -n "$casa" && "$p" == "$casa/"* ]] && printf '$HOME/%s' "${p#"$casa"/}" )"; do
+      [[ -n "$forma" && "$t" == *"$forma"* ]] && { printf '%s' "$p"; return 0; }
+    done
+  done < <(caminhos_protegidos)
+  return 1
+}
+
+# Palavras reservadas do shell no começo do pedaço não são programa:
+# tira "if", "then", "else", "elif", "do", "while", "until", "!", "{",
+# "time"; pedaço que é só "fi", "done", "esac", "}" ou cabeçalho de
+# "for"/"select" não roda programa (PEDACO_PALAVRAS fica vazio).
+pedaco_sem_palavras_reservadas() {
+  while [[ ${#PEDACO_PALAVRAS[@]} -gt 0 ]]; do
+    case "${PEDACO_PALAVRAS[0]}" in
+      if|then|else|elif|do|while|until|'!'|'{'|time) PEDACO_PALAVRAS=("${PEDACO_PALAVRAS[@]:1}") ;;
+      fi|done|esac|'}'|for|select) PEDACO_PALAVRAS=(); return 0 ;;
+      *) return 0 ;;
+    esac
+  done
+}
+
+# Motivo, se o pedaço (PEDACO_PALAVRAS; texto cru em $1) pula ou desliga
+# as conferências do git: --no-verify (ou -n no commit), configuração que
+# liga os vigias (core.hooksPath) ou o módulo (conformidade.*), em linha
+# (-c) ou por variável de ambiente; vazio se não.
+git_conferencia_desligada() {
+  local raw="$1" i w k sub
+  local -a ws=("${PEDACO_PALAVRAS[@]}")
+  if [[ "$raw" =~ (^|[[:space:]])GIT_CONFIG[A-Z_]*= ]]; then echo "configuração do git por variável de ambiente"; return 0; fi
+  [[ ${#ws[@]} -gt 0 && "${ws[0]##*/}" == "git" ]] || return 0
+  i=1; sub=""
+  while (( i < ${#ws[@]} )); do
+    w="${ws[i]}"
+    case "$w" in
+      -c) k="${ws[i+1],,}"; [[ "$k" == core.hookspath* || "$k" == conformidade.* ]] && { echo "git -c ${ws[i+1]}"; return 0; }; ((i += 2)); continue ;;
+      -c*) k="${w:2}"; k="${k,,}"; [[ "$k" == core.hookspath* || "$k" == conformidade.* ]] && { echo "git $w"; return 0; }; ((i++)); continue ;;
+      -C|--git-dir|--work-tree|--namespace|--exec-path|--super-prefix|--config-env) ((i += 2)); continue ;;
+      -*) ((i++)); continue ;;
+      *) sub="$w"; break ;;
+    esac
+  done
+  [[ -z "$sub" ]] && return 0
+  for w in "${ws[@]:i+1}"; do
+    case "$sub" in
+      config)
+        k="${w,,}"; [[ "$k" == core.hookspath* || "$k" == conformidade.* ]] && { echo "git config $w"; return 0; } ;;
+      commit)
+        [[ "$w" == "--no-verify" ]] && { echo "git commit --no-verify"; return 0; }
+        [[ "$w" =~ ^-[A-Za-z]*n[A-Za-z]*$ ]] && { echo "git commit $w"; return 0; } ;;
+      push|merge|am|pull|rebase|cherry-pick|revert)
+        [[ "$w" == "--no-verify" ]] && { echo "git $sub --no-verify"; return 0; } ;;
+    esac
+  done
   return 0
 }

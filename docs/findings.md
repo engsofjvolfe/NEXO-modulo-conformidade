@@ -1281,6 +1281,39 @@ Relatado pela IA de uma sessão real de um projeto que usa o módulo.
 Resolvido por
 [decisions/0074](<../decisions/0074-bloqueio-sem-resposta-e-comandos-permitidos.md>).
 
+### 2026-12-28-ia-podia-pular-ou-desligar-as-conferencias-do-git
+
+**Confirmado por:** leitura de código.
+
+*Em resumo:* a IA podia pular os vigias do git com `git commit
+--no-verify` -- a própria mensagem do vigia de versão sugeria isso pra
+ajuste cosmético -- ou desligá-los trocando a configuração que os liga.
+
+*Em detalhe técnico:* nenhuma seção de `antes-da-acao.sh` olhava
+`--no-verify`, `-n` no commit, `core.hooksPath` (em `git config`, em
+linha com `-c`, ou por variável de ambiente `GIT_CONFIG_*`) nem a
+configuração `conformidade.*`, que liga o projeto ao módulo; a mensagem
+de `scripts/hooks/pre-commit` terminava com "pule esse commit
+específico com git commit --no-verify". Resolvido por
+[decisions/0075](<../decisions/0075-regras-protegidas-e-conferencias-do-git.md>).
+
+### 2026-12-28-ia-podia-mexer-nas-proprias-regras
+
+**Confirmado por:** leitura de código.
+
+*Em resumo:* nada impedia a IA de editar o arquivo de regras do
+projeto, o arquivo que liga a ferramenta de IA aos ganchos ou a pasta
+do módulo -- esses caminhos eram até dispensados da leitura
+obrigatória.
+
+*Em detalhe técnico:* a única pasta que o módulo protegia de escrita
+era a pasta de estado; os caminhos do bloco "Ferramentas internas" do
+`.gitignore` do projeto passavam por fora da leitura obrigatória e da
+pasta de trabalho de tarefa, sem nenhuma trava de escrita. Comando de
+terminal que escrevesse num desses caminhos também passava. Resolvido
+por
+[decisions/0075](<../decisions/0075-regras-protegidas-e-conferencias-do-git.md>).
+
 ### 2026-12-28-citacao-de-nome-com-espaco-nunca-se-resolvia
 
 **Confirmado por:** leitura de código e teste ao vivo.
@@ -1351,4 +1384,4 @@ unidade).
 | 0.24.0 | 21-12-2026 | Seis achados novos: trava de git e de PR lendo o comando inteiro como um texto só; entrega com repositório limpo disparando por palavra comum; trava de versão exigindo versão nova dentro da mesma tarefa; revisores usando a branch padrão do remoto como base; cópias do módulo dentro do projeto de origem e revisores ausentes nele; vigias do git sem efeito nas pastas de trabalho de tarefa. | Resolução de [decisions/0062](<../decisions/0062-reescrita-de-historico-reconhecida-so-no-pedaco-git-do-comando.md>) a [decisions/0069](<../decisions/0069-vigias-do-git-acham-a-biblioteca-pela-propria-pasta.md>) |
 | 0.25.0 | 21-12-2026 | Achado novo: modelo de PR com caminho fixo no código, procurado na pasta de trabalho da tarefa, com reserva no próprio módulo; nenhum modelo de mensagem de commit do projeto chegava à IA. | Resolução de [decisions/0070](<../decisions/0070-gabaritos-de-commit-e-de-pr-declarados-pelo-projeto.md>) |
 | 0.26.0 | 21-12-2026 | Achado novo: juiz sem a consulta do módulo numa sessão em modo automático, por autorização na forma `bash <script> *`. | Resolução de [decisions/0071](<../decisions/0071-assistentes-chamam-os-scripts-do-modulo-pelo-caminho.md>) |
-| 0.27.0 | 27-12-2026 | Dez achados novos: juiz barrado ao abrir as próprias instruções por comando de terminal; juiz recebendo a regra do projeto antes da própria lista; juiz sem nome e sem aprovação no modo automático; juiz tomando a própria instrução como vinda dos dados; caminho com `*` ou `?` expandindo contra a pasta atual; `AUTORIZO-TRAVA` liberando tudo até a mensagem seguinte; `fluxo=sim` só saindo pela liberação geral; "conte e pare" sem trava depois; proibir pelo nome do comando deixando outro comando; citação de nome com espaço nunca se resolvendo. | Resolução de [decisions/0072](<../decisions/0072-assistente-do-modulo-so-faz-o-que-declara.md>), [decisions/0073](<../decisions/0073-liberacao-presa-a-trava-e-a-uma-acao.md>) e [decisions/0074](<../decisions/0074-bloqueio-sem-resposta-e-comandos-permitidos.md>) |
+| 0.27.0 | 27-12-2026 | Doze achados novos: juiz barrado ao abrir as próprias instruções por comando de terminal; juiz recebendo a regra do projeto antes da própria lista; juiz sem nome e sem aprovação no modo automático; juiz tomando a própria instrução como vinda dos dados; caminho com `*` ou `?` expandindo contra a pasta atual; `AUTORIZO-TRAVA` liberando tudo até a mensagem seguinte; `fluxo=sim` só saindo pela liberação geral; "conte e pare" sem trava depois; proibir pelo nome do comando deixando outro comando; citação de nome com espaço nunca se resolvendo; IA podendo pular ou desligar as conferências do git; IA podendo mexer nas próprias regras. | Resolução de [decisions/0072](<../decisions/0072-assistente-do-modulo-so-faz-o-que-declara.md>), [decisions/0073](<../decisions/0073-liberacao-presa-a-trava-e-a-uma-acao.md>), [decisions/0074](<../decisions/0074-bloqueio-sem-resposta-e-comandos-permitidos.md>) e [decisions/0075](<../decisions/0075-regras-protegidas-e-conferencias-do-git.md>) |
