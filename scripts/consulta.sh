@@ -3,10 +3,14 @@
 # assistentes (assistentes/*.md) -- nenhuma delas muda arquivo do
 # projeto, exceto registrar-revisao, que só acrescenta uma linha ao
 # diário de revisão de PR na pasta de estado. Rodar de dentro da pasta
-# de trabalho da tarefa (instrucoes roda de qualquer pasta).
+# de trabalho da tarefa (instrucoes e chamada-do-juiz rodam de qualquer
+# pasta).
 # Uso: /caminho/do/modulo/scripts/consulta.sh <consulta>
 #   instrucoes <nome>      instruções de um assistente (assistentes/<nome>.md),
 #                          com a pasta do módulo na primeira linha
+#   chamada-do-juiz <momento>  texto que chama o juiz pro momento (edicao,
+#                          commit, resposta); os dados vêm depois, entre
+#                          <dados> e </dados>
 #   branch-de-integracao   branch de integração da tarefa (vazio = perguntar)
 #   arquivos-da-tarefa     todo arquivo que a tarefa mexeu, em commit ou não
 #   artefatos              linhas "artefato:" declaradas
@@ -41,16 +45,22 @@ if [[ "$1" == "instrucoes" ]]; then
   exit 0
 fi
 
+# Texto de chamada do juiz (juiz_chamada, peça 13): só o módulo, sem
+# projeto nem git -- o mesmo texto que o vigia do git entrega ao juiz.
+if [[ "$1" == "chamada-do-juiz" ]]; then
+  if ! juiz_chamada "$2"; then
+    echo "momento desconhecido: '$2'. Momentos: ${JULGAMENTO_MOMENTOS[*]}" >&2
+    exit 1
+  fi
+  echo
+  exit 0
+fi
+
 AQUI=$(git rev-parse --show-toplevel 2>/dev/null) || { echo "fora de um repositório git" >&2; exit 1; }
 iniciar_pelo_git "$AQUI"
 
-pasta_de_estado() {
-  chamada_carregar
-  local rel
-  rel=$(chamada_estado)
-  [[ -n "$rel" ]] && resolve_path_string "$HOST_PROJECT_DIR" "$rel"
-}
-
+# Pasta de estado: pasta_de_estado (lib/common.sh), a mesma dos vigias do
+# git -- só consulta, não cria nem bloqueia.
 case "$1" in
   branch-de-integracao) branch_integracao_da_tarefa "$AQUI" ;;
   arquivos-da-tarefa) tarefa_arquivos_alterados "$AQUI" ;;
@@ -73,17 +83,11 @@ case "$1" in
     for n in "${!CHAMADA_CAMPO[@]}"; do echo "$n: ${CHAMADA_CAMPO[$n]}"; done | sort
     ;;
   formato-do-julgamento)
+    # Mesma forma que o vigia do git confere na resposta do juiz
+    # (julgamento_forma, peça 13).
     chamada_carregar
-    if [[ -n "${CHAMADA_SAIDA[julgamento-aprovado]}" ]]; then
-      echo "aprovado: $(jq -cn --arg texto "" "${CHAMADA_SAIDA[julgamento-aprovado]}")"
-    else
-      echo "aprovado: aprovado"
-    fi
-    if [[ -n "${CHAMADA_SAIDA[julgamento-bloqueado]}" ]]; then
-      echo "bloqueado: $(jq -cn --arg texto "<motivo>" "${CHAMADA_SAIDA[julgamento-bloqueado]}")"
-    else
-      echo "bloqueado: bloqueado: <motivo>"
-    fi
+    echo "aprovado: $(julgamento_forma aprovado)"
+    echo "bloqueado: $(julgamento_forma bloqueado "<motivo>")"
     ;;
   estado) pasta_de_estado ;;
   registrar-revisao)
@@ -92,5 +96,5 @@ case "$1" in
     mkdir -p "$ESTADO"
     echo "$(date -u +%FT%TZ) revisao-de-pr executada" >> "${ESTADO}/pr-review-log.txt"
     ;;
-  *) sed -n '2,24p' "$0" | sed 's/^# \{0,1\}//'; exit 1 ;;
+  *) sed -n '2,28p' "$0" | sed 's/^# \{0,1\}//'; exit 1 ;;
 esac

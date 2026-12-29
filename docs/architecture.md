@@ -4,8 +4,8 @@
 |---|---|
 | Módulo | Conformidade |
 | Documento | Architecture |
-| Versão | 0.19.0 |
-| Data | 27-12-2026 |
+| Versão | 0.20.0 |
+| Data | 28-12-2026 |
 | Licença | Todos os direitos reservados — ver [LICENSE](../LICENSE) |
 
 > Descreve como o módulo é construído por dentro — layout de arquivos,
@@ -59,8 +59,10 @@ checklist, do lado de fora (ver
   motivo na saída de erro. O arquivo do projeto só chama: todo gancho
   é do módulo, inclusive o juiz (`assistentes/juiz.md`), que o projeto
   liga no mecanismo de verificador de IA da própria ferramenta, nos
-  momentos de edição, commit e resposta; as perguntas são declaração
-  do projeto (peça 13).
+  momentos de edição e resposta; no commit, o vigia do git o chama pelo
+  comando `juiz:` do bloco `chamada` (peça 12), com o texto de
+  `juiz_chamada` e dados de origem `vigia-do-git` (ver
+  [decisions/0080](<../decisions/0080-vigia-do-git-julga-o-commit-pelo-comando-do-juiz.md>)); as perguntas são declaração do projeto (peça 13).
 - `ganchos/*.sh` -- um script por momento do trabalho, com nome do
   momento, nunca de evento de ferramenta:
   `mensagem-da-pessoa.sh` (`AUTORIZO-TRAVA`, que libera só a trava
@@ -89,11 +91,15 @@ checklist, do lado de fora (ver
   `remover-pasta-de-tarefa.sh` (roda o declarado em
   `worktree: antes-de-remover`), `linha-de-status.sh`,
   `criar-pasta-de-tarefa.sh` (cria a worktree na pasta de tarefas
-  declarada, a partir da branch de integração; nada é copiado nem
-  ligado nela),
+  declarada, a partir da ponta da branch de integração --
+  `ponta_da_branch`: a cópia do remoto, buscada na hora, quando ela
+  existe lá; senão a local; remoto por `remoto_da_branch`, sem nome fixo
+  --; recusa repositório sem commit, branch de integração inexistente e
+  remoto que não responde, dizendo o caminho; nada é copiado nem ligado
+  nela, ver [decisions/0078](<../decisions/0078-projeto-novo-comeca-dentro-das-regras-sem-remoto-fixo.md>)),
   `depois-de-entrar-na-pasta-de-tarefa.sh` (corrige worktree criada
   por mecanismo da própria ferramenta, sem passar pelo gancho de
-  criar).
+  criar, pela mesma `ponta_da_branch`).
 - `ganchos/antes-da-acao.sh` -- o gancho de antes de cada ação
   (qualquer ação) -- ver
   [decisions/0050](<../decisions/0050-despachante-unico-por-evento-substitui-script-por-responsabilidade.md>).
@@ -130,14 +136,21 @@ checklist, do lado de fora (ver
   segurança de edição
   (ações `escrever`/`editar`, peças 2 a 7 e 10, pasta de estado nunca
   escrita pela IA,
-  incluindo `depende-de-escrita=` e citação que exige leitura),
+  incluindo `depende-de-escrita=` e citação que exige leitura; a peça 10
+  vale pelo lugar do arquivo, `fora_da_pasta_de_tarefa`), pasta de
+  tarefa no terminal (seção 2t: destino de redirecionamento fora dela;
+  no fim do gancho, o retrato do que está fora de commit nas outras
+  pastas de trabalho, `retrato_guardar` -- ver [decisions/0079](<../decisions/0079-pasta-de-tarefa-pelo-lugar-do-arquivo-e-pelo-efeito.md>)),
   higiene de commit (inclui arquivo que exige companheiro), regras de
   git/gh (reescrita de histórico e abertura de PR reconhecidas só no
   pedaço do comando que é de fato git/gh -- ver
   [decisions/0062](<../decisions/0062-reescrita-de-historico-reconhecida-so-no-pedaco-git-do-comando.md>);
   inclui os dois pontos que só aceitam
   `AUTORIZO-SOBRESCREVER-BRANCH-PROTEGIDA`, nunca `AUTORIZO-TRAVA` --
-  reescrever histórico ou commitar direto numa branch protegida),
+  reescrever histórico ou commitar direto numa branch protegida; o commit
+  direto é decidido por `commit_direto_em_branch_protegida`, a mesma
+  função do vigia `pre-commit`, e, com a frase valendo, anotado pra esse
+  vigia por `commit_direto_liberar` -- ver [decisions/0077](<../decisions/0077-commit-direto-barrado-tambem-pelo-vigia-do-git.md>)),
   revisão de PR (confere se a revisão de PR está em dia -- ver
   [decisions/0031](<../decisions/0031-revisao-de-pr-fica-desatualizada-e-fato-mecanico.md>)),
   gabaritos de commit e de PR declarados pelo projeto (peça 14: leitura
@@ -153,8 +166,11 @@ checklist, do lado de fora (ver
   assistente -- decisions/0067) e, depois da leitura de artefato
   `fluxo=sim`, a pergunta se precisa escrever ali (decisions/0073), log de comando declarado, marca de
   comando que exige algo na resposta (`tipo=exigido-apos-comando`,
-  decisions/0063) e lembrete de pós-merge declarado (`terminal`, cada
-  um com o próprio auto-portão).
+  decisions/0063), lembrete de pós-merge declarado (`terminal`, cada
+  um com o próprio auto-portão) e, por último, o que a ação de terminal
+  mudou fora de commit nas pastas de trabalho do projeto fora da pasta
+  de tarefa (`retrato_mudancas`), que para o trabalho até a pessoa
+  responder (seção 4).
 - `ganchos/lib/common.sh` -- funções compartilhadas (leitura da
   entrada pelo mapa do projeto, `entrada <dado>`, e saída de aviso no
   formato declarado, `saida_aviso`/`saida_perguntar`; pasta de estado
@@ -162,7 +178,11 @@ checklist, do lado de fora (ver
   de emoji e de esquema impuro, recorte de um comando de terminal nos
   pedaços que rodam como comando separado (decisions/0062), validade
   de uma leitura -- vale até a conversa ser resumida, nunca medida pela
-  conversa ([decisions/0068](<../decisions/0068-leitura-vale-ate-o-resumo-e-a-cadeia-e-julgada-a-cada-edicao.md>)) --, e a
+  conversa ([decisions/0068](<../decisions/0068-leitura-vale-ate-o-resumo-e-a-cadeia-e-julgada-a-cada-edicao.md>)) --,
+  pasta de estado sem bloquear (`pasta_de_estado`), pastas de trabalho
+  do projeto (`pastas_de_trabalho_do_projeto`, `pasta_de_trabalho_de`;
+  `dentro_do_projeto` por elas), assistente do módulo pela variável
+  `CONFORMIDADE_ASSISTENTE` (`assistente_pela_variavel`), e a
   ficha/síntese: um resumo compacto
   do estado atual da sessão -- "isto já foi lido/editado, há quantas
   ações" -- mantido incrementalmente, pra checagens não precisarem
@@ -206,11 +226,10 @@ checklist, do lado de fora (ver
   declaração, pelo git), pra checar branch protegida (peça 8) e achar o começo da
   tarefa (decisions/0064) -- sem chamar `read_input`/`entrada`, que
   dependem de `jq` e da entrada da ferramenta, que esses vigias nunca
-  recebem. `scripts/hooks/commit-msg`
-  lê a mesma declaração de peça 5 (`padrao:`) com parser próprio, em
-  POSIX/bash puro, sem dar `source` nos dois arquivos acima (dependem
-  de `jq`, que
-  este vigia nativo do git não garante disponível). Sintaxe completa de
+  recebem. `scripts/hooks/commit-msg` também: lê a peça 5 pela
+  biblioteca (`padrao_checar`, `padrao_checar_linhas`), sem leitor
+  próprio; só o julgamento do commit usa `jq` (ver
+  [decisions/0076](<../decisions/0076-vigia-da-mensagem-de-commit-usa-a-biblioteca.md>)). Sintaxe completa de
   cada peça e o mapeamento item a item com o código anterior: ver
   `COMO-USAR.md` e [decisions/0039](<../decisions/0039-marcador-dedicado-descobre-arquivo-de-instrucoes-do-hospedeiro.md>)
   a [decisions/0049](<../decisions/0049-commit-msg-nativo-generalizado-exceto-estrutura-de-bullets.md>).
@@ -220,7 +239,12 @@ checklist, do lado de fora (ver
   `pre-commit` compara a versão de cada documento com o começo da
   própria tarefa, nunca com o último commit -- um documento sobe de
   versão uma vez por tarefa (ver
-  [decisions/0064](<../decisions/0064-versao-sobe-uma-vez-por-tarefa.md>)).
+  [decisions/0064](<../decisions/0064-versao-sobe-uma-vez-por-tarefa.md>)) --, e barra
+  commit direto em branch protegida, salvo o que a frase da pessoa
+  liberou pela IA (`commit_direto_liberado`). `commit-msg` confere a
+  mensagem como o git vai gravar e, com `juiz:`, chama o juiz no commit.
+  Cherry-pick e revert sem conflito, `am` e `merge --ff-only` não passam
+  por `pre-commit` nem `commit-msg`.
 - `scripts/cadeia.sh` -- imprime, pela declaração do projeto, a cadeia
   do fluxo de um arquivo (`artefato_cadeia`, `lib/convencao.sh`): o
   comando que o juiz roda (`contexto=cadeia`, peça 13) pra saber quais
@@ -231,8 +255,9 @@ checklist, do lado de fora (ver
   pasta; branch de integração,
   arquivos da tarefa, começo da tarefa, artefatos, sincronias, portões,
   padrões, julgamentos, dados da entrada, formato da resposta do juiz,
-  arquivo de declaração, pasta de estado), mais o registro de que a
-  revisão de PR rodou.
+  arquivo de declaração, pasta de estado, texto de chamada do juiz pro
+  momento -- `chamada-do-juiz`, de qualquer pasta), mais o registro de
+  que a revisão de PR rodou.
 - `scripts/instalar.sh` -- liga o módulo a um projeto, um comando só,
   rodado da raiz do projeto: escreve só na configuração do git do
   projeto (`conformidade.declaracoes` e `core.hooksPath` apontando pra
@@ -275,7 +300,8 @@ checklist, do lado de fora (ver
   [decisions/0065](<../decisions/0065-revisores-enxergam-o-trabalho-ainda-nao-salvo.md>).
   `juiz.md` -- julga uma edição, um commit ou uma resposta contra as
   perguntas declaradas (peça 13) e responde no formato declarado (peça
-  12). `revisar-pr.md` -- o procedimento que chama os quatro
+  12); no commit, também chamado pelo vigia do git (`juiz:`), com dados
+  de origem `vigia-do-git`. `revisar-pr.md` -- o procedimento que chama os quatro
   revisores acima de uma vez, em paralelo, e registra que a revisão
   rodou. Cada revisor também pode ser chamado sozinho.
 - `regras-proprias.md` -- declaração das regras do próprio
@@ -303,3 +329,4 @@ checklist, do lado de fora (ver
 | 0.17.0 | 21-12-2026 | Reescrita de histórico e abertura de PR reconhecidas só no pedaço git/gh do comando; entrega no comando de abrir PR, com pasta limpa e etiqueta exigida na resposta (`tipo=exigido-apos-comando`); `pre-commit` compara a versão com o começo da tarefa; funções da própria tarefa e cadeia do fluxo (`scripts/cadeia.sh`) em `lib/convencao.sh`; o projeto chama o módulo, nada copiado, e o módulo não conhece ferramenta de IA nenhuma -- ganchos em `ganchos/` com nome de momento, assistentes em texto puro em `assistentes/`, entrada lida e saída embrulhada pelo bloco `chamada` do projeto (peça 12), arquivo de declaração pela configuração do git, `scripts/consulta.sh` pros assistentes, juiz das perguntas declaradas (peça 13), padrões sobre o nome da ação, pasta de estado protegida, nada em pasta de ferramenta de IA, declaração e estado lidos da pasta principal do repositório, sem atalho nem cópia em cada worktree; sem `session_start_sync_modulo.sh`; modelo de PR do módulo como padrão; assistente só lendo passa pelas travas de leitura; leitura vale até a conversa ser resumida; vigias do git acham a biblioteca pela própria pasta. | Resolução de [decisions/0062](<../decisions/0062-reescrita-de-historico-reconhecida-so-no-pedaco-git-do-comando.md>) a [decisions/0069](<../decisions/0069-vigias-do-git-acham-a-biblioteca-pela-propria-pasta.md>) |
 | 0.18.0 | 21-12-2026 | `lib/convencao.sh` com catorze peças: gabaritos de texto por momento (mensagem de commit, corpo de PR), declarados pelo projeto; a checagem do corpo do PR deixa de ter caminho e formato de modelo fixos, e o modelo de PR do módulo sai. | Resolução de [decisions/0070](<../decisions/0070-gabaritos-de-commit-e-de-pr-declarados-pelo-projeto.md>) |
 | 0.19.0 | 27-12-2026 | Assistente do módulo só com ação da lista `pode:` do arquivo dele (`antes-da-acao.sh`, seção 0a, antes dos padrões do projeto; `assistente_permite` e funções de caminho e de comando em `lib/common.sh`); liberação dos scripts de consulta na leitura obrigatória só pros scripts do módulo, tirados das listas; instruções de cada assistente pela consulta `instrucoes <nome>` de `scripts/consulta.sh`; `AUTORIZO-TRAVA` presa à trava e à ação (`trava_liberada`, `block_absoluto`, `lib/common.sh`); pergunta de `fluxo=sim` depois da leitura, em `depois-da-acao.sh`; quatro formas de bloqueio, pelo que aceitam e por quem resolve, e marca de bloqueio sem resposta (seção 00); peça 15, comandos permitidos no terminal (seção 0t); peça 16 e seção 0p, regras protegidas e conferências do git. | Resolução de [decisions/0072](<../decisions/0072-assistente-do-modulo-so-faz-o-que-declara.md>), [decisions/0073](<../decisions/0073-liberacao-presa-a-trava-e-a-uma-acao.md>), [decisions/0074](<../decisions/0074-bloqueio-sem-resposta-e-comandos-permitidos.md>) e [decisions/0075](<../decisions/0075-regras-protegidas-e-conferencias-do-git.md>) |
+| 0.20.0 | 28-12-2026 | `commit-msg` pela biblioteca, sem leitor próprio (`padrao_checar_linhas`); `pre-commit` barra commit direto em branch protegida (`commit_direto_em_branch_protegida`, liberação presa ao commit da IA por `commit_direto_liberar`/`commit_direto_liberado`); remoto sem nome fixo e ponta da branch de integração (`remoto_da_branch`, `ponta_da_branch`); pasta de tarefa pelo lugar do arquivo, pelo redirecionamento (seção 2t) e pelo efeito (retrato, seção 4 de `depois-da-acao.sh`); juiz do commit pelo vigia do git (`juiz:`, `juiz_chamada`, consulta `chamada-do-juiz`) e assistente do módulo pela variável `CONFORMIDADE_ASSISTENTE`. | Resolução de [decisions/0076](<../decisions/0076-vigia-da-mensagem-de-commit-usa-a-biblioteca.md>) a [decisions/0080](<../decisions/0080-vigia-do-git-julga-o-commit-pelo-comando-do-juiz.md>) |

@@ -4,6 +4,17 @@
 
 Ferramentas de apoio ao repositório onde este projeto está instalado.
 
+## Mensagem de commit e commit direto
+
+`hooks/commit-msg` confere a mensagem de cada commit pelos padrões que o
+projeto declara (peça 5 de `COMO-USAR.md`) e, com o comando do juiz
+declarado (`juiz:`, peça 12), as perguntas de julgamento do commit (peça
+13). `hooks/pre-commit` barra commit direto numa branch protegida (peça
+8): ela só recebe conteúdo por `merge --no-ff`.
+
+`consulta.sh chamada-do-juiz <momento>` mostra o texto que chama o juiz
+do módulo, pra ligar o verificador da ferramenta de IA.
+
 ## Verificação de versão
 
 `hooks/pre-commit` avisa, antes de um commit acontecer, quando um

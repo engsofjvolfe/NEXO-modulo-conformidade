@@ -4,8 +4,8 @@
 |---|---|
 | Módulo | Conformidade |
 | Documento | Handoff |
-| Versão | 0.39.0 |
-| Data | 27-12-2026 |
+| Versão | 0.40.0 |
+| Data | 28-12-2026 |
 | Licença | Todos os direitos reservados — ver [LICENSE](../LICENSE) |
 
 > Resumo curto de "onde este módulo está" e "o que fazer a seguir" nele.
@@ -214,7 +214,7 @@
   mudança.
 - [decisions/0049-commit-msg-nativo-generalizado-exceto-estrutura-de-bullets.md](<../decisions/0049-commit-msg-nativo-generalizado-exceto-estrutura-de-bullets.md>) —
   `scripts/hooks/commit-msg` lê a mesma declaração de `padrao:`, com
-  parser POSIX próprio.
+  parser POSIX próprio (substituído por decisions/0076).
 - [findings.md](findings.md) — achado novo: chave de frescor por
   `basename` vazava entre escopos diferentes, corrigida junto com o
   motor de artefatos.
@@ -313,6 +313,18 @@
   permitidos no terminal.
 - [decisions/0075-regras-protegidas-e-conferencias-do-git.md](<../decisions/0075-regras-protegidas-e-conferencias-do-git.md>) —
   a IA nunca mexe nas próprias regras nem pula as conferências do git.
+- [decisions/0076-vigia-da-mensagem-de-commit-usa-a-biblioteca.md](<../decisions/0076-vigia-da-mensagem-de-commit-usa-a-biblioteca.md>) —
+  o vigia da mensagem de commit usa a biblioteca e confere a mensagem
+  que o git grava.
+- [decisions/0077-commit-direto-barrado-tambem-pelo-vigia-do-git.md](<../decisions/0077-commit-direto-barrado-tambem-pelo-vigia-do-git.md>) —
+  commit direto em branch protegida barrado também pelo vigia do git.
+- [decisions/0078-projeto-novo-comeca-dentro-das-regras-sem-remoto-fixo.md](<../decisions/0078-projeto-novo-comeca-dentro-das-regras-sem-remoto-fixo.md>) —
+  projeto novo começa dentro das regras, sem nome de remoto fixo.
+- [decisions/0079-pasta-de-tarefa-pelo-lugar-do-arquivo-e-pelo-efeito.md](<../decisions/0079-pasta-de-tarefa-pelo-lugar-do-arquivo-e-pelo-efeito.md>) —
+  a pasta de tarefa vale pelo lugar do arquivo e pelo efeito do comando.
+- [decisions/0080-vigia-do-git-julga-o-commit-pelo-comando-do-juiz.md](<../decisions/0080-vigia-do-git-julga-o-commit-pelo-comando-do-juiz.md>) —
+  o vigia do git julga o commit pelo comando do juiz que o projeto
+  declara.
 - [MANUAL.md](<../MANUAL.md>) — passo a passo curto pra ligar o
   módulo a qualquer projeto e qualquer ferramenta de IA.
 - [findings.md](findings.md) — achados confirmados até agora.
@@ -378,3 +390,4 @@ controle de versão; ver
 | 0.37.0 | 21-12-2026 | Acrescentado ponteiro para decisions/0070. | Resolução de [decisions/0070](<../decisions/0070-gabaritos-de-commit-e-de-pr-declarados-pelo-projeto.md>) |
 | 0.38.0 | 21-12-2026 | Acrescentado ponteiro para decisions/0071. | Resolução de [decisions/0071](<../decisions/0071-assistentes-chamam-os-scripts-do-modulo-pelo-caminho.md>) |
 | 0.39.0 | 27-12-2026 | Acrescentados ponteiros para decisions/0072, 0073, 0074 e 0075. | Resolução de [decisions/0072](<../decisions/0072-assistente-do-modulo-so-faz-o-que-declara.md>), [decisions/0073](<../decisions/0073-liberacao-presa-a-trava-e-a-uma-acao.md>), [decisions/0074](<../decisions/0074-bloqueio-sem-resposta-e-comandos-permitidos.md>) e [decisions/0075](<../decisions/0075-regras-protegidas-e-conferencias-do-git.md>) |
+| 0.40.0 | 28-12-2026 | Acrescentados ponteiros para decisions/0076 a 0080; ponteiro de decisions/0049 marcado como substituído. | Resolução de [decisions/0076](<../decisions/0076-vigia-da-mensagem-de-commit-usa-a-biblioteca.md>) a [decisions/0080](<../decisions/0080-vigia-do-git-julga-o-commit-pelo-comando-do-juiz.md>) |

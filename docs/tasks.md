@@ -4,8 +4,8 @@
 |---|---|
 | Módulo | Conformidade |
 | Documento | Tasks |
-| Versão | 0.37.0 |
-| Data | 27-12-2026 |
+| Versão | 0.38.0 |
+| Data | 28-12-2026 |
 | Licença | Todos os direitos reservados — ver [LICENSE](../LICENSE) |
 
 > Lista mutável de pendências só deste módulo. Lida depois de
@@ -31,6 +31,54 @@
 - [Controle de versão](#controle-de-versão)
 
 ## Em aberto
+
+- [ ] **Confirmar ao vivo, numa sessão real, o vigia da mensagem de commit pela biblioteca (decisions/0076).**
+
+      *Resumo simples:* em 28-12-2026, testado só num projeto de teste.
+
+      *Detalhe técnico:* num projeto hospedeiro, depois de a pasta do módulo que ele chama ter o código novo: commit feito no terminal com emoji no título ou no corpo é barrado citando o padrão; texto corrido na linha 2 é barrado; commit com editor e `-v` passa sem contar o modelo comentado. Ver [decisions/0076](<../decisions/0076-vigia-da-mensagem-de-commit-usa-a-biblioteca.md>).
+
+- [ ] **Confirmar ao vivo o commit direto barrado pelo vigia do git e a liberação presa ao commit da IA (decisions/0077).**
+
+      *Resumo simples:* em 28-12-2026, testado só num projeto de teste.
+
+      *Detalhe técnico:* commit pelo terminal na branch estável e na de integração barrado; `merge --no-ff` passa; com `AUTORIZO-SOBRESCREVER-BRANCH-PROTEGIDA` escrita pela pessoa, o commit direto que a IA faz passa uma vez, com a linha `vigia do git:pre-commit` em `overrides.log`, e um commit feito fora da IA continua barrado. Ver [decisions/0077](<../decisions/0077-commit-direto-barrado-tambem-pelo-vigia-do-git.md>).
+
+- [ ] **Confirmar ao vivo o começo de um projeto novo (decisions/0078).**
+
+      *Resumo simples:* em 28-12-2026, testado só num projeto de teste.
+
+      *Detalhe técnico:* primeiro commit na branch estável sem frase, pela IA e pelo git; pedir pasta de tarefa antes dele recusa com o caminho; pasta sem remoto, com remoto sem a branch de integração e com remoto de outro nome. Ver [decisions/0078](<../decisions/0078-projeto-novo-comeca-dentro-das-regras-sem-remoto-fixo.md>).
+
+- [ ] **Confirmar ao vivo a pasta de tarefa pelo lugar do arquivo e pelo efeito (decisions/0079).**
+
+      *Resumo simples:* em 28-12-2026, testado só num projeto de teste.
+
+      *Detalhe técnico:* dentro de uma pasta de tarefa, escrever na pasta principal ou noutra worktree barra e em `/tmp` passa; redirecionamento pra fora barra antes; `git restore`, `cp` ou `sed -i` noutra pasta de trabalho param o trabalho até a pessoa responder; o tempo a mais por comando num projeto real. Ver [decisions/0079](<../decisions/0079-pasta-de-tarefa-pelo-lugar-do-arquivo-e-pelo-efeito.md>).
+
+- [ ] **Confirmar ao vivo o julgamento do commit pelo vigia do git (decisions/0080).**
+
+      *Resumo simples:* em 28-12-2026, testado só com um comando-juiz inventado.
+
+      *Detalhe técnico:* com `juiz:` declarado e a ferramenta real do projeto: commit no terminal com mensagem em outro idioma é barrado com o motivo do juiz; a ferramenta aberta pelo comando trata o juiz como assistente do módulo; o tempo que o commit passa a esperar. Ver [decisions/0080](<../decisions/0080-vigia-do-git-julga-o-commit-pelo-comando-do-juiz.md>).
+
+- [ ] **Avaliar vigia pras operações que gravam commit sem passar por `pre-commit` nem `commit-msg`.**
+
+      *Resumo simples:* cherry-pick e revert sem conflito, `am`, `merge --ff-only` e `pull --ff-only` gravam commit direto em branch protegida sem vigia e sem padrões nem julgamento da mensagem.
+
+      *Detalhe técnico:* ver [pitfalls.md](<pitfalls.md#2026-12-28-operacoes-do-git-que-gravam-commit-sem-pre-commit>), [decisions/0077](<../decisions/0077-commit-direto-barrado-tambem-pelo-vigia-do-git.md>) e [decisions/0080](<../decisions/0080-vigia-do-git-julga-o-commit-pelo-comando-do-juiz.md>). Nenhum vigia novo em 28-12-2026.
+
+- [ ] **Avaliar `core.commentChar=auto` e a isenção de mesclagem por título no vigia da mensagem.**
+
+      *Resumo simples:* com `auto`, o vigia só enxerga `#` e pode barrar por engano; a forma do corpo isenta mesclagem só pelos títulos "Merge branch" e "Merge pull request".
+
+      *Detalhe técnico:* `MERGE_HEAD` (`mesclagem_em_andamento`), já usado pelo julgamento, seria o sinal do git pra isenção. Ver [decisions/0076](<../decisions/0076-vigia-da-mensagem-de-commit-usa-a-biblioteca.md>).
+
+- [ ] **Avaliar o custo do vigia da mensagem.**
+
+      *Resumo simples:* cerca de 263 ms por commit, contra 117 ms antes, medido com a máquina ocupada.
+
+      *Detalhe técnico:* cada função da biblioteca relê o bloco de padrões. Ver [decisions/0076](<../decisions/0076-vigia-da-mensagem-de-commit-usa-a-biblioteca.md>).
 
 - [ ] **Confirmar ao vivo, numa sessão real, as regras protegidas e as
       conferências do git (decisions/0075).**
@@ -828,3 +876,4 @@
 | 0.35.0 | 21-12-2026 | Pendência nova: confirmação ao vivo da peça 14 (gabaritos de commit e de PR). | Resolução de [decisions/0070](<../decisions/0070-gabaritos-de-commit-e-de-pr-declarados-pelo-projeto.md>) |
 | 0.36.0 | 21-12-2026 | Pendência nova: confirmação ao vivo, em modo automático, do juiz chamando os scripts do módulo pelo caminho. | Resolução de [decisions/0071](<../decisions/0071-assistentes-chamam-os-scripts-do-modulo-pelo-caminho.md>) |
 | 0.37.0 | 27-12-2026 | Quatro pendências novas: confirmação ao vivo de cada assistente do módulo fazendo só o que a lista `pode:` dele declara; confirmação ao vivo da liberação presa à trava e do lembrete de `fluxo=sim`; confirmação ao vivo do bloqueio sem resposta e da lista de comandos permitidos; confirmação ao vivo das regras protegidas e das conferências do git. | Resolução de [decisions/0072](<../decisions/0072-assistente-do-modulo-so-faz-o-que-declara.md>), [decisions/0073](<../decisions/0073-liberacao-presa-a-trava-e-a-uma-acao.md>), [decisions/0074](<../decisions/0074-bloqueio-sem-resposta-e-comandos-permitidos.md>) e [decisions/0075](<../decisions/0075-regras-protegidas-e-conferencias-do-git.md>) |
+| 0.38.0 | 28-12-2026 | Cinco pendências novas de confirmação ao vivo e três de avaliação: operações do git que gravam commit sem vigia; caractere de comentário automático e isenção de mesclagem por título; custo do vigia da mensagem. | Resolução de [decisions/0076](<../decisions/0076-vigia-da-mensagem-de-commit-usa-a-biblioteca.md>) a [decisions/0080](<../decisions/0080-vigia-do-git-julga-o-commit-pelo-comando-do-juiz.md>) |

@@ -1,6 +1,6 @@
 ---
 name: juiz
-description: Julga uma ação da IA (escrita ou edição de arquivo, commit, ou resposta final) contra as perguntas de julgamento que o projeto declarou, e devolve aprovado ou bloqueado, com o motivo.
+description: Julga uma escrita ou edição de arquivo da IA, um commit (da IA ou de quem for, quando o vigia do git chama) ou a resposta final da IA contra as perguntas de julgamento que o projeto declarou, e devolve aprovado ou bloqueado, com o motivo.
 pode:
   - ler
   - rodar <modulo>/scripts/consulta.sh instrucoes juiz
@@ -26,10 +26,15 @@ uma palavra que não começa com `-`), um por vez, sem `bash` na frente.
 1. Formato da resposta: `<modulo>/scripts/consulta.sh
    formato-do-julgamento`. A resposta final é uma das duas formas, mais
    nada.
-2. Dados da ação: `<modulo>/scripts/consulta.sh campos` mostra
-   onde fica cada um na entrada recebida. `edicao`: `arquivo` e o texto
-   novo (`conteudo-novo` ou `trecho-novo`); `commit`: `comando` (não
-   sendo commit, aprove); `resposta`: `ultima-resposta`.
+2. Dados da ação. Com `"origem": "vigia-do-git"` nos dados, quem te
+   chama é o próprio git, num commit de verdade: os dados já vêm com o
+   nome do módulo -- `mensagem` é a mensagem do commit, como o git vai
+   gravar --, e os arquivos do commit saem de
+   `git diff --cached --name-only`. Senão,
+   `<modulo>/scripts/consulta.sh campos` mostra onde fica cada um na
+   entrada recebida. `edicao`: `arquivo` e o texto novo
+   (`conteudo-novo` ou `trecho-novo`); `commit`: `comando` (não sendo
+   commit, aprove); `resposta`: `ultima-resposta`.
 3. Perguntas: `<modulo>/scripts/consulta.sh julgamentos <momento>
    <arquivo>` (`<arquivo>` só em `edicao`). Nenhuma: aprove.
 4. Contexto, só se a pergunta pedir:

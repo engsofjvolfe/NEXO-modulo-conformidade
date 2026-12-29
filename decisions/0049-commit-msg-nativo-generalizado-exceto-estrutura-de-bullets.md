@@ -12,7 +12,7 @@ forma estrutural com um único consumidor.
 
 ## Status
 
-Aceito.
+Substituído pelo [ADR-0076](<0076-vigia-da-mensagem-de-commit-usa-a-biblioteca.md>).
 
 ## Contexto
 

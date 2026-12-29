@@ -51,6 +51,9 @@ outro caminho. O que só a pessoa resolve (portão, branch protegida,
 padrão do projeto sem `resolve=ia`) para o trabalho: nenhuma ação
 passa até a próxima mensagem dela (ver
 [decisions/0074](<decisions/0074-bloqueio-sem-resposta-e-comandos-permitidos.md>)).
+O mesmo vale depois de um comando de terminal que já mudou arquivo do
+projeto fora da pasta de tarefa: a ação rodou, e só a pessoa decide se
+desfaz ou mantém (peça 10).
 
 Os **assistentes** (`assistentes/*.md`: o juiz, a revisão de PR e os
 quatro revisores que ela chama, o fiscal de meio de tarefa) são instruções em
@@ -64,6 +67,11 @@ ou por ele ter pedido as próprias instruções pela consulta, barra o
 resto e, com `saida: permitir` declarado, aprova o que está na lista
 (ver
 [decisions/0072](<decisions/0072-assistente-do-modulo-so-faz-o-que-declara.md>)).
+Quando o próprio módulo chama um assistente fora da ferramenta (o vigia
+do git chama assim o juiz, peça 13), ele põe a variável
+`CONFORMIDADE_ASSISTENTE` com o nome dele; os ganchos que a ferramenta
+aberta rodar tratam quem age como esse assistente, e nenhuma frase vale
+na sessão dele.
 
 Atualizar o módulo (puxar uma versão nova do repositório dele) passa a
 valer sozinho, porque o projeto chama a pasta do módulo. Mover a pasta
@@ -101,7 +109,9 @@ projeto, e cada peça exige a própria declaração explícita.
   termo técnico sem explicação, conteúdo repetido entre documentos)
   nunca vira script: o projeto declara a pergunta (peça 13) e liga, na
   própria ferramenta de IA, o juiz do módulo (`assistentes/juiz.md`)
-  em cada momento (edição, commit, resposta). O juiz lê as perguntas
+  nos momentos de edição e de resposta. No commit, o projeto declara o
+  comando que roda o juiz (`juiz:`, peça 12) e quem chama é o vigia do
+  git, pra todo commit, feito pela IA ou não. O juiz lê as perguntas
   que valem, junta o contexto (o que a tarefa já fez; a cadeia do
   fluxo, por `scripts/cadeia.sh` -- ver
   [decisions/0068](<decisions/0068-leitura-vale-ate-o-resumo-e-a-cadeia-e-julgada-a-cada-edicao.md>))
@@ -213,10 +223,14 @@ padrao: <id> tipo=exigido-se gatilho=<regex> valor=<regex> superficie=<lista> [c
 - `superficie=` -- vocabulário fixo: `edicao` (fragmento novo da
   própria edição), `edicao-nao-versionado` (idem, só em arquivo ainda
   sem nenhum commit), `commit-mensagem` (texto do comando
-  `git commit`), `commit-diff` (conteúdo de cada arquivo staged batendo
+  `git commit`; no vigia do git, a mensagem inteira como o git vai
+  gravar, cortada na linha de tesoura do `git commit -v`, com as linhas
+  de comentário), `commit-diff` (conteúdo de cada arquivo staged batendo
   com `caminho=`), `commit-diff-novo` (idem, só arquivo novo no
-  commit), `commit-titulo` e `commit-corpo-linha` (só o gancho nativo
-  do git: primeira linha da mensagem; cada linha do corpo),
+  commit), `commit-titulo` e `commit-corpo-linha` (só o vigia do git:
+  a primeira linha não vazia sem comentário; cada linha depois dela, a
+  partir da segunda, sem comentário -- os comentários saem pelo próprio
+  git, pelo caractere de `core.commentChar`),
   `esquema-embutido` (bloco de esquema cercado por acento grave
   triplo, linguagem `yaml` ou `json`, parametrizado por `valor=`),
   `comando` (texto de um comando de terminal), `acao` (nome da ação
@@ -229,7 +243,11 @@ padrao: <id> tipo=exigido-se gatilho=<regex> valor=<regex> superficie=<lista> [c
   `motivo="<texto>"` (mensagem mostrada), `acao=perguntar` (só em
   `comando` e `acao`: pergunta à pessoa em vez de bloquear), `ate=<regex>` (só
   em `commit-corpo-linha`: para de checar a partir da linha que bate),
-  `ignorar-maiusculas=sim`.
+  `ignorar-maiusculas=sim` (vale também pro `ate=`).
+- No vigia do git (`scripts/hooks/commit-msg`) valem todos os tipos e
+  valores especiais da peça; a recusa usa o `motivo=` e cita a linha do
+  corpo que viola. Ali o padrão é só veredito, sem `AUTORIZO-TRAVA`. Ver
+  [decisions/0076](<decisions/0076-vigia-da-mensagem-de-commit-usa-a-biblioteca.md>).
 - Valores especiais de `valor=`: `@emoji` (qualquer emoji) e
   `@git-status-limpo` (em `tipo=exigido-se`: nada fora de commit no
   repositório da pasta onde o comando ou a resposta roda).
@@ -319,19 +337,27 @@ branch-protegida: <nome> [papel=integracao|estavel]
   reconhecidos só no pedaço git do comando, ver
   [decisions/0062](<decisions/0062-reescrita-de-historico-reconhecida-so-no-pedaco-git-do-comando.md>)), nunca recebe
   commit direto -- só `merge --no-ff`. Vale também fora da ferramenta de
-  IA, nos vigias nativos do git (`scripts/hooks/pre-push`, `pre-rebase`).
+  IA, nos vigias nativos do git: `pre-push` e `pre-rebase` (reescrita) e
+  `pre-commit` (commit direto, decidido pelo estado do git: branch atual
+  protegida, já com commit, sem mesclagem em andamento -- ver
+  [decisions/0077](<decisions/0077-commit-direto-barrado-tambem-pelo-vigia-do-git.md>)). O primeiro commit de um repositório passa: sem
+  ele, um projeto novo não começa (ver [decisions/0078](<decisions/0078-projeto-novo-comeca-dentro-das-regras-sem-remoto-fixo.md>)).
 - `papel=integracao` -- a branch onde todo trabalho de tarefa se
   acumula. Acrescenta: merge nela sempre usa `--no-ff`; mesclar exige
   PR já existente (aberto, fechado ou mesclado) com origem na branch
-  trazida; `git worktree add` a partir dela usa `origin/<nome>` em vez
-  da ref local (evita worktree nascer atrasada). É também a referência
+  trazida; `git worktree add` a partir dela usa a cópia do remoto dela
+  em vez da ref local (evita worktree nascer atrasada) -- o remoto
+  configurado na própria branch, senão o único remoto que tem cópia dela,
+  senão o único remoto do repositório; sem remoto, a ref local é a única
+  cópia e nada barra. Nenhum nome de remoto fixo. É também a referência
   do começo de cada tarefa: a trava de versão (`scripts/hooks/pre-commit`)
   pede uma subida de versão por documento por tarefa, nunca por commit,
   e os revisores (`assistentes/revisar-pr.md`) comparam a partir dela, enxergando o
   que ainda não foi pro commit (ver
   [decisions/0064](<decisions/0064-versao-sobe-uma-vez-por-tarefa.md>) e
   [decisions/0065](<decisions/0065-revisores-enxergam-o-trabalho-ainda-nao-salvo.md>)).
-  Sem nenhuma declarada, os dois usam a branch padrão do remoto.
+  Sem nenhuma declarada, os dois usam a branch padrão do remoto,
+  escolhido pelo mesmo critério.
 - `papel=estavel` -- a branch que só recebe da branch de integração,
   por decisão consciente separada (nunca automática). Acrescenta:
   nunca é base direta de PR.
@@ -341,7 +367,11 @@ branch-protegida: <nome> [papel=integracao|estavel]
   é `AUTORIZO-SOBRESCREVER-BRANCH-PROTEGIDA: <motivo real>` -- nunca
   `AUTORIZO-TRAVA` (grave demais pra frase genérica). O projeto pode
   declarar outra frase aceita, no mesmo bloco:
-  `frase-sobrescrever: <FRASE>`.
+  `frase-sobrescrever: <FRASE>`. No vigia do git, a frase libera o
+  commit direto que a IA foi fazer naquela sessão, uma vez: o lado da IA
+  anota a branch e o commit em que ela está, e o `pre-commit` aceita só
+  esse commit, registrando em `overrides.log`. Commit direto feito fora
+  da IA é decisão da pessoa, por conta própria.
 - Regras de fluxo de git opcionais, no mesmo bloco:
   `pr-exige-revisao: sim` (abrir PR exige a revisão de PR,
   `assistentes/revisar-pr.md`, registrada depois da última edição) e
@@ -379,9 +409,23 @@ worktree: antes-de-remover se-existir=<caminho-dentro-da-worktree> comando="<com
 ```
 
 - `pasta` -- onde `criar-pasta-de-tarefa.sh` cria cada worktree. Sem
-  ela, o gancho de criar recusa.
-- `obrigatoria` -- escrever arquivo ou trocar de branch só dentro de
-  uma pasta cujo caminho bate com o glob.
+  ela, o gancho de criar recusa. A worktree nasce da ponta da branch de
+  integração: a cópia do remoto, buscada na hora, quando a branch existe
+  lá; senão, a local. Sem de onde nascer, o gancho recusa dizendo o
+  caminho dentro das regras: repositório sem commit (o primeiro commit,
+  depois a branch de integração a partir dele), branch de integração
+  inexistente (como criá-la e enviá-la), remoto que não responde. Nunca
+  cria commit nem branch sozinho (ver [decisions/0078](<decisions/0078-projeto-novo-comeca-dentro-das-regras-sem-remoto-fixo.md>)).
+- `obrigatoria` -- a sessão está numa pasta de tarefa quando a pasta
+  atual bate com o glob. Arquivo do projeto (da pasta principal ou de
+  qualquer worktree dele) só se escreve dentro da pasta de tarefa da
+  sessão: pela ação de escrever ou editar e por redirecionamento no
+  terminal, barrados antes (a IA resolve escrevendo dentro dela); e
+  qualquer outro jeito de escrever pelo terminal é visto depois do
+  comando, pelo que mudou fora de commit nas outras pastas de trabalho,
+  e para o trabalho até a pessoa responder. Arquivo fora do projeto (ex.:
+  `/tmp`) não é desta regra. Trocar de branch, só dentro de uma pasta que
+  bate com o glob. Ver [decisions/0079](<decisions/0079-pasta-de-tarefa-pelo-lugar-do-arquivo-e-pelo-efeito.md>).
 - `antes-de-remover` -- ao remover uma worktree, se o arquivo existir
   dentro dela, roda o comando na pasta desse arquivo.
 
@@ -407,6 +451,7 @@ estado: <pasta, relativa à pasta principal do repositório, onde o módulo guar
 campo: <nome do dado> <expressão jq que acha esse dado na entrada que a ferramenta entrega>
 acao: <tipo de ação> <nome da ação na ferramenta>[ <outro nome>...]
 saida: <momento> <expressão jq que monta a saída, usando $texto>
+juiz: <comando que roda o juiz do módulo fora da ferramenta>
 <!-- conformidade-chamada-fim -->
 ```
 
@@ -445,6 +490,14 @@ saída de ferramenta nenhuma.
   `julgamento-bloqueado` (resposta do juiz, peça 13). Sem formato
   declarado, o aviso sai como texto puro, `perguntar` vira bloqueio e
   o juiz responde `aprovado` ou `bloqueado: <motivo>`.
+- `juiz:` -- opcional; uma linha de shell, rodada por `bash -c` na
+  pasta de trabalho, que recebe na entrada padrão o texto de chamada do
+  juiz (`scripts/consulta.sh chamada-do-juiz commit`) com os dados entre
+  `<dados>` e `</dados>`, e devolve na saída padrão a resposta final do
+  juiz. Recebe no ambiente `CONFORMIDADE_PROJETO` e
+  `CONFORMIDADE_ASSISTENTE=juiz`. O módulo não sabe que ferramenta o
+  comando abre; limite de tempo, se o projeto quiser, vai no próprio
+  comando. Ver [decisions/0080](<decisions/0080-vigia-do-git-julga-o-commit-pelo-comando-do-juiz.md>).
 - A pasta de estado só é escrita pelo módulo: escrita ou edição da IA
   dentro dela é sempre barrada.
 
@@ -460,7 +513,15 @@ julgamento: <id> momento=<edicao|commit|resposta>[,...] pergunta="<texto; respos
   módulo (`assistentes/juiz.md`), que o projeto liga na própria
   ferramenta de IA em cada momento: `edicao` (texto novo de uma
   escrita ou edição), `commit` (mensagem e arquivos do commit),
-  `resposta` (texto final da resposta da IA).
+  `resposta` (texto final da resposta da IA). O texto que chama o juiz
+  é o de `scripts/consulta.sh chamada-do-juiz <momento>`.
+- No `commit`, com `juiz:` declarado (peça 12), quem chama o juiz é o
+  vigia do git (`scripts/hooks/commit-msg`), depois dos padrões, pra
+  todo commit -- quem reconhece o commit é o próprio git. O commit que
+  termina uma mesclagem não é julgado. Resposta que não é a de aprovado,
+  ou juiz que não responde, barra o commit. Ligar o verificador da
+  ferramenta no commit deixa de ser preciso: ele pode receber comando
+  que não é commit (o juiz aprova sem julgar). Ver [decisions/0080](<decisions/0080-vigia-do-git-julga-o-commit-pelo-comando-do-juiz.md>).
 - `caminho=`/`exceto-caminho=` -- onde a pergunta vale, relativo à
   raiz da pasta de trabalho.
 - `contexto=tarefa` -- o juiz olha o que a tarefa já fez (git, desde o
@@ -515,7 +576,8 @@ permitido: <forma>
   `then`, `do`, `for`, `done`, `fi` e parecidas) não contam.
 - Nenhum pedaço escreve arquivo do projeto por redirecionamento:
   escrever arquivo do projeto é ação de edição, com as travas dela.
-  Fora do projeto (por exemplo, `/tmp`), passa.
+  Fora do projeto (por exemplo, `/tmp`), passa. "Do projeto" é qualquer
+  pasta de trabalho do repositório: a principal ou qualquer worktree.
 - Vale pra sessão principal e pra assistente do projeto; assistente do
   módulo segue a própria lista `pode:`. Comando fora da lista é
   barrado (liberável com `AUTORIZO-TRAVA`); a IA tenta com um da lista.

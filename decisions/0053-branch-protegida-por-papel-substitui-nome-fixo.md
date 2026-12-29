@@ -105,3 +105,9 @@ opinião, não estrutura).
   generalizados em decisions/0051) não precisaram de mudança nova --
   já descobrem convenção em tempo de execução, incluindo o que peça 8
   declarar.
+
+## Nota de acompanhamento, 28-12-2026
+
+*Em resumo:* o commit direto é barrado também pelo vigia do git `pre-commit`; a cópia do remoto da branch de integração deixa de ter nome fixo, e o primeiro commit de um repositório passa.
+
+*Em detalhe técnico:* ver [decisions/0077](<0077-commit-direto-barrado-tambem-pelo-vigia-do-git.md>) e [decisions/0078](<0078-projeto-novo-comeca-dentro-das-regras-sem-remoto-fixo.md>).

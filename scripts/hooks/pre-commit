@@ -1,6 +1,8 @@
 #!/usr/bin/env bash
-# Verifica se algum arquivo com campo de versao reconhecido mudou de
-# conteudo sem a versao acompanhar, antes de deixar o commit acontecer.
+# Antes de deixar o commit acontecer, confere duas coisas: que ele não é
+# commit direto numa branch protegida (peça 8 -- ver o trecho logo depois
+# de carregar a biblioteca), e se algum arquivo com campo de versao
+# reconhecido mudou de conteudo sem a versao acompanhar.
 #
 # Dois formatos de versao reconhecidos, cada um checado do jeito certo:
 # - Documento markdown com uma linha "| Versão | X.Y.Z |" na tabela de
@@ -49,6 +51,37 @@ if [[ -f "${LIB_DIR}/common.sh" && -f "${LIB_DIR}/convencao.sh" ]]; then
     INICIO_TAREFA=$(tarefa_inicio "$AQUI")
 fi
 INICIO_TAREFA="${INICIO_TAREFA:-HEAD}"
+
+# Commit direto em branch protegida (peça 8): ela só recebe conteúdo por
+# merge --no-ff. Mesma decisão do lado da IA (antes-da-acao.sh, seção
+# 3b), pelo estado do git, não pelo comando -- vale pra todo commit que
+# passa por este vigia, de quem quer que seja: git commit (inclusive
+# --amend e o que segue um merge --squash) e o commit que termina um
+# cherry-pick com conflito (commit_direto_em_branch_protegida: o
+# primeiro commit de um repositório passa, e o commit que termina uma
+# mesclagem também). O git não chama este vigia em merge --ff-only, em
+# cherry-pick e revert sem conflito, nem em am.
+# Exceção é da pessoa: a frase de sobrescrever branch protegida
+# (decisions/0037), escrita numa sessão com a IA, libera o commit que a IA
+# foi fazer naquela sessão -- o lado da IA anota a branch e o commit em
+# que ela está (commit_direto_liberar) e este vigia aceita só esse commit,
+# uma vez (commit_direto_liberado). Nunca outro commit, nem commit feito
+# fora da IA, nem sessão que ficou aberta com a frase gravada. Sem pasta
+# de estado declarada, não há sessão: barra. Fora da IA, a pessoa decide
+# por conta própria; a IA nunca pula as conferências do git
+# (decisions/0075).
+if command -v commit_direto_em_branch_protegida >/dev/null 2>&1; then
+    BRANCH_PROTEGIDA=$(commit_direto_em_branch_protegida "$AQUI")
+    if [[ -n "$BRANCH_PROTEGIDA" ]]; then
+        if FRASE_DA_PESSOA=$(commit_direto_liberado "$BRANCH_PROTEGIDA" "$AQUI"); then
+            OVERRIDES_LOG="$(pasta_de_estado)/overrides.log"
+            log_override "vigia do git:pre-commit" "commit direto em $BRANCH_PROTEGIDA: $FRASE_DA_PESSOA"
+        else
+            echo "Commit rejeitado: commit direto em '$BRANCH_PROTEGIDA' (branch protegida, declarada no arquivo de instruções do projeto). '$BRANCH_PROTEGIDA' só recebe conteúdo por 'git merge --no-ff', vindo de outra branch: faça o commit numa branch de tarefa e traga por merge --no-ff. Exceção só a pessoa que conduz o trabalho decide, nunca a IA -- numa sessão com a IA, escrevendo ela mesma AUTORIZO-SOBRESCREVER-BRANCH-PROTEGIDA: <motivo real>." >&2
+            exit 1
+        fi
+    fi
+fi
 
 # -z / -d '' (NUL como separador, nao espaco/quebra de linha) -- sem isso,
 # nome de arquivo com espaco (como os cinco documentos de

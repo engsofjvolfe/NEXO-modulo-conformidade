@@ -24,6 +24,10 @@
 #   ferramenta corresponde a cada tipo de ação do módulo, e como
 #   embrulhar cada aviso de saída.
 # - Bloqueio: código de saída 2, motivo na saída de erro.
+# - CONFORMIDADE_ASSISTENTE: variável de ambiente posta só pelo próprio
+#   módulo, quando ele mesmo chama um assistente dele fora da ferramenta
+#   (o vigia do git chama assim o juiz) -- quem age é esse assistente
+#   (assistente_pela_variavel, seção dos assistentes, mais abaixo).
 HOST_PROJECT_DIR="${CONFORMIDADE_PROJETO:-$HOST_PROJECT_DIR}"
 
 # Só estes quatro ficam soltos na raiz de STATE_DIR, de verdade
@@ -46,12 +50,10 @@ HOST_PROJECT_DIR="${CONFORMIDADE_PROJETO:-$HOST_PROJECT_DIR}"
 # por read_input. Sem declaração, não há onde guardar o que a sessão
 # leu ou editou: falha fechada.
 iniciar_estado() {
-  local rel
-  rel=$(chamada_estado)
-  if [[ -z "$HOST_PROJECT_DIR" || -z "$rel" ]]; then
+  STATE_DIR=$(pasta_de_estado)
+  if [[ -z "$STATE_DIR" ]]; then
     block_absoluto "configuração" "o módulo de conformidade não achou a pasta do projeto (variável CONFORMIDADE_PROJETO, posta pelo arquivo do projeto que chama o gancho) ou a pasta de estado (linha 'estado:' do bloco 'chamada' no arquivo de declaração do projeto, achado pela chave conformidade.declaracoes da configuração do git). Ver COMO-USAR.md."
   fi
-  STATE_DIR=$(resolve_path_string "$HOST_PROJECT_DIR" "$rel")
   ARCHIVE_DIR="${STATE_DIR}/arquivo"
   SESSIONS_DIR="${STATE_DIR}/sessions"
   OVERRIDES_LOG="${STATE_DIR}/overrides.log"
@@ -59,6 +61,22 @@ iniciar_estado() {
   PR_REVIEW_LOG="${STATE_DIR}/pr-review-log.txt"
   mkdir -p "$STATE_DIR" "$ARCHIVE_DIR" "$SESSIONS_DIR"
 }
+
+# Caminho completo da pasta de estado declarada; vazio sem a declaração
+# ou sem a pasta do projeto. Não bloqueia nem cria pasta: serve a quem só
+# consulta (vigias do git, scripts/consulta.sh) e a iniciar_estado, que
+# decide o que fazer sem ela. Lê o bloco "chamada" se ainda não foi lido.
+pasta_de_estado() {
+  local rel
+  rel=$(chamada_estado)
+  if [[ -z "$rel" ]]; then chamada_carregar; rel=$(chamada_estado); fi
+  [[ -n "$HOST_PROJECT_DIR" && -n "$rel" ]] && resolve_path_string "$HOST_PROJECT_DIR" "$rel"
+}
+
+# Subpasta das confirmações pontuais dentro da pasta de uma sessão
+# (CONFIRM_DIR, init_session_state) -- o mesmo nome pra quem lê de fora
+# da sessão (commit_direto_liberado, lib/convencao.sh).
+SUBPASTA_CONFIRMACOES="confirmations"
 
 # Limite de idade (segundos) de uma pasta de sessão parada antes da
 # varredura mecânica (sweep_stale_sessions) arquivar ela -- rede de
@@ -83,7 +101,7 @@ init_session_state() {
   [[ -z "$SESSION_ID" ]] && SESSION_ID="sem-id"
   SESSION_STATE_DIR="${SESSIONS_DIR}/${SESSION_ID}"
   AUTH_FILE="${SESSION_STATE_DIR}/current-authorization"
-  CONFIRM_DIR="${SESSION_STATE_DIR}/confirmations"
+  CONFIRM_DIR="${SESSION_STATE_DIR}/${SUBPASTA_CONFIRMACOES}"
   PENDING_QUESTION_DIR="${SESSION_STATE_DIR}/pending-question"
   SYNTHESIS_FILE="${SESSION_STATE_DIR}/synthesis.json"
   EDIT_LOG="${SESSION_STATE_DIR}/edit-order.log"
@@ -699,9 +717,10 @@ LEMBRETE_IA_RESOLVE="Para a IA: resolva você mesma, fazendo o que esta mensagem
 #   block_resolvivel           liberável; a IA resolve fazendo o que a mensagem pede
 #   block_absoluto             nunca liberável; só a pessoa resolve
 #   block_absoluto_resolvivel  nunca liberável; a IA resolve fazendo o que a mensagem pede
-# Trava que só a pessoa resolve, antes de uma ação, deixa a marca de
-# bloqueio sem resposta: nenhuma ação passa até a próxima mensagem da
-# pessoa.
+# Trava que só a pessoa resolve, antes de uma ação (ou depois de uma
+# ação de terminal que já mudou arquivo fora da pasta de tarefa,
+# depois-da-acao.sh), deixa a marca de bloqueio sem resposta: nenhuma
+# ação passa até a próxima mensagem da pessoa.
 block() { bloquear sim pessoa "$1" "$2"; }
 block_resolvivel() { bloquear sim ia "$1" "$2"; }
 block_absoluto() { bloquear nao pessoa "$1" "$2"; }
@@ -726,9 +745,10 @@ bloquear() {
   exit 2
 }
 
-# Deixa a marca de bloqueio sem resposta (só antes de uma ação --
-# MARCA_BLOQUEIO=sim no gancho --, e nunca por assistente do módulo).
-# 0 = marcou.
+# Deixa a marca de bloqueio sem resposta (só onde o gancho põe
+# MARCA_BLOQUEIO=sim -- antes de uma ação, e depois de uma ação de
+# terminal que mudou arquivo fora da pasta de tarefa --, e nunca por
+# assistente do módulo). 0 = marcou.
 bloqueio_marcar() {
   [[ "$MARCA_BLOQUEIO" == "sim" && -n "$BLOQUEIO_SEM_RESPOSTA_FILE" ]] || return 1
   [[ -n "$(assistente_do_modulo)" ]] && return 1
@@ -945,9 +965,21 @@ comando_reescreve_historico() {
 # shell -- nenhum cabe num comando de assistente do módulo.
 CARACTERES_DE_SHELL=';&|<>()$`\{}*?[]~!#'
 
+# Nome do assistente do módulo na variável CONFORMIDADE_ASSISTENTE, que
+# só o próprio módulo põe, ao chamar um assistente dele fora da
+# ferramenta de IA -- o vigia do git chama assim o juiz (peças 12 e 13).
+# A ferramenta aberta por esse comando pode rodar os ganchos do projeto,
+# e quem age ali é esse assistente, nunca a sessão principal. Vale só
+# nome de assistente do módulo (assistente_arquivo); vazio sem a
+# variável ou com outro nome.
+assistente_pela_variavel() {
+  [[ -n "${CONFORMIDADE_ASSISTENTE:-}" ]] || return 1
+  assistente_arquivo "$CONFORMIDADE_ASSISTENTE" >/dev/null && printf '%s' "$CONFORMIDADE_ASSISTENTE"
+}
+
 # Quem age é um assistente (qualquer um, do módulo ou não)?
 e_assistente() {
-  [[ -n "$(entrada assistente)" || -n "$(entrada assistente-nome)" ]]
+  [[ -n "$(entrada assistente)" || -n "$(entrada assistente-nome)" || -n "$(assistente_pela_variavel)" ]]
 }
 
 # Pasta do módulo, pelo caminho deste arquivo (ganchos/lib/common.sh),
@@ -999,10 +1031,56 @@ caminho_dentro_de() {
   [[ "$c" == "$d" || "$c" == "$d/"* ]]
 }
 
-# 0 = $1 (caminho absoluto) fica dentro do projeto: a pasta principal
-# ou a árvore de trabalho atual.
+# 0 = $1 (caminho absoluto) fica dentro do projeto: em alguma pasta de
+# trabalho dele (pasta_de_trabalho_de, logo abaixo) -- a pasta principal
+# ou qualquer worktree, inclusive fora da pasta principal.
 dentro_do_projeto() {
-  caminho_dentro_de "$1" "$HOST_PROJECT_DIR" || caminho_dentro_de "$1" "$ARVORE_ATUAL"
+  [[ -n "$(pasta_de_trabalho_de "$1")" ]]
+}
+
+# --- Pastas de trabalho do projeto (peça 10) ---------------------------
+#
+# Pasta de trabalho do projeto: a pasta principal do repositório ou
+# qualquer worktree dele, pela lista do próprio git (git worktree list, a
+# partir da pasta principal). Uma worktree pode ficar dentro da pasta
+# principal (ou de outra worktree): o caminho é da mais funda que o
+# contém.
+
+# Cada pasta de trabalho do projeto, uma por linha, a principal primeiro
+# (ordem do git). Fica de fora o repositório sem pasta de trabalho (bare)
+# e a worktree cuja pasta não existe mais. Sem resposta do git, só a
+# pasta principal -- nunca lista vazia, que faria todo caminho parecer
+# fora do projeto. Quem consulta várias vezes no mesmo processo pode
+# guardar a lista em PASTAS_DE_TRABALHO_CACHE.
+pastas_de_trabalho_do_projeto() {
+  local p lista
+  if [[ -n "${PASTAS_DE_TRABALHO_CACHE+x}" ]]; then
+    [[ -n "$PASTAS_DE_TRABALHO_CACHE" ]] && printf '%s\n' "$PASTAS_DE_TRABALHO_CACHE"
+    return 0
+  fi
+  [[ -z "$HOST_PROJECT_DIR" ]] && return 0
+  lista=$(git -C "$HOST_PROJECT_DIR" worktree list --porcelain 2>/dev/null | tr -d '\r' | awk '
+    /^worktree / { if (p != "" && !b) print p; p = substr($0, 10); b = 0; next }
+    $0 == "bare" { b = 1 }
+    END { if (p != "" && !b) print p }
+  ')
+  [[ -z "$lista" ]] && lista="$HOST_PROJECT_DIR"
+  while IFS= read -r p; do
+    p=$(normalize_path "$p")
+    [[ -n "$p" && -d "$p" ]] && printf '%s\n' "$p"
+  done <<< "$lista"
+}
+
+# Pasta de trabalho do projeto que contém o caminho absoluto $1 -- a mais
+# funda, porque uma worktree pode ficar dentro de outra pasta de
+# trabalho. Vazio = fora do projeto.
+pasta_de_trabalho_de() {
+  local wt melhor=""
+  [[ -z "$1" ]] && return 0
+  while IFS= read -r wt; do
+    [[ -n "$wt" ]] && caminho_dentro_de "$1" "$wt" && [[ ${#wt} -gt ${#melhor} ]] && melhor="$wt"
+  done < <(pastas_de_trabalho_do_projeto)
+  printf '%s' "$melhor"
 }
 
 # 0 = a palavra $1 (relativa a $2, se não for absoluta) é o arquivo $3
@@ -1164,11 +1242,14 @@ assistente_registrar() {
   printf '%s %s\n' "$id" "$1" >> "$ASSISTENTES_DO_MODULO_FILE"
 }
 
-# Nome do assistente do módulo que age agora: o dado assistente-nome,
-# ou o que esse assistente registrou ao pedir as próprias instruções
+# Nome do assistente do módulo que age agora: o da variável posta pelo
+# módulo (assistente_pela_variavel), o dado assistente-nome, ou o que
+# esse assistente registrou ao pedir as próprias instruções
 # (assistente_registrar). Vazio se quem age não é um deles.
 assistente_do_modulo() {
   local nome id
+  nome=$(assistente_pela_variavel)
+  [[ -n "$nome" ]] && { printf '%s' "$nome"; return 0; }
   nome=$(entrada assistente-nome)
   if [[ -n "$nome" ]] && assistente_arquivo "$nome" >/dev/null; then
     printf '%s' "$nome"; return 0
@@ -1302,19 +1383,23 @@ comando_pedacos() {
 _pedaco_palavra() {
   if $PEDACO_PULA; then PEDACO_PULA=false
   elif $PEDACO_ALVO; then
-    [[ "$1" != "/dev/null" && -z "$PEDACO_REDIR_ARQUIVO" ]] && PEDACO_REDIR_ARQUIVO="$1"
+    if [[ "$1" != "/dev/null" ]]; then
+      [[ -z "$PEDACO_REDIR_ARQUIVO" ]] && PEDACO_REDIR_ARQUIVO="$1"
+      PEDACO_REDIR_ARQUIVOS+=("$1")
+    fi
     PEDACO_ALVO=false
   elif [[ ${#PEDACO_PALAVRAS[@]} -eq 0 && "$1" =~ ^[A-Za-z_][A-Za-z0-9_]*= ]]; then :
   else PEDACO_PALAVRAS+=("$1"); fi
 }
 
 # Palavras de um pedaço (PEDACO_PALAVRAS, sem aspas, sem redirecionamento
-# e sem atribuição de variável no começo) e o primeiro arquivo que ele
-# escreve por redirecionamento (PEDACO_REDIR_ARQUIVO; /dev/null e
-# descritor não contam).
+# e sem atribuição de variável no começo), o primeiro arquivo que ele
+# escreve por redirecionamento (PEDACO_REDIR_ARQUIVO) e todos eles, na
+# ordem (PEDACO_REDIR_ARQUIVOS -- o shell cria cada um, não só o
+# primeiro); /dev/null e descritor não contam.
 pedaco_analisar() {
   local s="$1" n=${#1} i=0 c q="" w="" tem=false
-  PEDACO_PALAVRAS=(); PEDACO_REDIR_ARQUIVO=""; PEDACO_PULA=false; PEDACO_ALVO=false
+  PEDACO_PALAVRAS=(); PEDACO_REDIR_ARQUIVO=""; PEDACO_REDIR_ARQUIVOS=(); PEDACO_PULA=false; PEDACO_ALVO=false
   while (( i < n )); do
     c="${s:i:1}"
     if [[ -n "$q" ]]; then
