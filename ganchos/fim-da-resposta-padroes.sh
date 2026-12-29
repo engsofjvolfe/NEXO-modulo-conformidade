@@ -36,9 +36,9 @@ while IFS= read -r PADRAO_ID; do
   PADRAO_MOTIVO=$(padrao_campo "$PADRAO_LINHA" "motivo")
   [[ -z "$PADRAO_MOTIVO" ]] && PADRAO_MOTIVO="o comando que marca o momento '$PADRAO_ID' rodou nesta resposta, e ela não traz o que o arquivo de instruções exige nesse momento."
   if padrao_absoluto "$PADRAO_ID"; then
-    block_absoluto "padrão '$PADRAO_ID'" "$PADRAO_MOTIVO Sem exceção, não é autorizável."
+    bloquear nao "$(quem_resolve_padrao "$PADRAO_ID")" "padrão '$PADRAO_ID'" "$PADRAO_MOTIVO Sem exceção, não é autorizável."
   else
-    block "padrão '$PADRAO_ID'" "$PADRAO_MOTIVO Se isso for engano, use AUTORIZO-TRAVA: <motivo>."
+    bloquear sim "$(quem_resolve_padrao "$PADRAO_ID")" "padrão '$PADRAO_ID'" "$PADRAO_MOTIVO Se isso for engano, use AUTORIZO-TRAVA: <motivo>."
   fi
 done < <(apos_comando_pendentes)
 
@@ -49,9 +49,9 @@ while IFS= read -r PADRAO_ID; do
   PADRAO_MOTIVO=$(padrao_campo "$PADRAO_LINHA" "motivo")
   [[ -z "$PADRAO_MOTIVO" ]] && PADRAO_MOTIVO="a resposta final viola o padrão '$PADRAO_ID', declarado no arquivo de instruções."
   if padrao_absoluto "$PADRAO_ID"; then
-    block_absoluto "padrão '$PADRAO_ID'" "$PADRAO_MOTIVO Sem exceção, não é autorizável."
+    bloquear nao "$(quem_resolve_padrao "$PADRAO_ID")" "padrão '$PADRAO_ID'" "$PADRAO_MOTIVO Sem exceção, não é autorizável."
   else
-    block "padrão '$PADRAO_ID'" "$PADRAO_MOTIVO Se isso for engano, use AUTORIZO-TRAVA: <motivo>."
+    bloquear sim "$(quem_resolve_padrao "$PADRAO_ID")" "padrão '$PADRAO_ID'" "$PADRAO_MOTIVO Se isso for engano, use AUTORIZO-TRAVA: <motivo>."
   fi
 done < <(padrao_ids_por_superficie "resposta")
 

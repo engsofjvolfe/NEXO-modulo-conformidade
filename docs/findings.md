@@ -1251,6 +1251,36 @@ de releitura (seção de segurança de edição) exige leitura completa
 antes de editar. Resolvido por
 [decisions/0073](<../decisions/0073-liberacao-presa-a-trava-e-a-uma-acao.md>).
 
+### 2026-12-27-conte-e-pare-sem-trava-depois
+
+**Confirmado por:** leitura de código e teste ao vivo.
+
+*Em resumo:* toda trava mandava a IA contar à pessoa e parar, mas
+nada a impedia de seguir com outra ferramenta logo depois; e trava que
+só pedia uma leitura também mandava parar.
+
+*Em detalhe técnico:* `block()` (`lib/common.sh`) só escrevia o motivo
+e saía com código 2; a ação seguinte, de qualquer tipo, passava pelas
+travas de sempre, sem lembrança do bloqueio anterior. O aviso de parar
+saía igual pra trava que só a pessoa resolve e pra trava cuja saída é
+a IA ler um arquivo. Relatado pela IA de uma sessão real de um projeto
+que usa o módulo; conferido no código. Resolvido por
+[decisions/0074](<../decisions/0074-bloqueio-sem-resposta-e-comandos-permitidos.md>).
+
+### 2026-12-27-proibir-pelo-nome-do-comando-deixa-outro-comando
+
+**Confirmado por:** leitura de código.
+
+*Em resumo:* padrão que proíbe um comando pelo nome sempre deixa outro
+comando que faz o mesmo; o módulo não tinha como o projeto dizer o que
+pode rodar no terminal.
+
+*Em detalhe técnico:* os padrões sobre o comando (peça 5,
+`superficie=comando`) só barram o que bate com a expressão declarada.
+Relatado pela IA de uma sessão real de um projeto que usa o módulo.
+Resolvido por
+[decisions/0074](<../decisions/0074-bloqueio-sem-resposta-e-comandos-permitidos.md>).
+
 ### 2026-12-27-caminho-com-glob-expandia-contra-a-pasta-atual
 
 **Confirmado por:** leitura de código e teste ao vivo.
@@ -1297,4 +1327,4 @@ unidade).
 | 0.24.0 | 21-12-2026 | Seis achados novos: trava de git e de PR lendo o comando inteiro como um texto só; entrega com repositório limpo disparando por palavra comum; trava de versão exigindo versão nova dentro da mesma tarefa; revisores usando a branch padrão do remoto como base; cópias do módulo dentro do projeto de origem e revisores ausentes nele; vigias do git sem efeito nas pastas de trabalho de tarefa. | Resolução de [decisions/0062](<../decisions/0062-reescrita-de-historico-reconhecida-so-no-pedaco-git-do-comando.md>) a [decisions/0069](<../decisions/0069-vigias-do-git-acham-a-biblioteca-pela-propria-pasta.md>) |
 | 0.25.0 | 21-12-2026 | Achado novo: modelo de PR com caminho fixo no código, procurado na pasta de trabalho da tarefa, com reserva no próprio módulo; nenhum modelo de mensagem de commit do projeto chegava à IA. | Resolução de [decisions/0070](<../decisions/0070-gabaritos-de-commit-e-de-pr-declarados-pelo-projeto.md>) |
 | 0.26.0 | 21-12-2026 | Achado novo: juiz sem a consulta do módulo numa sessão em modo automático, por autorização na forma `bash <script> *`. | Resolução de [decisions/0071](<../decisions/0071-assistentes-chamam-os-scripts-do-modulo-pelo-caminho.md>) |
-| 0.27.0 | 27-12-2026 | Sete achados novos: juiz barrado ao abrir as próprias instruções por comando de terminal; juiz recebendo a regra do projeto antes da própria lista; juiz sem nome e sem aprovação no modo automático; juiz tomando a própria instrução como vinda dos dados; caminho com `*` ou `?` expandindo contra a pasta atual; `AUTORIZO-TRAVA` liberando tudo até a mensagem seguinte; `fluxo=sim` só saindo pela liberação geral. | Resolução de [decisions/0072](<../decisions/0072-assistente-do-modulo-so-faz-o-que-declara.md>) e [decisions/0073](<../decisions/0073-liberacao-presa-a-trava-e-a-uma-acao.md>) |
+| 0.27.0 | 27-12-2026 | Nove achados novos: juiz barrado ao abrir as próprias instruções por comando de terminal; juiz recebendo a regra do projeto antes da própria lista; juiz sem nome e sem aprovação no modo automático; juiz tomando a própria instrução como vinda dos dados; caminho com `*` ou `?` expandindo contra a pasta atual; `AUTORIZO-TRAVA` liberando tudo até a mensagem seguinte; `fluxo=sim` só saindo pela liberação geral; "conte e pare" sem trava depois; proibir pelo nome do comando deixando outro comando. | Resolução de [decisions/0072](<../decisions/0072-assistente-do-modulo-so-faz-o-que-declara.md>), [decisions/0073](<../decisions/0073-liberacao-presa-a-trava-e-a-uma-acao.md>) e [decisions/0074](<../decisions/0074-bloqueio-sem-resposta-e-comandos-permitidos.md>) |

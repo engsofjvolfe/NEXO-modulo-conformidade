@@ -17,6 +17,9 @@ bloqueio volta a valer normalmente, sem ficar "pendurado" de uma
 mensagem pra outra. `AUTORIZO-TRAVA` é ainda mais estreita: libera só
 a trava que acabou de barrar uma ação, só naquela ação, uma vez (ver
 [decisions/0073](<decisions/0073-liberacao-presa-a-trava-e-a-uma-acao.md>)).
+Depois de uma trava que só a pessoa resolve, nenhuma ação passa até a
+sua próxima mensagem, com a frase ou sem ela (ver
+[decisions/0074](<decisions/0074-bloqueio-sem-resposta-e-comandos-permitidos.md>)).
 
 **Formato exigido:** o texto depois dos dois-pontos (`AUTORIZO-TRAVA:`)
 ou antes da palavra final (`..., confirmado`) precisa ter conteúdo de
@@ -52,4 +55,4 @@ frase própria, listada abaixo, resolve esses dois pontos.
 | 0.2.0 | 18-12-2026 | Acrescentada `AUTORIZO-SOBRESCREVER-DEVELOP-OU-MAIN`, exceção própria pros dois pontos de `pre_git_rules.sh` que nunca aceitaram `AUTORIZO-TRAVA`. | Resolução de decisions/0037 |
 | 0.3.0 | 19-12-2026 | `AUTORIZO-SOBRESCREVER-DEVELOP-OU-MAIN` renomeada pra `AUTORIZO-SOBRESCREVER-BRANCH-PROTEGIDA` -- a frase em si não cita mais nome de branch, que passa a vir só da declaração no arquivo de instruções (peça 8). | Resolução de decisions/0053 |
 | 0.4.0 | 21-12-2026 | Frases de confirmação de cada projeto saem da tabela -- passam a ser só as declaradas por ele (`confirmacao=` de cada portão, `frase-sobrescrever:`); ficam as duas frases do próprio módulo; ganchos citados pela pasta `ganchos/`. | Resolução de [decisions/0061](<decisions/0061-nenhuma-regra-de-projeto-no-codigo-do-modulo.md>) |
-| 0.5.0 | 27-12-2026 | `AUTORIZO-TRAVA` libera só a trava que barrou, só naquela ação, uma vez. | Resolução de [decisions/0073](<decisions/0073-liberacao-presa-a-trava-e-a-uma-acao.md>) |
+| 0.5.0 | 27-12-2026 | `AUTORIZO-TRAVA` libera só a trava que barrou, só naquela ação, uma vez; depois de trava que só a pessoa resolve, nenhuma ação passa até a mensagem seguinte. | Resolução de [decisions/0073](<decisions/0073-liberacao-presa-a-trava-e-a-uma-acao.md>) e [decisions/0074](<decisions/0074-bloqueio-sem-resposta-e-comandos-permitidos.md>) |

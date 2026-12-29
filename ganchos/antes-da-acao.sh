@@ -21,6 +21,9 @@
 source "$(dirname "$0")/lib/common.sh"
 source "$(dirname "$0")/lib/convencao.sh"
 read_input
+# Trava que so a pessoa resolve, aqui, deixa a marca de bloqueio sem
+# resposta (block(), lib/common.sh -- decisions/0074).
+MARCA_BLOQUEIO=sim
 
 COMMAND=$(entrada comando)
 
@@ -32,10 +35,29 @@ bloquear_gabarito() {
   read -r tipo dado <<< "$3"
   case "$tipo" in
     ausente) block "gabarito de $nome" "o gabarito de $nome declarado pelo projeto não existe ($dado). Se isso for engano, use AUTORIZO-TRAVA: <motivo>." ;;
-    sem-leitura) block "gabarito de $nome" "leia por inteiro o gabarito de $nome do projeto ($dado) antes -- o texto segue esse modelo. Se isso for engano, use AUTORIZO-TRAVA: <motivo>." ;;
-    sem-secao) block "gabarito de $nome" "o texto não tem a seção '$dado' do gabarito de $nome do projeto ($(gabarito_caminho "$momento")). Reescreva com todas as seções do gabarito. Se isso for engano, use AUTORIZO-TRAVA: <motivo>." ;;
+    sem-leitura) block_resolvivel "gabarito de $nome" "leia por inteiro o gabarito de $nome do projeto ($dado) antes -- o texto segue esse modelo. Se isso for engano, use AUTORIZO-TRAVA: <motivo>." ;;
+    sem-secao) block_resolvivel "gabarito de $nome" "o texto não tem a seção '$dado' do gabarito de $nome do projeto ($(gabarito_caminho "$momento")). Reescreva com todas as seções do gabarito. Se isso for engano, use AUTORIZO-TRAVA: <motivo>." ;;
   esac
 }
+
+# ===================================================================
+# SECAO 00 -- bloqueio sem resposta (decisions/0074): trava que so a
+# pessoa resolve barrou uma acao e a pessoa ainda nao mandou mensagem.
+# Nenhuma acao passa -- de nenhum tipo, da sessao principal ou de
+# assistente do projeto -- ate a proxima mensagem dela
+# (mensagem-da-pessoa.sh apaga a marca). Assistente do modulo segue so a
+# propria lista (secao 0a): o juiz confere o fim da resposta.
+# ===================================================================
+(
+[[ -s "$BLOQUEIO_SEM_RESPOSTA_FILE" ]] || exit 0
+NOME_MOD=$(assistente_do_modulo)
+[[ -z "$NOME_MOD" ]] && e_assistente && NOME_MOD=$(assistente_reivindicado)
+[[ -n "$NOME_MOD" ]] && exit 0
+IFS=$'\t' read -r TRAVA_MARCA ALVO_MARCA < "$BLOQUEIO_SEM_RESPOSTA_FILE"
+echo "[bloqueio sem resposta] a trava '$(trava_texto_curto "$TRAVA_MARCA")' barrou '$ALVO_MARCA', e só a pessoa resolve: nenhuma ação passa até a próxima mensagem dela. $BLOCK_REMINDER" >&2
+exit 2
+)
+EC=$?; [[ $EC -ne 0 ]] && exit $EC
 
 # ===================================================================
 # SECAO 0a -- assistente do modulo so faz o que as instrucoes dele
@@ -64,6 +86,41 @@ LISTA="${LISTA//<modulo>/$MODULO_ATUAL}"
 LISTA="${LISTA//$'\n'/; }"
 echo "[assistente do módulo] '$NOME_ASSISTENTE' só faz o que as instruções dele declaram: $LISTA. Ler e listar valem só dentro do projeto; comando, um por vez, palavra por palavra como na lista, sem nada que componha, redirecione ou expanda no shell (<valor> = uma palavra que não começa com '-'). Esta ação não está na lista: refaça com uma das formas dela. Sem exceção, não é autorizável." >&2
 exit 2
+)
+EC=$?; [[ $EC -ne 0 ]] && exit $EC
+
+# ===================================================================
+# SECAO 0t -- comandos permitidos no terminal (peca 15, decisions/0074):
+# declarado o bloco, cada pedaco de cada comando (comando_pedacos,
+# lib/common.sh) precisa bater com uma forma "permitido:", e nenhum
+# escreve arquivo por redirecionamento -- escrever arquivo e acao de
+# edicao, com as travas dela. Sem o bloco, nada muda. Assistente do
+# modulo segue so a propria lista (secao 0a).
+# ===================================================================
+(
+[[ "$ACAO" == "terminal" ]] || exit 0
+FORMAS_TERMINAL=$(terminal_permitido_formas)
+[[ -z "$FORMAS_TERMINAL" ]] && exit 0
+NOME_MOD=$(assistente_do_modulo)
+[[ -z "$NOME_MOD" ]] && e_assistente && NOME_MOD=$(assistente_reivindicado)
+[[ -n "$NOME_MOD" ]] && exit 0
+PASTA_TERMINAL=$(normalize_path "$(entrada pasta-atual)")
+LISTA_TERMINAL="${FORMAS_TERMINAL//$'\n'/; }"
+while IFS= read -r -d '' PEDACO; do
+  pedaco_analisar "$PEDACO"
+  PEDACO_CURTO=$(printf '%s' "$PEDACO" | tr '\n\t' '  ' | sed -E 's/^[[:space:]]+//' | cut -c1-120)
+  if [[ -n "$PEDACO_REDIR_ARQUIVO" ]]; then
+    block_resolvivel "terminal: escrita por redirecionamento" "'$PEDACO_CURTO' escreve em '$PEDACO_REDIR_ARQUIVO' por redirecionamento -- escrever arquivo é ação de edição, com as travas dela. Use a ação de escrever ou de editar arquivo. Se isso for engano, use AUTORIZO-TRAVA: <motivo>."
+  fi
+  [[ ${#PEDACO_PALAVRAS[@]} -eq 0 ]] && continue
+  PERMITIDO_TERMINAL=false
+  while IFS= read -r FORMA_T; do
+    [[ -z "$FORMA_T" ]] && continue
+    forma_bate "$FORMA_T" "$PASTA_TERMINAL" "${PEDACO_PALAVRAS[@]}" && { PERMITIDO_TERMINAL=true; break; }
+  done <<< "$FORMAS_TERMINAL"
+  $PERMITIDO_TERMINAL || block_resolvivel "terminal: fora da lista permitida" "'$PEDACO_CURTO' não está entre os comandos de terminal que o projeto permite ($LISTA_TERMINAL; <valor> = uma palavra que não começa com '-', <resto> = qualquer coisa até o fim). Faça com um comando da lista; se precisar deste, a pessoa decide: AUTORIZO-TRAVA: <motivo>."
+done < <(comando_pedacos "$COMMAND")
+exit 0
 )
 EC=$?; [[ $EC -ne 0 ]] && exit $EC
 
@@ -99,9 +156,9 @@ conferir_padroes() {
     fi
     padrao_aplicar "$padrao_id" "$texto" && continue
     if padrao_absoluto "$padrao_id"; then
-      block_absoluto "padrão '$padrao_id'" "$motivo Sem exceção, não é autorizável."
+      bloquear nao "$(quem_resolve_padrao "$padrao_id")" "padrão '$padrao_id'" "$motivo Sem exceção, não é autorizável."
     else
-      block "padrão '$padrao_id'" "$motivo Se isso for engano, use AUTORIZO-TRAVA: <motivo>."
+      bloquear sim "$(quem_resolve_padrao "$padrao_id")" "padrão '$padrao_id'" "$motivo Se isso for engano, use AUTORIZO-TRAVA: <motivo>."
     fi
   done < <(padrao_ids_por_superficie "$superficie")
 }
@@ -188,7 +245,7 @@ if [[ "$ACAO" == "ler" ]]; then
       { paths_equal "$REQUESTED_FILE" "$doc" || paths_equal "$REQUESTED_FILE" "$(na_arvore_atual "$doc")"; } && { IS_MANDATORY_DOC=true; break; }
     done < <(mandatory_reading_doc_paths)
     if ! $IS_MANDATORY_DOC; then
-      block "Bloqueado: leitura manual obrigatória ainda não feita ('$UNREAD_DOC') -- enquanto sobrar documento da lista, só é permitido ler esses documentos, nunca em outro arquivo primeiro (o arquivo de instruções do projeto exige a leitura deles antes de qualquer outra coisa, sem exceção). Leia '$UNREAD_DOC' antes de ler '$REQUESTED_BASENAME'. LEMBRETE PRA QUEM ESTÁ CONDUZINDO A IA: isso trava de verdade, sem negociação -- a IA deve te contar isso, em poucas palavras, e nunca tentar destravar sozinha. Só você decide se é engano (com AUTORIZO-TRAVA: <motivo>, digitado por você, nunca pela IA)."
+      block_resolvivel "Bloqueado: leitura manual obrigatória ainda não feita ('$UNREAD_DOC') -- enquanto sobrar documento da lista, só é permitido ler esses documentos, nunca em outro arquivo primeiro (o arquivo de instruções do projeto exige a leitura deles antes de qualquer outra coisa, sem exceção). Leia '$UNREAD_DOC' antes de ler '$REQUESTED_BASENAME'. LEMBRETE PRA QUEM ESTÁ CONDUZINDO A IA: isso trava de verdade, sem negociação -- a IA deve te contar isso, em poucas palavras, e nunca tentar destravar sozinha. Só você decide se é engano (com AUTORIZO-TRAVA: <motivo>, digitado por você, nunca pela IA)."
     fi
   fi
 
@@ -196,7 +253,7 @@ if [[ "$ACAO" == "ler" ]]; then
   LIMIT_PARCIAL=$(entrada leitura-limite)
   if [[ -n "$OFFSET_PARCIAL" || -n "$LIMIT_PARCIAL" ]]; then
     if ! leitura_valida "$REQUESTED_FILE"; then
-      block "leitura parcial sem leitura completa" "leitura parcial de '$REQUESTED_FILE' sem leitura completa válida dele nesta sessão (uma leitura vale até a conversa ser resumida). Leia o arquivo inteiro primeiro. Se isso for engano, use AUTORIZO-TRAVA: <motivo>."
+      block_resolvivel "leitura parcial sem leitura completa" "leitura parcial de '$REQUESTED_FILE' sem leitura completa válida dele nesta sessão (uma leitura vale até a conversa ser resumida). Leia o arquivo inteiro primeiro. Se isso for engano, use AUTORIZO-TRAVA: <motivo>."
     fi
   fi
 
@@ -208,7 +265,7 @@ if [[ "$ACAO" == "ler" ]]; then
 fi
 
 if [[ -n "$UNREAD_DOC" ]]; then
-  block "Bloqueado: leitura manual obrigatória ainda não feita ('$UNREAD_DOC') -- o arquivo de instruções do projeto exige isso antes de qualquer outra coisa, não só antes de código. Leia os documentos da lista, por inteiro, antes de usar '$ACAO_NOME'. LEMBRETE PRA QUEM ESTÁ CONDUZINDO A IA: isso trava de verdade, sem negociação -- a IA deve te contar isso, em poucas palavras, e nunca tentar destravar sozinha. Só você decide se é engano (com AUTORIZO-TRAVA: <motivo>, digitado por você, nunca pela IA)."
+  block_resolvivel "Bloqueado: leitura manual obrigatória ainda não feita ('$UNREAD_DOC') -- o arquivo de instruções do projeto exige isso antes de qualquer outra coisa, não só antes de código. Leia os documentos da lista, por inteiro, antes de usar '$ACAO_NOME'. LEMBRETE PRA QUEM ESTÁ CONDUZINDO A IA: isso trava de verdade, sem negociação -- a IA deve te contar isso, em poucas palavras, e nunca tentar destravar sozinha. Só você decide se é engano (com AUTORIZO-TRAVA: <motivo>, digitado por você, nunca pela IA)."
 fi
 
 exit 0
@@ -266,9 +323,9 @@ if [[ -n "$NEW_FRAGMENT" ]]; then
       PADRAO_TIPO=$(convencao_campo "$PADRAO_LINHA" "tipo")
       PADRAO_MOTIVO=$(padrao_campo "$PADRAO_LINHA" "motivo")
       if padrao_absoluto "$PADRAO_ID"; then
-        block_absoluto "padrão '$PADRAO_ID'" "${PADRAO_MOTIVO:-este texto viola o padrão '$PADRAO_ID' (tipo=$PADRAO_TIPO), declarado no arquivo de instruções.} Sem exceção, não é autorizável."
+        bloquear nao "$(quem_resolve_padrao "$PADRAO_ID")" "padrão '$PADRAO_ID'" "${PADRAO_MOTIVO:-este texto viola o padrão '$PADRAO_ID' (tipo=$PADRAO_TIPO), declarado no arquivo de instruções.} Sem exceção, não é autorizável."
       else
-        block "padrão '$PADRAO_ID'" "${PADRAO_MOTIVO:-este texto viola o padrão '$PADRAO_ID' (tipo=$PADRAO_TIPO), declarado no arquivo de instruções.} Se isso for engano, use AUTORIZO-TRAVA: <motivo>."
+        bloquear sim "$(quem_resolve_padrao "$PADRAO_ID")" "padrão '$PADRAO_ID'" "${PADRAO_MOTIVO:-este texto viola o padrão '$PADRAO_ID' (tipo=$PADRAO_TIPO), declarado no arquivo de instruções.} Se isso for engano, use AUTORIZO-TRAVA: <motivo>."
       fi
     fi
   done < <(padrao_ids_por_superficie "edicao")
@@ -283,7 +340,7 @@ if [[ -n "$NEW_FRAGMENT" ]]; then
     PADRAO_VALOR=$(convencao_campo "$PADRAO_LINHA" "valor")
     [[ -z "$PADRAO_VALOR" ]] && continue
     if echo "$NEW_FRAGMENT" | schema_block_impure "$PADRAO_VALOR"; then
-      block_absoluto "esquema puro" "este texto tem um bloco de esquema embutido (cercado por \`\`\`yaml ou \`\`\`json) que viola o padrão '$PADRAO_ID' -- esquema de dado carrega só dado puro, mesmo embutido num documento. Sem exceção, não é autorizável."
+      block_absoluto_resolvivel "esquema puro" "este texto tem um bloco de esquema embutido (cercado por \`\`\`yaml ou \`\`\`json) que viola o padrão '$PADRAO_ID' -- esquema de dado carrega só dado puro, mesmo embutido num documento. Sem exceção, não é autorizável."
     fi
   done < <(padrao_ids_por_superficie "esquema-embutido")
 fi
@@ -296,7 +353,7 @@ if [[ -n "$NEW_FRAGMENT" && -n "$ARTEFATO_ID" ]]; then
   MODO_PONTEIRO=$(artefato_so_ponteiro_modo "$ARTEFATO_ID")
   if [[ -n "$MODO_PONTEIRO" ]] && linha_ponteiro_violada "$NEW_FRAGMENT"; then
     if [[ "$MODO_PONTEIRO" == "bloqueio" ]]; then
-      block_absoluto "ponteiro só aponta" "'$ARTEFATO_ID' só deve apontar (link + frase curta), nunca descrever o que outro documento já diz -- encontrei uma linha de lista longa sem link markdown. Sem exceção, não é autorizável."
+      block_absoluto_resolvivel "ponteiro só aponta" "'$ARTEFATO_ID' só deve apontar (link + frase curta), nunca descrever o que outro documento já diz -- encontrei uma linha de lista longa sem link markdown. Sem exceção, não é autorizável."
     elif ! trava_liberada "ponteiro só aponta"; then
       PORTAO_PONTEIRO_LINHA=$(portao_por_id "$ARTEFATO_ID")
       if [[ -z "$PORTAO_PONTEIRO_LINHA" ]]; then
@@ -314,7 +371,7 @@ fi
 # 1) Reler antes de editar/sobrescrever.
 if [[ -n "$FILE_PATH" ]] && { [[ "$ACAO" == "editar" ]] || { [[ "$ACAO" == "escrever" ]] && [[ -f "$FILE_PATH" ]]; }; }; then
   if ! leitura_valida "$FILE_PATH"; then
-    block "releitura" "editando $FILE_PATH sem leitura completa válida dele nesta sessão (uma leitura vale até a conversa ser resumida). Leia antes de editar/sobrescrever. Se já leu de outro jeito, use AUTORIZO-TRAVA: <motivo>."
+    block_resolvivel "releitura" "editando $FILE_PATH sem leitura completa válida dele nesta sessão (uma leitura vale até a conversa ser resumida). Leia antes de editar/sobrescrever. Se já leu de outro jeito, use AUTORIZO-TRAVA: <motivo>."
   fi
 fi
 
@@ -322,14 +379,14 @@ fi
 # obrigatoria) -- sem declaracao, nao aciona.
 WT_GLOB=$(worktree_obrigatoria_glob)
 if [[ -n "$WT_GLOB" && -n "$FILE_PATH" ]] && ! convencao_caminho_bate_glob "$CWD" "$WT_GLOB" && ! is_internal_tooling_path "$FILE_PATH"; then
-  block "worktree" "escrita fora de uma pasta de trabalho separada (worktree), exigida no arquivo de instruções. Se isso for intencional, use AUTORIZO-TRAVA: <motivo>."
+  block_resolvivel "worktree" "escrita fora de uma pasta de trabalho separada (worktree), exigida no arquivo de instruções. Se isso for intencional, use AUTORIZO-TRAVA: <motivo>."
 fi
 
 # 3) Leitura manual obrigatória antes de qualquer código.
 if ! is_internal_tooling_path "$FILE_PATH"; then
   UNREAD_DOC=$(first_unread_mandatory_doc)
   if [[ -n "$UNREAD_DOC" ]]; then
-    block "leitura obrigatória" "leitura manual obrigatória ainda não feita ou desatualizada ('$UNREAD_DOC') -- nenhum código antes disso. Se isso for engano, use AUTORIZO-TRAVA: <motivo>."
+    block_resolvivel "leitura obrigatória" "leitura manual obrigatória ainda não feita ou desatualizada ('$UNREAD_DOC') -- nenhum código antes disso. Se isso for engano, use AUTORIZO-TRAVA: <motivo>."
   fi
 fi
 
@@ -366,7 +423,7 @@ if [[ -n "$NEW_FRAGMENT" && -n "$FILE_PATH" ]]; then
       fi
       if ! $FRESCO; then
         PADRAO_MOTIVO=$(padrao_campo "$PADRAO_LINHA" "motivo")
-        block "citação sem leitura" "${PADRAO_MOTIVO:-este texto cita '$CITADO', sem leitura completa válida dele nesta sessão (uma leitura vale até a conversa ser resumida) (padrão '$PADRAO_ID', declarado no arquivo de instruções).} Releia '$CITADO' antes, ou, se a citação não depende do conteúdo dele, use AUTORIZO-TRAVA: <motivo>."
+        block_resolvivel "citação sem leitura" "${PADRAO_MOTIVO:-este texto cita '$CITADO', sem leitura completa válida dele nesta sessão (uma leitura vale até a conversa ser resumida) (padrão '$PADRAO_ID', declarado no arquivo de instruções).} Releia '$CITADO' antes, ou, se a citação não depende do conteúdo dele, use AUTORIZO-TRAVA: <motivo>."
       fi
     done < <(echo "$NEW_FRAGMENT" | grep -oE -- "$REGEX_CITACAO" | sort -u)
   done < <(padrao_ids_por_superficie "edicao")
@@ -377,7 +434,7 @@ if [[ -n "$FILE_PATH" ]]; then
   PAI_NAO_FRESCO=$(artefato_pai_nao_fresco "$REL_PATH")
   if [[ -n "$PAI_NAO_FRESCO" ]]; then
     read -r PAI_ID PAI_CAMINHO <<< "$PAI_NAO_FRESCO"
-    block "ordem de escrita" "editando $FILE_PATH, que depende de '$PAI_ID' ($PAI_CAMINHO, declarado via depende-de= no arquivo de instruções), sem leitura completa válida dele nesta sessão (uma leitura vale até a conversa ser resumida). Leia $PAI_CAMINHO antes, ou use AUTORIZO-TRAVA: <motivo>."
+    block_resolvivel "ordem de escrita" "editando $FILE_PATH, que depende de '$PAI_ID' ($PAI_CAMINHO, declarado via depende-de= no arquivo de instruções), sem leitura completa válida dele nesta sessão (uma leitura vale até a conversa ser resumida). Leia $PAI_CAMINHO antes, ou use AUTORIZO-TRAVA: <motivo>."
   fi
 fi
 
@@ -390,7 +447,7 @@ if [[ -n "$FILE_PATH" ]]; then
   PAI_NAO_ESCRITO=$(artefato_pai_nao_escrito "$REL_PATH")
   if [[ -n "$PAI_NAO_ESCRITO" ]]; then
     read -r PAI_ESCRITA_ID PAI_ESCRITA_CAMINHO <<< "$PAI_NAO_ESCRITO"
-    block "ordem de escrita" "editando $FILE_PATH, que depende de '$PAI_ESCRITA_ID' ($PAI_ESCRITA_CAMINHO, declarado via depende-de-escrita= no arquivo de instruções) ter sido ESCRITO nesta sessão -- só leitura não basta aqui. Escreva $PAI_ESCRITA_CAMINHO antes, ou, se nada precisava mudar nele desta vez, use AUTORIZO-TRAVA: <motivo>."
+    block_resolvivel "ordem de escrita" "editando $FILE_PATH, que depende de '$PAI_ESCRITA_ID' ($PAI_ESCRITA_CAMINHO, declarado via depende-de-escrita= no arquivo de instruções) ter sido ESCRITO nesta sessão -- só leitura não basta aqui. Escreva $PAI_ESCRITA_CAMINHO antes, ou, se nada precisava mudar nele desta vez, use AUTORIZO-TRAVA: <motivo>."
   fi
 fi
 
@@ -398,11 +455,11 @@ fi
 if [[ -n "$FILE_PATH" ]]; then
   ULTIMO_VIOLADO=$(artefato_ultimo_do_escopo_violado "$REL_PATH")
   if [[ -n "$ULTIMO_VIOLADO" ]]; then
-    block "ordem de escrita" "'$ULTIMO_VIOLADO' já foi tocado nesta sessão, no mesmo escopo de $FILE_PATH -- '$ULTIMO_VIOLADO' é marcado como o último artefato do escopo (ultimo-do-escopo=sim), deveria ser sempre a última coisa tocada. Se isso for engano, use AUTORIZO-TRAVA: <motivo>."
+    block_resolvivel "ordem de escrita" "'$ULTIMO_VIOLADO' já foi tocado nesta sessão, no mesmo escopo de $FILE_PATH -- '$ULTIMO_VIOLADO' é marcado como o último artefato do escopo (ultimo-do-escopo=sim), deveria ser sempre a última coisa tocada. Se isso for engano, use AUTORIZO-TRAVA: <motivo>."
   fi
   if [[ -n "$ARTEFATO_ID" ]] && artefato_ultimo_do_escopo "$ARTEFATO_ID" && [[ -f "$FILE_PATH" ]]; then
     if ! leitura_valida "$FILE_PATH"; then
-      block "releitura" "escrevendo $FILE_PATH ('$ARTEFATO_ID', último do escopo) sem leitura completa válida dele nesta sessão (uma leitura vale até a conversa ser resumida) -- confirme o estado atual antes de sobrescrever. Releia $FILE_PATH antes, ou use AUTORIZO-TRAVA: <motivo>."
+      block_resolvivel "releitura" "escrevendo $FILE_PATH ('$ARTEFATO_ID', último do escopo) sem leitura completa válida dele nesta sessão (uma leitura vale até a conversa ser resumida) -- confirme o estado atual antes de sobrescrever. Releia $FILE_PATH antes, ou use AUTORIZO-TRAVA: <motivo>."
     fi
   fi
 fi
@@ -417,7 +474,7 @@ if [[ -n "$FILE_PATH" ]]; then
   fi
   SINCRONIA_PENDENTE=$(sincronia_pendentes_para_arquivo "$REL_PATH" "$OLD_TEXT_SYNC" "$NEW_CONTENT" | head -n 1)
   if [[ -n "$SINCRONIA_PENDENTE" ]]; then
-    block "sincronia" "esta edição muda o estado de $FILE_PATH, mas '$SINCRONIA_PENDENTE' ainda não foi tocado nesta sessão -- precisa acompanhar junto. Se isso for engano, use AUTORIZO-TRAVA: <motivo>."
+    block_resolvivel "sincronia" "esta edição muda o estado de $FILE_PATH, mas '$SINCRONIA_PENDENTE' ainda não foi tocado nesta sessão -- precisa acompanhar junto. Se isso for engano, use AUTORIZO-TRAVA: <motivo>."
   fi
 fi
 
@@ -436,7 +493,7 @@ if [[ -n "$NEW_FRAGMENT" && -n "$FILE_PATH" ]] && git -C "$CWD" rev-parse --is-i
       fi
       if ! padrao_checar "$PADRAO_ID" "$NEW_FRAGMENT"; then
         PADRAO_MOTIVO=$(padrao_campo "$PADRAO_LINHA" "motivo")
-        block "padrão '$PADRAO_ID'" "${PADRAO_MOTIVO:-$FILE_PATH nunca foi versionado e este texto viola o padrão '$PADRAO_ID', declarado no arquivo de instruções.} Se isso for engano, use AUTORIZO-TRAVA: <motivo>."
+        bloquear sim "$(quem_resolve_padrao "$PADRAO_ID")" "padrão '$PADRAO_ID'" "${PADRAO_MOTIVO:-$FILE_PATH nunca foi versionado e este texto viola o padrão '$PADRAO_ID', declarado no arquivo de instruções.} Se isso for engano, use AUTORIZO-TRAVA: <motivo>."
       fi
     done < <(padrao_ids_por_superficie "edicao-nao-versionado")
   fi
@@ -483,9 +540,9 @@ while IFS= read -r PADRAO_ID; do
   [[ -z "$PADRAO_ID" ]] && continue
   if ! padrao_aplicar "$PADRAO_ID" "$COMMAND"; then
     if padrao_absoluto "$PADRAO_ID"; then
-      block_absoluto "padrão '$PADRAO_ID'" "a mensagem de commit viola o padrão '$PADRAO_ID', declarado no arquivo de instruções. Sem exceção, não é autorizável."
+      bloquear nao "$(quem_resolve_padrao "$PADRAO_ID")" "padrão '$PADRAO_ID'" "a mensagem de commit viola o padrão '$PADRAO_ID', declarado no arquivo de instruções. Sem exceção, não é autorizável."
     else
-      block "padrão '$PADRAO_ID'" "a mensagem de commit viola o padrão '$PADRAO_ID', declarado no arquivo de instruções. Se isso for engano, use AUTORIZO-TRAVA: <motivo>."
+      bloquear sim "$(quem_resolve_padrao "$PADRAO_ID")" "padrão '$PADRAO_ID'" "a mensagem de commit viola o padrão '$PADRAO_ID', declarado no arquivo de instruções. Se isso for engano, use AUTORIZO-TRAVA: <motivo>."
     fi
   fi
 done < <(padrao_ids_por_superficie "commit-mensagem")
@@ -502,9 +559,9 @@ for f in $STAGED_FILES; do
     fi
     if ! padrao_aplicar "$PADRAO_ID" "$CONTENT"; then
       if padrao_absoluto "$PADRAO_ID"; then
-        block_absoluto "padrão '$PADRAO_ID'" "$f viola o padrão '$PADRAO_ID', declarado no arquivo de instruções. Sem exceção, não é autorizável."
+        bloquear nao "$(quem_resolve_padrao "$PADRAO_ID")" "padrão '$PADRAO_ID'" "$f viola o padrão '$PADRAO_ID', declarado no arquivo de instruções. Sem exceção, não é autorizável."
       else
-        block "padrão '$PADRAO_ID'" "$f viola o padrão '$PADRAO_ID', declarado no arquivo de instruções. Se isso for engano, use AUTORIZO-TRAVA: <motivo>."
+        bloquear sim "$(quem_resolve_padrao "$PADRAO_ID")" "padrão '$PADRAO_ID'" "$f viola o padrão '$PADRAO_ID', declarado no arquivo de instruções. Se isso for engano, use AUTORIZO-TRAVA: <motivo>."
       fi
     fi
   done < <(padrao_ids_por_superficie "commit-diff")
@@ -518,7 +575,7 @@ for f in $STAGED_FILES; do
     PADRAO_VALOR=$(convencao_campo "$PADRAO_LINHA" "valor")
     [[ -z "$PADRAO_VALOR" ]] && continue
     if echo "$CONTENT" | schema_block_impure "$PADRAO_VALOR"; then
-      block_absoluto "esquema puro" "$f tem um bloco de esquema embutido (cercado por \`\`\`yaml ou \`\`\`json) que viola o padrão '$PADRAO_ID'. Esquema de dado carrega só dado puro, mesmo embutido num documento. Sem exceção, não é autorizável."
+      block_absoluto_resolvivel "esquema puro" "$f tem um bloco de esquema embutido (cercado por \`\`\`yaml ou \`\`\`json) que viola o padrão '$PADRAO_ID'. Esquema de dado carrega só dado puro, mesmo embutido num documento. Sem exceção, não é autorizável."
     fi
   done < <(padrao_ids_por_superficie "esquema-embutido")
 done
@@ -533,7 +590,7 @@ PEND_GABARITO=$(gabarito_pendencia "commit" "$COMMAND")
 if ! is_internal_tooling_path "$CWD"; then
   UNREAD_DOC=$(first_unread_mandatory_doc)
   if [[ -n "$UNREAD_DOC" ]]; then
-    block "leitura obrigatória" "não encontrei rastro de leitura completa de '$UNREAD_DOC' nesta sessão. Se isso for engano, use AUTORIZO-TRAVA: <motivo>."
+    block_resolvivel "leitura obrigatória" "não encontrei rastro de leitura completa de '$UNREAD_DOC' nesta sessão. Se isso for engano, use AUTORIZO-TRAVA: <motivo>."
   fi
 fi
 
@@ -541,12 +598,12 @@ for f in $STAGED_FILES; do
   PAI_NAO_FRESCO=$(artefato_pai_nao_fresco "$f")
   if [[ -n "$PAI_NAO_FRESCO" ]]; then
     read -r PAI_ID PAI_CAMINHO <<< "$PAI_NAO_FRESCO"
-    block "ordem de escrita" "$f depende de '$PAI_ID' ($PAI_CAMINHO, declarado via depende-de= no arquivo de instruções), sem leitura completa válida dele nesta sessão (uma leitura vale até a conversa ser resumida). Se isso for engano, use AUTORIZO-TRAVA: <motivo>."
+    block_resolvivel "ordem de escrita" "$f depende de '$PAI_ID' ($PAI_CAMINHO, declarado via depende-de= no arquivo de instruções), sem leitura completa válida dele nesta sessão (uma leitura vale até a conversa ser resumida). Se isso for engano, use AUTORIZO-TRAVA: <motivo>."
   fi
   PAI_NAO_ESCRITO=$(artefato_pai_nao_escrito "$f")
   if [[ -n "$PAI_NAO_ESCRITO" ]]; then
     read -r PAI_ESCRITA_ID PAI_ESCRITA_CAMINHO <<< "$PAI_NAO_ESCRITO"
-    block "ordem de escrita" "$f depende de '$PAI_ESCRITA_ID' ($PAI_ESCRITA_CAMINHO, declarado via depende-de-escrita= no arquivo de instruções) ter sido escrito nesta sessão -- só leitura não basta aqui. Se nada precisava mudar nele, use AUTORIZO-TRAVA: <motivo>."
+    block_resolvivel "ordem de escrita" "$f depende de '$PAI_ESCRITA_ID' ($PAI_ESCRITA_CAMINHO, declarado via depende-de-escrita= no arquivo de instruções) ter sido escrito nesta sessão -- só leitura não basta aqui. Se nada precisava mudar nele, use AUTORIZO-TRAVA: <motivo>."
   fi
 done
 
@@ -564,7 +621,7 @@ for f in $NEW_FILES; do
     fi
     if ! padrao_checar "$PADRAO_ID" "$CONTENT_NOVO"; then
       PADRAO_MOTIVO=$(padrao_campo "$PADRAO_LINHA" "motivo")
-      block "padrão '$PADRAO_ID'" "${PADRAO_MOTIVO:-$f é arquivo novo e viola o padrão '$PADRAO_ID', declarado no arquivo de instruções.} Se isso for engano, use AUTORIZO-TRAVA: <motivo>."
+      bloquear sim "$(quem_resolve_padrao "$PADRAO_ID")" "padrão '$PADRAO_ID'" "${PADRAO_MOTIVO:-$f é arquivo novo e viola o padrão '$PADRAO_ID', declarado no arquivo de instruções.} Se isso for engano, use AUTORIZO-TRAVA: <motivo>."
     fi
   done < <(padrao_ids_por_superficie "commit-diff-novo")
 done
@@ -573,7 +630,7 @@ if [[ -f "$EDIT_LOG" ]]; then
   VIOLACAO_ULTIMO=$(artefato_ultimo_violacoes_em_log "$EDIT_LOG" | head -n 1)
   if [[ -n "$VIOLACAO_ULTIMO" ]]; then
     read -r ID_ULTIMO ID_ENTRADA CAMINHO_ENTRADA <<< "$VIOLACAO_ULTIMO"
-    block "último do escopo" "'$ID_ULTIMO' já tinha sido tocado nesta sessão quando '$ID_ENTRADA' ($CAMINHO_ENTRADA) foi editado depois, no mesmo escopo -- '$ID_ULTIMO' é marcado como o último artefato do escopo (ultimo-do-escopo=sim), deveria ser sempre a última coisa tocada. Se isso for engano, use AUTORIZO-TRAVA: <motivo>."
+    block_resolvivel "último do escopo" "'$ID_ULTIMO' já tinha sido tocado nesta sessão quando '$ID_ENTRADA' ($CAMINHO_ENTRADA) foi editado depois, no mesmo escopo -- '$ID_ULTIMO' é marcado como o último artefato do escopo (ultimo-do-escopo=sim), deveria ser sempre a última coisa tocada. Se isso for engano, use AUTORIZO-TRAVA: <motivo>."
   fi
 fi
 
@@ -602,7 +659,7 @@ while IFS= read -r PADRAO_ID; do
   done
   if ! $TEM_COMPANHEIRO; then
     PADRAO_MOTIVO=$(padrao_campo "$PADRAO_LINHA" "motivo")
-    block "padrão '$PADRAO_ID'" "${PADRAO_MOTIVO:-$VIGIADO mudou neste commit sem nenhum arquivo companheiro ($COMPANHEIROS) mudando junto, como declarado no arquivo de instruções.} Se já confirmou que não precisa, use AUTORIZO-TRAVA: <motivo>."
+    bloquear sim "$(quem_resolve_padrao "$PADRAO_ID")" "padrão '$PADRAO_ID'" "${PADRAO_MOTIVO:-$VIGIADO mudou neste commit sem nenhum arquivo companheiro ($COMPANHEIROS) mudando junto, como declarado no arquivo de instruções.} Se já confirmou que não precisa, use AUTORIZO-TRAVA: <motivo>."
   fi
 done < <(padrao_ids_por_superficie "commit-diff")
 
@@ -611,7 +668,7 @@ for f in $STAGED_FILES; do
   NEW_SYNC=$(git -C "$CWD" show ":$f" 2>/dev/null)
   SINCRONIA_PENDENTE=$(sincronia_pendentes_para_arquivo "$f" "$OLD_SYNC" "$NEW_SYNC" | head -n 1)
   if [[ -n "$SINCRONIA_PENDENTE" ]]; then
-    block "sincronia" "$f muda de estado neste commit, mas '$SINCRONIA_PENDENTE' ainda não foi tocado nesta sessão -- precisa acompanhar junto. Se isso for engano, use AUTORIZO-TRAVA: <motivo>."
+    block_resolvivel "sincronia" "$f muda de estado neste commit, mas '$SINCRONIA_PENDENTE' ainda não foi tocado nesta sessão -- precisa acompanhar junto. Se isso for engano, use AUTORIZO-TRAVA: <motivo>."
   fi
 done
 
@@ -632,7 +689,7 @@ done < <(portoes_linhas)
 VIOLACAO_PENDENCIA=$(pendencias_resolvidas_violacoes_commit "$CWD" | head -n 1)
 if [[ -n "$VIOLACAO_PENDENCIA" ]]; then
   read -r CAMINHO_PEND ID_PEND <<< "$VIOLACAO_PENDENCIA"
-  block "pendência resolvida sem ponteiro" "$CAMINHO_PEND marca um item como resolvido (regra '$ID_PEND', declarada no arquivo de instruções) com um resumo longo, sem link markdown, em vez de só apontar pra onde a decisão mora de verdade. Se isso for engano, use AUTORIZO-TRAVA: <motivo>."
+  block_resolvivel "pendência resolvida sem ponteiro" "$CAMINHO_PEND marca um item como resolvido (regra '$ID_PEND', declarada no arquivo de instruções) com um resumo longo, sem link markdown, em vez de só apontar pra onde a decisão mora de verdade. Se isso for engano, use AUTORIZO-TRAVA: <motivo>."
 fi
 
 exit 0
@@ -681,13 +738,13 @@ fi
 
 if [[ -n "$BRANCH_INTEGRACAO" && "$BRANCH" == "$BRANCH_INTEGRACAO" ]] && echo "$COMMAND" | grep -Eq '\bgit[[:space:]]+merge\b'; then
   if ! echo "$COMMAND" | grep -q -- '--no-ff'; then
-    block "merge sem --no-ff" "merge em '$BRANCH_INTEGRACAO' (branch de integração) sempre usa --no-ff. Só adicionar a flag, não precisa de autorização."
+    block_resolvivel "merge sem --no-ff" "merge em '$BRANCH_INTEGRACAO' (branch de integração) sempre usa --no-ff. Só adicionar a flag, não precisa de autorização."
   fi
 fi
 
 if [[ -n "$BRANCH_ESTAVEL" ]] && echo "$COMMAND" | grep -Eq '\bgh[[:space:]]+pr[[:space:]]+create\b'; then
   if echo "$COMMAND" | grep -Eq "\\-\\-base[[:space:]]+${BRANCH_ESTAVEL}\\b"; then
-    block "PR com base errada" "PR nunca vai direto pra '$BRANCH_ESTAVEL' (branch estável)${BRANCH_INTEGRACAO:+, sempre pra '$BRANCH_INTEGRACAO'}."
+    block_resolvivel "PR com base errada" "PR nunca vai direto pra '$BRANCH_ESTAVEL' (branch estável)${BRANCH_INTEGRACAO:+, sempre pra '$BRANCH_INTEGRACAO'}."
   fi
 fi
 
@@ -706,14 +763,14 @@ fi
 REGEX_INVESTIGACAO=$(regra_git_campo "reescrita-exige-investigacao" "regex")
 if $IS_REWRITE && [[ -n "$REGEX_INVESTIGACAO" ]]; then
   if ! grep -Eq -- "$REGEX_INVESTIGACAO" "$BASH_COMMAND_LOG" 2>/dev/null; then
-    block "investigar antes de reescrever" "antes de reescrever histórico, confira o estado real primeiro (comando que bata com '$REGEX_INVESTIGACAO', declarado no arquivo de instruções). Se já conferiu de outro jeito, use AUTORIZO-TRAVA: <motivo>."
+    block_resolvivel "investigar antes de reescrever" "antes de reescrever histórico, confira o estado real primeiro (comando que bata com '$REGEX_INVESTIGACAO', declarado no arquivo de instruções). Se já conferiu de outro jeito, use AUTORIZO-TRAVA: <motivo>."
   fi
 fi
 
 WT_GLOB=$(worktree_obrigatoria_glob)
 if [[ -n "$WT_GLOB" ]] && echo "$COMMAND" | grep -Eq '\bgit[[:space:]]+(checkout|switch)\b' && ! convencao_caminho_bate_glob "$CWD" "$WT_GLOB"; then
   if ! echo "$COMMAND" | grep -Eq '\bcheckout\b.*--[[:space:]]'; then
-    block "branch fora de worktree" "trocar de branch fora de uma worktree. Se isso for engano, use AUTORIZO-TRAVA: <motivo>."
+    block_resolvivel "branch fora de worktree" "trocar de branch fora de uma worktree. Se isso for engano, use AUTORIZO-TRAVA: <motivo>."
   fi
 fi
 
@@ -728,7 +785,7 @@ if [[ -n "$BRANCH_INTEGRACAO" && "$BRANCH" == "$BRANCH_INTEGRACAO" ]] && echo "$
 fi
 
 if [[ -n "$BRANCH_INTEGRACAO" ]] && echo "$COMMAND" | grep -Eq '\bgit[[:space:]]+worktree[[:space:]]+add\b' && echo "$COMMAND" | grep -Eq "(^|[[:space:]])${BRANCH_INTEGRACAO}([[:space:]]|\$)" && ! echo "$COMMAND" | grep -q "origin/${BRANCH_INTEGRACAO}"; then
-  block "worktree pode nascer desatualizada" "'git worktree add' com base '$BRANCH_INTEGRACAO' (ref local) pode criar uma worktree atrasada em relação ao remoto -- já aconteceu de verdade (uma worktree nasceu 11 minutos depois de uma mesclagem já aceita no remoto). Rode 'git fetch origin $BRANCH_INTEGRACAO' e use 'origin/$BRANCH_INTEGRACAO' como base em vez de '$BRANCH_INTEGRACAO'. Se isso for engano (ref local já confirmada fresca agora mesmo), use AUTORIZO-TRAVA: <motivo>."
+  block_resolvivel "worktree pode nascer desatualizada" "'git worktree add' com base '$BRANCH_INTEGRACAO' (ref local) pode criar uma worktree atrasada em relação ao remoto -- já aconteceu de verdade (uma worktree nasceu 11 minutos depois de uma mesclagem já aceita no remoto). Rode 'git fetch origin $BRANCH_INTEGRACAO' e use 'origin/$BRANCH_INTEGRACAO' como base em vez de '$BRANCH_INTEGRACAO'. Se isso for engano (ref local já confirmada fresca agora mesmo), use AUTORIZO-TRAVA: <motivo>."
 fi
 
 exit 0
@@ -747,11 +804,11 @@ fi
 if [[ "$(regra_git_campo "pr-exige-revisao")" == "sim" && -s "$EDIT_LOG" ]]; then
   LAST_EDIT=$(tail -n 1 "$EDIT_LOG" | awk '{print $1}')
   if [[ ! -s "$PR_REVIEW_LOG" ]]; then
-    block "revisão de PR faltando" "nenhuma revisão de PR (assistentes/revisar-pr.md, na pasta do módulo) registrada nesta sessão -- rode a revisão antes de abrir o PR. Se já revisou de outro jeito, use AUTORIZO-TRAVA: <motivo>."
+    block_resolvivel "revisão de PR faltando" "nenhuma revisão de PR (assistentes/revisar-pr.md, na pasta do módulo) registrada nesta sessão -- rode a revisão antes de abrir o PR. Se já revisou de outro jeito, use AUTORIZO-TRAVA: <motivo>."
   fi
   LAST_REVIEW=$(tail -n 1 "$PR_REVIEW_LOG" | awk '{print $1}')
   if [[ "$LAST_REVIEW" < "$LAST_EDIT" ]]; then
-    block "revisão de PR desatualizada" "a última revisão de PR (assistentes/revisar-pr.md) é anterior à última edição desta tarefa -- algo mudou depois da revisão. Rode a revisão de novo, ou, se a mudança não afeta o que os revisores checam, use AUTORIZO-TRAVA: <motivo>."
+    block_resolvivel "revisão de PR desatualizada" "a última revisão de PR (assistentes/revisar-pr.md) é anterior à última edição desta tarefa -- algo mudou depois da revisão. Rode a revisão de novo, ou, se a mudança não afeta o que os revisores checam, use AUTORIZO-TRAVA: <motivo>."
   fi
 fi
 
@@ -776,13 +833,13 @@ if echo "$COMMAND" | grep -Eq -- '--body-file\b'; then
     BODY_FILE_PATH=$(resolve_path_string "$CWD_PR" "$BODY_FILE_RAW")
   fi
   if [[ ! -f "$BODY_FILE_PATH" ]]; then
-    block "corpo do PR (arquivo) não encontrado" "o comando usa --body-file apontando pra '$BODY_FILE_RAW', mas nenhum arquivo foi encontrado em '$BODY_FILE_PATH' -- sem conseguir ler o conteúdo, não dá pra confirmar se segue o gabarito de PR do projeto. Se isso for engano, use AUTORIZO-TRAVA: <motivo>."
+    block_resolvivel "corpo do PR (arquivo) não encontrado" "o comando usa --body-file apontando pra '$BODY_FILE_RAW', mas nenhum arquivo foi encontrado em '$BODY_FILE_PATH' -- sem conseguir ler o conteúdo, não dá pra confirmar se segue o gabarito de PR do projeto. Se isso for engano, use AUTORIZO-TRAVA: <motivo>."
   fi
   SOURCE_TEXT=$(cat "$BODY_FILE_PATH")
 elif echo "$COMMAND" | grep -Eq -- '--body\b'; then
   SOURCE_TEXT="$COMMAND"
 else
-  block "corpo do PR ausente" "o comando 'gh pr create' não usa --body nem --body-file -- sem corpo nenhum, não tem como seguir o gabarito de PR do projeto. Se isso for engano, use AUTORIZO-TRAVA: <motivo>."
+  block_resolvivel "corpo do PR ausente" "o comando 'gh pr create' não usa --body nem --body-file -- sem corpo nenhum, não tem como seguir o gabarito de PR do projeto. Se isso for engano, use AUTORIZO-TRAVA: <motivo>."
 fi
 
 # Gabarito lido por inteiro nesta sessão; com secao=, cada seção
@@ -827,7 +884,7 @@ if [[ -n "$CMD_PAIS" ]]; then
       [[ -n "$(synthesis_age "edicao.${ESCOPO_ALT}.${PAI}")" ]] && { ALGUM_PAI=true; break; }
     done < <(echo "$CMD_PAIS" | tr ',' '\n')
     if ! $ALGUM_PAI; then
-      block "documentação antes do teste" "o escopo '$ESCOPO_ALT' tem arquivo alterado, mas nenhum de '$CMD_PAIS' (depende-de= do comando '$CMD_ID', declarado no arquivo de instruções) foi tocado nesta sessão nesse escopo. Se a mudança realmente não precisa disso, use AUTORIZO-TRAVA: <motivo>; senão, escreva antes de rodar."
+      block_resolvivel "documentação antes do teste" "o escopo '$ESCOPO_ALT' tem arquivo alterado, mas nenhum de '$CMD_PAIS' (depende-de= do comando '$CMD_ID', declarado no arquivo de instruções) foi tocado nesta sessão nesse escopo. Se a mudança realmente não precisa disso, use AUTORIZO-TRAVA: <motivo>; senão, escreva antes de rodar."
     fi
   done
 fi

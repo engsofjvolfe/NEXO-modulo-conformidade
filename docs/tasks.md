@@ -32,6 +32,20 @@
 
 ## Em aberto
 
+- [ ] **Confirmar ao vivo, numa sessão real, o bloqueio sem resposta e
+      a lista de comandos permitidos no terminal (decisions/0074).**
+
+      *Resumo simples:* em 28-12-2026, os dois foram testados só
+      chamando os ganchos num projeto de teste.
+
+      *Detalhe técnico:* confirmar, num projeto hospedeiro: depois de
+      trava que só a pessoa resolve, nenhuma ação passa até a mensagem
+      seguinte, e o juiz continua conferindo o fim da resposta; trava
+      que a IA resolve não para o trabalho; com a peça 15 declarada,
+      comando fora da lista é barrado e os da lista passam, inclusive
+      encadeados e com here-document. Ver
+      [decisions/0074](<../decisions/0074-bloqueio-sem-resposta-e-comandos-permitidos.md>).
+
 - [ ] **Confirmar ao vivo, numa sessão real, `AUTORIZO-TRAVA` liberando
       só a trava que barrou, naquela ação, uma vez, e o lembrete de
       `fluxo=sim` (decisions/0073).**
@@ -798,4 +812,4 @@
 | 0.34.0 | 21-12-2026 | Pendências resolvidas: dois alarmes falsos; liberar os ganchos tipo `agent` das travas do módulo; critério de quando uma leitura deixa de valer; sincronização das cópias e instalador que copiava (de outra forma). Pendência nova: confirmação ao vivo de decisions/0062 a 0069, inclusive a interface própria do módulo, sem ferramenta de IA (peça 12), e o juiz das perguntas declaradas (peça 13). | Resolução de [decisions/0062](<../decisions/0062-reescrita-de-historico-reconhecida-so-no-pedaco-git-do-comando.md>) a [decisions/0069](<../decisions/0069-vigias-do-git-acham-a-biblioteca-pela-propria-pasta.md>) |
 | 0.35.0 | 21-12-2026 | Pendência nova: confirmação ao vivo da peça 14 (gabaritos de commit e de PR). | Resolução de [decisions/0070](<../decisions/0070-gabaritos-de-commit-e-de-pr-declarados-pelo-projeto.md>) |
 | 0.36.0 | 21-12-2026 | Pendência nova: confirmação ao vivo, em modo automático, do juiz chamando os scripts do módulo pelo caminho. | Resolução de [decisions/0071](<../decisions/0071-assistentes-chamam-os-scripts-do-modulo-pelo-caminho.md>) |
-| 0.37.0 | 27-12-2026 | Duas pendências novas: confirmação ao vivo de cada assistente do módulo fazendo só o que a lista `pode:` dele declara; confirmação ao vivo da liberação presa à trava e do lembrete de `fluxo=sim`. | Resolução de [decisions/0072](<../decisions/0072-assistente-do-modulo-so-faz-o-que-declara.md>) e [decisions/0073](<../decisions/0073-liberacao-presa-a-trava-e-a-uma-acao.md>) |
+| 0.37.0 | 27-12-2026 | Três pendências novas: confirmação ao vivo de cada assistente do módulo fazendo só o que a lista `pode:` dele declara; confirmação ao vivo da liberação presa à trava e do lembrete de `fluxo=sim`; confirmação ao vivo do bloqueio sem resposta e da lista de comandos permitidos. | Resolução de [decisions/0072](<../decisions/0072-assistente-do-modulo-so-faz-o-que-declara.md>), [decisions/0073](<../decisions/0073-liberacao-presa-a-trava-e-a-uma-acao.md>) e [decisions/0074](<../decisions/0074-bloqueio-sem-resposta-e-comandos-permitidos.md>) |

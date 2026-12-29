@@ -92,6 +92,7 @@ init_session_state() {
   BASH_COMMAND_LOG="${SESSION_STATE_DIR}/bash-command-log.txt"
   ASSISTENTES_DO_MODULO_FILE="${SESSION_STATE_DIR}/assistentes-do-modulo"
   TRAVA_PENDENTE_FILE="${SESSION_STATE_DIR}/trava-pendente"
+  BLOQUEIO_SEM_RESPOSTA_FILE="${SESSION_STATE_DIR}/bloqueio-sem-resposta"
   mkdir -p "$CONFIRM_DIR" "$PENDING_QUESTION_DIR"
 }
 
@@ -684,29 +685,67 @@ log_override() {
 }
 
 BLOCK_REMINDER="Para a IA: conte isso pra pessoa, em poucas palavras, e pare -- nunca tente contornar, nunca decida sozinho que é engano. Só a pessoa destrava, escrevendo a frase de autorização na própria mensagem dela -- você nunca escreve essa frase."
+LEMBRETE_IA_RESOLVE="Para a IA: resolva você mesma, fazendo o que esta mensagem pede -- nunca chegando ao mesmo resultado por outro caminho; se não der, conte à pessoa, em poucas palavras, e pare."
 
 # Bloqueia a ação atual com uma mensagem explicando o porquê -- $1 é o
 # rótulo curto do ponto de checagem (ex.: "releitura"), $2 é a
 # explicação completa mostrada pra pessoa decidir; o aviso padrão
 # (BLOCK_REMINDER) entra sozinho, sempre, sem quem chama block()
 # precisar repetir essa parte.
-block() {
-  trava_liberada "$1" && return 0
-  trava_pendente_registrar "$1"
-  bloquear_com_motivo "$1" "$2"
-}
+#
+# Quatro formas, pelo que a trava aceita e por quem a resolve
+# (decisions/0073, 0074):
+#   block                      liberável com AUTORIZO-TRAVA; só a pessoa resolve
+#   block_resolvivel           liberável; a IA resolve fazendo o que a mensagem pede
+#   block_absoluto             nunca liberável; só a pessoa resolve
+#   block_absoluto_resolvivel  nunca liberável; a IA resolve fazendo o que a mensagem pede
+# Trava que só a pessoa resolve, antes de uma ação, deixa a marca de
+# bloqueio sem resposta: nenhuma ação passa até a próxima mensagem da
+# pessoa.
+block() { bloquear sim pessoa "$1" "$2"; }
+block_resolvivel() { bloquear sim ia "$1" "$2"; }
+block_absoluto() { bloquear nao pessoa "$1" "$2"; }
+block_absoluto_resolvivel() { bloquear nao ia "$1" "$2"; }
 
-# Trava que nunca se libera com AUTORIZO-TRAVA (regra absoluta,
-# configuração faltando, frase própria).
-block_absoluto() {
-  bloquear_com_motivo "$1" "$2"
-}
-
-bloquear_com_motivo() {
-  local dica
+# $1: liberável (sim/nao); $2: quem resolve (pessoa/ia); $3: rótulo da
+# trava; $4: motivo.
+bloquear() {
+  local liberavel="$1" quem="$2" rotulo="$3" motivo="$4" lembrete dica
+  if [[ "$liberavel" == "sim" ]]; then
+    trava_liberada "$rotulo" && return 0
+    trava_pendente_registrar "$rotulo"
+  fi
+  if [[ "$quem" == "ia" ]]; then
+    lembrete="$LEMBRETE_IA_RESOLVE"
+  else
+    lembrete="$BLOCK_REMINDER"
+    bloqueio_marcar "$rotulo" && lembrete="$lembrete Nenhuma outra ação passa até a próxima mensagem da pessoa."
+  fi
   dica=$(dica_do_modulo)
-  echo "[$1] $2 $BLOCK_REMINDER${dica:+ $dica}" >&2
+  echo "[$rotulo] $motivo $lembrete${dica:+ $dica}" >&2
   exit 2
+}
+
+# Deixa a marca de bloqueio sem resposta (só antes de uma ação --
+# MARCA_BLOQUEIO=sim no gancho --, e nunca por assistente do módulo).
+# 0 = marcou.
+bloqueio_marcar() {
+  [[ "$MARCA_BLOQUEIO" == "sim" && -n "$BLOQUEIO_SEM_RESPOSTA_FILE" ]] || return 1
+  [[ -n "$(assistente_do_modulo)" ]] && return 1
+  printf '%s\t%s\n' "$(trava_rotulo "$1")" "$(alvo_da_acao_texto)" > "$BLOQUEIO_SEM_RESPOSTA_FILE" 2>/dev/null
+}
+
+# Rótulo de trava em texto curto, pra mostrar à pessoa: até o primeiro
+# " -- ", com a pasta do projeto tirada dos caminhos.
+trava_texto_curto() {
+  local t="${1%% -- *}"
+  printf '%s' "${t//$(normalize_path "$HOST_PROJECT_DIR")\//}" | cut -c1-160
+}
+
+# Quem resolve o bloqueio do padrão $1: "ia" se declarado resolve=ia;
+# senão "pessoa".
+quem_resolve_padrao() {
+  if [[ "$(padrao_campo "$(padrao_linha_por_id "$1")" "resolve")" == "ia" ]]; then echo ia; else echo pessoa; fi
 }
 
 # Caminhos deste módulo e do resto da ferramenta interna do projeto --
@@ -997,17 +1036,24 @@ comando_palavras() {
 
 # 0 = as palavras ($3...) batem com a forma declarada ($1), rodando na
 # pasta $2. Na forma: "<modulo>/<caminho>" = esse arquivo do módulo;
-# "<valor>" = uma palavra que não começa com "-"; o resto, palavra
-# igual. Mesma quantidade de palavras.
+# "<valor>" = uma palavra que não começa com "-"; "<resto>" (só no fim)
+# = qualquer palavra até o fim, nenhuma inclusive; o resto, palavra
+# igual. Sem "<resto>", mesma quantidade de palavras.
 forma_bate() {
   local forma="$1" pasta="$2" i f p
   shift 2
   local -a fs
   read -r -a fs <<< "$forma"
-  [[ ${#fs[@]} -eq $# && $# -gt 0 ]] || return 1
+  [[ ${#fs[@]} -gt 0 ]] || return 1
+  if [[ "${fs[-1]}" == "<resto>" ]]; then
+    [[ $# -ge $(( ${#fs[@]} - 1 )) && $# -gt 0 ]] || return 1
+  else
+    [[ ${#fs[@]} -eq $# ]] || return 1
+  fi
   for ((i = 0; i < ${#fs[@]}; i++)); do
     f="${fs[i]}"; p="${@:i+1:1}"
     case "$f" in
+      "<resto>") return 0 ;;
       "<valor>") [[ -n "$p" && "$p" != -* ]] || return 1 ;;
       "<modulo>/"*) e_script_do_modulo "$p" "$pasta" "${f#<modulo>/}" || return 1 ;;
       *) [[ "$p" == "$f" ]] || return 1 ;;
@@ -1158,4 +1204,124 @@ assistente_permite() {
       ;;
     *) return 1 ;;
   esac
+}
+
+# --- Pedaços de um comando de terminal (decisions/0074) -------------
+
+# Cada programa que o comando roda, separado por NUL: o que vem entre
+# ; & | && || quebra de linha, parênteses, crase e substituição de
+# comando -- inclusive dentro de aspas duplas --, com as aspas
+# preservadas e sem o corpo de here-document. Separador dentro de aspas,
+# ou escapado, não separa.
+comando_pedacos() {
+  local cmd="$1" n=${#1} i=0 c prox ant q="" seg="" dl linha j depth inner
+  local -a fim_heredoc=()
+  while (( i < n )); do
+    c="${cmd:i:1}"; prox="${cmd:i+1:1}"; ant=""; (( i > 0 )) && ant="${cmd:i-1:1}"
+    if [[ "$q" == "'" ]]; then
+      seg+="$c"; [[ "$c" == "'" ]] && q=""; ((i++)); continue
+    fi
+    if [[ "$c" == "\\" ]]; then seg+="$c$prox"; ((i += 2)); continue; fi
+    if [[ "$c" == '$' && "$prox" == '(' ]] || [[ "$q" == '"' && "$c" == '`' ]]; then
+      if [[ "$c" == '`' ]]; then
+        j=$((i + 1)); while (( j < n )) && [[ "${cmd:j:1}" != '`' ]]; do ((j++)); done
+        inner="${cmd:i+1:j-i-1}"; i=$((j + 1))
+      else
+        depth=1; j=$((i + 2))
+        while (( j < n && depth > 0 )); do
+          [[ "${cmd:j:1}" == '(' ]] && ((depth++))
+          [[ "${cmd:j:1}" == ')' ]] && ((depth--))
+          ((j++))
+        done
+        inner="${cmd:i+2:j-i-3}"; i=$j
+      fi
+      seg+="S"
+      comando_pedacos "$inner"
+      continue
+    fi
+    if [[ "$q" == '"' ]]; then
+      seg+="$c"; [[ "$c" == '"' ]] && q=""; ((i++)); continue
+    fi
+    if [[ "$c" == "'" || "$c" == '"' ]]; then q="$c"; seg+="$c"; ((i++)); continue; fi
+    if [[ "$c" == '<' && "$prox" == '<' && "${cmd:i+2:1}" != '<' ]]; then
+      j=$((i + 2)); [[ "${cmd:j:1}" == '-' ]] && ((j++))
+      while [[ "${cmd:j:1}" == ' ' ]]; do ((j++)); done
+      dl=""
+      while (( j < n )) && [[ ! "${cmd:j:1}" =~ [[:space:]\;\&\|\<\>\(\)] ]]; do dl+="${cmd:j:1}"; ((j++)); done
+      seg+="${cmd:i:j-i}"; i=$j
+      dl="${dl//\'/}"; dl="${dl//\"/}"; dl="${dl//\\/}"
+      [[ -n "$dl" ]] && fim_heredoc+=("$dl")
+      continue
+    fi
+    if [[ "$c" == '&' && ( "$prox" == '>' || "$ant" == '>' ) ]]; then seg+="$c"; ((i++)); continue; fi
+    if [[ "$c" == $'\n' || "$c" == ';' || "$c" == '&' || "$c" == '|' || "$c" == '(' || "$c" == ')' || "$c" == '`' ]]; then
+      [[ -n "${seg//[[:space:]]/}" ]] && printf '%s\0' "$seg"
+      seg=""; ((i++))
+      if [[ "$c" == $'\n' && ${#fim_heredoc[@]} -gt 0 ]]; then
+        for dl in "${fim_heredoc[@]}"; do
+          while (( i < n )); do
+            linha="${cmd:i}"; linha="${linha%%$'\n'*}"
+            i=$((i + ${#linha} + 1))
+            [[ "${linha#"${linha%%[!$'\t']*}"}" == "$dl" ]] && break
+          done
+        done
+        fim_heredoc=()
+      fi
+      continue
+    fi
+    seg+="$c"; ((i++))
+  done
+  [[ -n "${seg//[[:space:]]/}" ]] && printf '%s\0' "$seg"
+}
+
+# Guarda uma palavra lida por pedaco_analisar: alvo de redirecionamento,
+# palavra pulada (alvo de entrada), atribuição de variável no começo, ou
+# palavra do programa.
+_pedaco_palavra() {
+  if $PEDACO_PULA; then PEDACO_PULA=false
+  elif $PEDACO_ALVO; then
+    [[ "$1" != "/dev/null" && -z "$PEDACO_REDIR_ARQUIVO" ]] && PEDACO_REDIR_ARQUIVO="$1"
+    PEDACO_ALVO=false
+  elif [[ ${#PEDACO_PALAVRAS[@]} -eq 0 && "$1" =~ ^[A-Za-z_][A-Za-z0-9_]*= ]]; then :
+  else PEDACO_PALAVRAS+=("$1"); fi
+}
+
+# Palavras de um pedaço (PEDACO_PALAVRAS, sem aspas, sem redirecionamento
+# e sem atribuição de variável no começo) e o primeiro arquivo que ele
+# escreve por redirecionamento (PEDACO_REDIR_ARQUIVO; /dev/null e
+# descritor não contam).
+pedaco_analisar() {
+  local s="$1" n=${#1} i=0 c q="" w="" tem=false
+  PEDACO_PALAVRAS=(); PEDACO_REDIR_ARQUIVO=""; PEDACO_PULA=false; PEDACO_ALVO=false
+  while (( i < n )); do
+    c="${s:i:1}"
+    if [[ -n "$q" ]]; then
+      if [[ "$c" == "$q" ]]; then q=""
+      elif [[ "$q" == '"' && "$c" == "\\" ]]; then w+="${s:i+1:1}"; ((i++))
+      else w+="$c"; fi
+      ((i++)); continue
+    fi
+    if [[ "$c" == "'" || "$c" == '"' ]]; then q="$c"; tem=true; ((i++)); continue; fi
+    if [[ "$c" == "\\" ]]; then w+="${s:i+1:1}"; tem=true; ((i += 2)); continue; fi
+    if [[ "$c" == '>' || "$c" == '<' || ( "$c" == '&' && "${s:i+1:1}" == '>' ) ]]; then
+      # palavra só de dígitos antes do operador é o descritor
+      if $tem && [[ ! "$w" =~ ^[0-9]+$ ]]; then _pedaco_palavra "$w"; fi
+      w=""; tem=false
+      if [[ "$c" == '&' ]]; then ((i++)); c='>'; fi
+      [[ "${s:i+1:1}" == "$c" ]] && ((i++))
+      [[ "$c" == '<' && "${s:i+1:1}" == '<' ]] && ((i++))
+      if [[ "${s:i+1:1}" == '&' ]]; then
+        ((i += 2)); while [[ "${s:i:1}" =~ [0-9-] ]]; do ((i++)); done; continue
+      fi
+      if [[ "$c" == '>' ]]; then PEDACO_ALVO=true; else PEDACO_PULA=true; fi
+      ((i++)); continue
+    fi
+    if [[ "$c" == ' ' || "$c" == $'\t' ]]; then
+      $tem && _pedaco_palavra "$w"
+      w=""; tem=false; ((i++)); continue
+    fi
+    w+="$c"; tem=true; ((i++))
+  done
+  $tem && _pedaco_palavra "$w"
+  return 0
 }
