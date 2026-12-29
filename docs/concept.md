@@ -4,8 +4,8 @@
 |---|---|
 | Módulo | Conformidade |
 | Documento | Concept |
-| Versão | 0.13.0 |
-| Data | 21-12-2026 |
+| Versão | 0.14.0 |
+| Data | 27-12-2026 |
 | Licença | Todos os direitos reservados — ver [LICENSE](../LICENSE) |
 
 > Descreve o desenho pretendido do módulo — o que ele deve ser e como
@@ -174,6 +174,9 @@ mecânico. Assistente (chamado pela IA principal, ou verificador de
 julgamento) que só lê passa pelas travas de leitura, e a leitura dele
 nunca conta como da sessão principal -- ver
 [decisions/0067](<../decisions/0067-assistente-so-lendo-passa-pelas-travas-de-leitura.md>);
+assistente do módulo só faz o que a lista `pode:` do arquivo dele
+declara, e o resto é barrado -- ver
+[decisions/0072](<../decisions/0072-assistente-do-modulo-so-faz-o-que-declara.md>);
 nenhum gancho lê a conversa inteira, nem chama assistente a mando de
 script.
 Motivo completo da forma atual:
@@ -226,3 +229,4 @@ completo: [decisions/0054](<../decisions/0054-mitigacao-da-lacuna-entre-portao-d
 | 0.11.0 | 21-12-2026 | Junção das duas versões paralelas do módulo numa só: julgamento de edição volta a ser gancho tipo `agent`, sem leitura da conversa e sem subagente a mando de script; formato de entrada isolado em tradutores (`hook_*`); projeto hospedeiro só configura, nunca carrega o módulo; nenhuma regra de projeto fica no código -- peças 10 (pasta de trabalho) e 11 (lembretes) novas, vocabulário de padrões ampliado. | Resolução de [decisions/0060](<../decisions/0060-unificacao-das-duas-versoes-paralelas-do-modulo.md>) e [decisions/0061](<../decisions/0061-nenhuma-regra-de-projeto-no-codigo-do-modulo.md>) |
 | 0.12.0 | 21-12-2026 | Escopo: o projeto chama o módulo na pasta dele, nada copiado, e o módulo não conhece ferramenta de IA nenhuma -- o projeto declara como a ferramenta dele entrega cada dado e recebe cada aviso (peça 12, `chamada`), e só chama os ganchos no próprio arquivo dele; todo gancho é do módulo, inclusive o juiz das perguntas que o projeto declara (peça 13); declaração e estado ficam na pasta principal do repositório, nada em cada worktree. Limites reconhecidos: assistente só lendo passa pelas travas de leitura; a coerência do texto novo com a cadeia do fluxo é conferida a cada edição, nunca pela memória da IA. | Resolução de [decisions/0062](<../decisions/0062-reescrita-de-historico-reconhecida-so-no-pedaco-git-do-comando.md>) a [decisions/0069](<../decisions/0069-vigias-do-git-acham-a-biblioteca-pela-propria-pasta.md>) |
 | 0.13.0 | 21-12-2026 | Escopo: catorze peças -- gabaritos de texto (mensagem de commit, corpo de PR) guardados e declarados pelo projeto, sem nenhum gabarito nem caminho de gabarito dentro do módulo. | Resolução de [decisions/0070](<../decisions/0070-gabaritos-de-commit-e-de-pr-declarados-pelo-projeto.md>) |
+| 0.14.0 | 27-12-2026 | Limites reconhecidos: assistente do módulo só faz o que a lista `pode:` do arquivo dele declara. | Resolução de [decisions/0072](<../decisions/0072-assistente-do-modulo-so-faz-o-que-declara.md>) |

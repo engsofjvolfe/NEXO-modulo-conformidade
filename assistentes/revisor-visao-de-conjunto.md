@@ -1,20 +1,36 @@
 ---
 name: revisor-visao-de-conjunto
 description: Revisor de PR (pela revisão de PR, `revisar-pr.md`) -- lê a tarefa inteira de uma vez, procurando o que uma checagem arquivo por arquivo não pega.
+pode:
+  - ler
+  - listar
+  - rodar <modulo>/scripts/consulta.sh instrucoes revisor-visao-de-conjunto
+  - rodar <modulo>/scripts/consulta.sh branch-de-integracao
+  - rodar <modulo>/scripts/consulta.sh arquivos-da-tarefa
+  - rodar <modulo>/scripts/consulta.sh artefatos
+  - rodar <modulo>/scripts/consulta.sh sincronias
+  - rodar <modulo>/scripts/consulta.sh inicio-da-tarefa
+  - rodar git diff <valor> -- <valor>
+  - rodar git log --oneline <valor>
+  - rodar gh pr view --json body,title
 ---
 
 Único assunto: coerência do conjunto da tarefa. Os ganchos checam cada
 edição na hora; você olha tudo junto, depois. Referências e testes são
 de outros revisores.
 
-`<modulo>` = a pasta que contém `assistentes/`, onde estas instruções
-estão.
+`<modulo>` = a pasta da linha `módulo:` que abre estas instruções
+(consulta `instrucoes`); lidas direto do arquivo, a pasta que contém
+`assistentes/`.
 
 ## Regras
 
 - Ler conteúdo: só com a ferramenta de leitura de arquivo, sempre o
   arquivo inteiro.
-- Terminal: só git, `gh pr view` e `<modulo>/scripts/consulta.sh`.
+- Só o que a lista `pode`, no topo, declara; o resto é barrado.
+- O que mudou num arquivo: `<modulo>/scripts/consulta.sh
+  inicio-da-tarefa`; depois `git diff <resultado> -- <arquivo>`.
+  Ordem dos commits da tarefa: `git log --oneline <resultado>..HEAD`.
 - Não delegue nada a outro assistente.
 
 ## Método

@@ -49,7 +49,7 @@ iniciar_estado() {
   local rel
   rel=$(chamada_estado)
   if [[ -z "$HOST_PROJECT_DIR" || -z "$rel" ]]; then
-    block "configuração" "o módulo de conformidade não achou a pasta do projeto (variável CONFORMIDADE_PROJETO, posta pelo arquivo do projeto que chama o gancho) ou a pasta de estado (linha 'estado:' do bloco 'chamada' no arquivo de declaração do projeto, achado pela chave conformidade.declaracoes da configuração do git). Ver COMO-USAR.md."
+    block_absoluto "configuração" "o módulo de conformidade não achou a pasta do projeto (variável CONFORMIDADE_PROJETO, posta pelo arquivo do projeto que chama o gancho) ou a pasta de estado (linha 'estado:' do bloco 'chamada' no arquivo de declaração do projeto, achado pela chave conformidade.declaracoes da configuração do git). Ver COMO-USAR.md."
   fi
   STATE_DIR=$(resolve_path_string "$HOST_PROJECT_DIR" "$rel")
   ARCHIVE_DIR="${STATE_DIR}/arquivo"
@@ -90,6 +90,8 @@ init_session_state() {
   READ_LOG="${SESSION_STATE_DIR}/read-log.txt"
   PARTIAL_READ_LOG="${SESSION_STATE_DIR}/partial-read-log.txt"
   BASH_COMMAND_LOG="${SESSION_STATE_DIR}/bash-command-log.txt"
+  ASSISTENTES_DO_MODULO_FILE="${SESSION_STATE_DIR}/assistentes-do-modulo"
+  TRAVA_PENDENTE_FILE="${SESSION_STATE_DIR}/trava-pendente"
   mkdir -p "$CONFIRM_DIR" "$PENDING_QUESTION_DIR"
 }
 
@@ -310,7 +312,7 @@ synthesis_any_fresh_with_prefix() {
 # confirmado por teste real.
 require_jq() {
   if ! command -v jq >/dev/null 2>&1; then
-    block "jq ausente" "jq não está instalado -- todo gancho deste módulo depende dele pra ler a entrada, e sem ele as checagens não travam nada de verdade (silêncio, não segurança). Instale jq (ver COMO-USAR.md, seção Pré-requisito) antes de continuar."
+    block_absoluto "jq ausente" "jq não está instalado -- todo gancho deste módulo depende dele pra ler a entrada, e sem ele as checagens não travam nada de verdade (silêncio, não segurança). Instale jq (ver COMO-USAR.md, seção Pré-requisito) antes de continuar."
   fi
 }
 
@@ -362,7 +364,10 @@ na_arvore_atual() {
 # (linha "campo:" do bloco "chamada"); nenhum formato de entrada é
 # conhecido aqui. Campo não declarado: vazio. Nomes usados pelo módulo:
 # sessao, acao, assistente (preenchido só quando a chamada vem de um
-# assistente, nunca da sessão principal -- decisions/0067), pasta-atual,
+# assistente, nunca da sessão principal -- decisions/0067),
+# assistente-nome (nome do assistente do módulo que age),
+# assistente-chamado (assistente que a ação chama -- decisions/0072),
+# pasta-atual,
 # registro-da-conversa, comando, arquivo, conteudo-novo, trecho-antigo,
 # trecho-novo, leitura-inicio, leitura-limite, busca-pasta,
 # busca-padrao, codigo-de-saida, ultima-resposta, mensagem-da-pessoa,
@@ -393,23 +398,67 @@ saida_aviso() {
 # só no formato que o projeto declarou ("saida: perguntar"). Sem esse
 # formato, não há como perguntar: bloqueia com o mesmo motivo.
 saida_perguntar() {
-  local motivo="$1"
+  local motivo="$1" rotulo="${2:-confirmação}"
   if [[ -n "${CHAMADA_SAIDA[perguntar]}" ]]; then
     jq -n --arg texto "$motivo" "${CHAMADA_SAIDA[perguntar]}"
     exit 0
   fi
-  block "confirmação" "$motivo"
+  block "$rotulo" "$motivo"
 }
 
-# Existe autorização ativa pra ESTA mensagem? (escrita pelo hook
-# mensagem-da-pessoa.sh, que roda antes de qualquer outro hook nesta
-# resposta)
-is_authorized() {
-  [[ -s "$AUTH_FILE" ]]
+# Aprovar a ação (ação da lista "pode:" de um assistente do módulo,
+# decisions/0072) -- só no formato que o projeto declarou ("saida:
+# permitir"). Sem formato, nada sai: a ferramenta decide como sempre.
+saida_permitir() {
+  [[ -n "${CHAMADA_SAIDA[permitir]}" ]] || return 0
+  jq -n --arg texto "$1" "${CHAMADA_SAIDA[permitir]}"
 }
 
-authorized_reason() {
-  [[ -f "$AUTH_FILE" ]] && cat "$AUTH_FILE"
+# --- Liberação de trava (AUTORIZO-TRAVA, decisions/0073) -------------
+#
+# A frase da pessoa libera só a última trava liberável que barrou uma
+# ação da sessão principal (trava-pendente), só naquela ação, e é gasta
+# quando a ação passa. Cada linha do arquivo de liberação:
+# "<trava>\t<ação>\t<motivo>". Assistente nunca é liberado nem deixa
+# trava pendente: quem fala com a pessoa é a sessão principal.
+
+# Chave da ação atual: o nome da ação e o que ela toca (arquivo,
+# comando), resumidos numa soma de conferência.
+alvo_da_acao() {
+  printf '%s|%s|%s' "$ACAO_NOME" "$(normalize_path "$(entrada arquivo)")" "$(entrada comando)" | cksum | cut -d' ' -f1
+}
+
+# A ação atual em texto curto, pra mostrar à pessoa.
+alvo_da_acao_texto() {
+  printf '%s %s%s' "$ACAO_NOME" "$(normalize_path "$(entrada arquivo)")" "$(entrada comando)" | tr '\t\n' '  ' | cut -c1-160
+}
+
+# Rótulo de trava numa linha só, sem tabulação.
+trava_rotulo() { printf '%s' "$1" | tr '\t\n' '  '; }
+
+# 0 = a pessoa liberou a trava $1 pra ação atual.
+trava_liberada() {
+  local trava alvo
+  e_assistente && return 1
+  [[ -s "$AUTH_FILE" ]] || return 1
+  trava=$(trava_rotulo "$1"); alvo=$(alvo_da_acao)
+  awk -F'\t' -v t="$trava" -v a="$alvo" '$1 == t && $2 == a { f = 1 } END { exit !f }' "$AUTH_FILE" || return 1
+  log_override "liberação" "$trava -- $(awk -F'\t' -v t="$trava" -v a="$alvo" '$1 == t && $2 == a { m = $3 } END { print m }' "$AUTH_FILE")"
+}
+
+# Guarda a trava $1 como a que a próxima frase da pessoa libera.
+trava_pendente_registrar() {
+  e_assistente && return 0
+  [[ -n "$TRAVA_PENDENTE_FILE" ]] || return 0
+  printf '%s\t%s\t%s\n' "$(trava_rotulo "$1")" "$(alvo_da_acao)" "$(alvo_da_acao_texto)" > "$TRAVA_PENDENTE_FILE" 2>/dev/null
+}
+
+# A ação atual vai rodar: gasta as liberações dela.
+liberacoes_gastar() {
+  local alvo
+  [[ -s "$AUTH_FILE" ]] || return 0
+  alvo=$(alvo_da_acao)
+  awk -F'\t' -v a="$alvo" '$2 != a' "$AUTH_FILE" > "${AUTH_FILE}.novo" && mv "${AUTH_FILE}.novo" "$AUTH_FILE"
 }
 
 # Confirmação pontual, mais estreita que AUTORIZO-TRAVA -- resolve só
@@ -528,9 +577,12 @@ resolve_path_string() {
   # -- a letra de unidade já é um campo não vazio por si só.
   [[ "$base" == /* ]] && prefixo="/"
   combinado="${base}/${caminho}"
-  local pilha=()
+  local pilha=() partes=()
   local IFS='/'
-  for parte in $combinado; do
+  # Divide sem expandir: um caminho com "*" ou "?" (padrão de busca)
+  # nunca vira nome de arquivo da pasta atual.
+  read -r -a partes <<< "$combinado"
+  for parte in "${partes[@]}"; do
     case "$parte" in
       ""|".") continue ;;
       "..") [[ ${#pilha[@]} -gt 0 ]] && unset 'pilha[-1]' ;;
@@ -639,7 +691,21 @@ BLOCK_REMINDER="Para a IA: conte isso pra pessoa, em poucas palavras, e pare -- 
 # (BLOCK_REMINDER) entra sozinho, sempre, sem quem chama block()
 # precisar repetir essa parte.
 block() {
-  echo "[$1] $2 $BLOCK_REMINDER" >&2
+  trava_liberada "$1" && return 0
+  trava_pendente_registrar "$1"
+  bloquear_com_motivo "$1" "$2"
+}
+
+# Trava que nunca se libera com AUTORIZO-TRAVA (regra absoluta,
+# configuração faltando, frase própria).
+block_absoluto() {
+  bloquear_com_motivo "$1" "$2"
+}
+
+bloquear_com_motivo() {
+  local dica
+  dica=$(dica_do_modulo)
+  echo "[$1] $2 $BLOCK_REMINDER${dica:+ $dica}" >&2
   exit 2
 }
 
@@ -816,4 +882,280 @@ comando_reescreve_historico() {
     esac
   done < <(comando_segmentos "$1")
   return 1
+}
+
+# --- Assistentes do módulo (decisions/0072) --------------------------
+#
+# Cada assistente de assistentes/ declara, na lista "pode:" do topo do
+# próprio arquivo, tudo o que faz: "ler" e "listar" (só dentro do
+# projeto), "rodar <forma do comando>" e "chamar <assistente>". O que
+# não está na lista é barrado. Quem age chega pelo dado assistente-nome
+# (nome do arquivo em assistentes/, sem .md).
+
+# Caracteres que compõem comandos, redirecionam, expandem ou escapam no
+# shell -- nenhum cabe num comando de assistente do módulo.
+CARACTERES_DE_SHELL=';&|<>()$`\{}*?[]~!#'
+
+# Quem age é um assistente (qualquer um, do módulo ou não)?
+e_assistente() {
+  [[ -n "$(entrada assistente)" || -n "$(entrada assistente-nome)" ]]
+}
+
+# Pasta do módulo, pelo caminho deste arquivo (ganchos/lib/common.sh),
+# só com manipulação de texto.
+modulo_dir() {
+  local d
+  d=$(normalize_path "$(dirname "${BASH_SOURCE[0]}")")
+  [[ "$d" == /* || "$d" =~ ^[A-Za-z]:/ ]] || d="$(normalize_path "$PWD")/$d"
+  resolve_path_string "$d" "../.."
+}
+
+# Caminho absoluto, com "~", "." e ".." resolvidos só no texto. $1:
+# caminho; $2: pasta de onde um caminho relativo parte.
+caminho_absoluto() {
+  local p
+  p=$(normalize_path "$1")
+  [[ -z "$p" ]] && return 0
+  [[ "$p" == "~" || "$p" == "~/"* ]] && p="$(normalize_path "$HOME")${p:1}"
+  if [[ "$p" == /* ]]; then
+    resolve_path_string "/" "$p"
+  elif [[ "$p" =~ ^[A-Za-z]:/ ]]; then
+    resolve_path_string "${p%%/*}" "${p#*/}"
+  else
+    resolve_path_string "$2" "$p"
+  fi
+}
+
+# Lugar real no disco de um caminho -- a própria pasta, se for pasta;
+# senão, a pasta onde ele fica (vazio se ela não existe).
+caminho_real() {
+  local d
+  if [[ -d "$1" ]]; then
+    (cd "$1" 2>/dev/null && pwd -P)
+    return 0
+  fi
+  d=$(cd "$(dirname "$1")" 2>/dev/null && pwd -P) || return 0
+  printf '%s/%s' "$d" "$(basename "$1")"
+}
+
+# 0 = $1 é $2 ou fica dentro de $2. Decide o lugar real no disco; só
+# quando ele não existe, o texto.
+caminho_dentro_de() {
+  local c d
+  [[ -z "$1" || -z "$2" ]] && return 1
+  c=$(caminho_real "$1"); d=$(cd "$2" 2>/dev/null && pwd -P)
+  if [[ -z "$c" || -z "$d" ]]; then
+    c=$(path_key "$1"); d=$(path_key "$2")
+  fi
+  [[ "$c" == "$d" || "$c" == "$d/"* ]]
+}
+
+# 0 = $1 (caminho absoluto) fica dentro do projeto: a pasta principal
+# ou a árvore de trabalho atual.
+dentro_do_projeto() {
+  caminho_dentro_de "$1" "$HOST_PROJECT_DIR" || caminho_dentro_de "$1" "$ARVORE_ATUAL"
+}
+
+# 0 = a palavra $1 (relativa a $2, se não for absoluta) é o arquivo $3
+# do módulo (ex.: scripts/consulta.sh) -- mesmo texto, ou mesmo lugar
+# real no disco.
+e_script_do_modulo() {
+  local alvo esperado
+  alvo=$(caminho_absoluto "$1" "$2")
+  esperado="$(modulo_dir)/$3"
+  [[ -z "$alvo" ]] && return 1
+  paths_equal "$alvo" "$esperado" && return 0
+  alvo=$(caminho_real "$alvo"); esperado=$(caminho_real "$esperado")
+  [[ -n "$alvo" && "$alvo" == "$esperado" ]]
+}
+
+# Palavras de um comando simples, uma por linha, com aspas simples e
+# duplas só agrupando. Falha (1) com qualquer caractere de
+# CARACTERES_DE_SHELL, quebra de linha ou aspas sem fechar.
+comando_palavras() {
+  local cmd="$1" c q="" w="" tem=false i
+  [[ "$cmd" == *$'\n'* || "$cmd" == *$'\r'* ]] && return 1
+  for ((i = 0; i < ${#CARACTERES_DE_SHELL}; i++)); do
+    [[ "$cmd" == *"${CARACTERES_DE_SHELL:i:1}"* ]] && return 1
+  done
+  for ((i = 0; i < ${#cmd}; i++)); do
+    c="${cmd:i:1}"
+    if [[ -n "$q" ]]; then
+      if [[ "$c" == "$q" ]]; then q=""; else w+="$c"; fi
+    elif [[ "$c" == "'" || "$c" == '"' ]]; then
+      q="$c"; tem=true
+    elif [[ "$c" == " " || "$c" == $'\t' ]]; then
+      if $tem; then printf '%s\n' "$w"; w=""; tem=false; fi
+    else
+      w+="$c"; tem=true
+    fi
+  done
+  [[ -n "$q" ]] && return 1
+  $tem && printf '%s\n' "$w"
+  return 0
+}
+
+# 0 = as palavras ($3...) batem com a forma declarada ($1), rodando na
+# pasta $2. Na forma: "<modulo>/<caminho>" = esse arquivo do módulo;
+# "<valor>" = uma palavra que não começa com "-"; o resto, palavra
+# igual. Mesma quantidade de palavras.
+forma_bate() {
+  local forma="$1" pasta="$2" i f p
+  shift 2
+  local -a fs
+  read -r -a fs <<< "$forma"
+  [[ ${#fs[@]} -eq $# && $# -gt 0 ]] || return 1
+  for ((i = 0; i < ${#fs[@]}; i++)); do
+    f="${fs[i]}"; p="${@:i+1:1}"
+    case "$f" in
+      "<valor>") [[ -n "$p" && "$p" != -* ]] || return 1 ;;
+      "<modulo>/"*) e_script_do_modulo "$p" "$pasta" "${f#<modulo>/}" || return 1 ;;
+      *) [[ "$p" == "$f" ]] || return 1 ;;
+    esac
+  done
+  return 0
+}
+
+# Arquivo do assistente $1 em assistentes/. Falha (1) se $1 não é nome
+# de assistente do módulo.
+assistente_arquivo() {
+  local arq
+  [[ "$1" =~ ^[a-z0-9-]+$ ]] || return 1
+  arq="$(modulo_dir)/assistentes/$1.md"
+  [[ -f "$arq" ]] || return 1
+  printf '%s' "$arq"
+}
+
+# Nome de cada assistente do módulo, um por linha.
+assistentes_nomes() {
+  local f
+  for f in "$(modulo_dir)"/assistentes/*.md; do
+    [[ -f "$f" ]] || continue
+    f="${f##*/}"; printf '%s\n' "${f%.md}"
+  done
+}
+
+# Lista "pode:" do assistente $1, uma entrada por linha. Falha (1) se
+# $1 não é assistente do módulo.
+assistente_pode() {
+  local arq
+  arq=$(assistente_arquivo "$1") || return 1
+  tr -d '\r' < "$arq" | awk '
+    NR == 1 { if ($0 != "---") exit; next }
+    $0 == "---" { exit }
+    /^pode:[[:space:]]*$/ { dentro = 1; next }
+    dentro && /^  - / { sub(/^  - /, ""); print; next }
+    { dentro = 0 }
+  '
+}
+
+# Arquivos do módulo que algum assistente roda (primeira palavra das
+# formas "rodar <modulo>/..."), sem "<modulo>/", um por linha.
+scripts_dos_assistentes() {
+  local nome entrada
+  while IFS= read -r nome; do
+    while IFS= read -r entrada; do
+      [[ "$entrada" == "rodar <modulo>/"* ]] || continue
+      entrada="${entrada#rodar <modulo>/}"
+      printf '%s\n' "${entrada%% *}"
+    done < <(assistente_pode "$nome")
+  done < <(assistentes_nomes) | sort -u
+}
+
+# Palavras de um pedaço de comando, uma por linha, sem "bash " na frente
+# e sem aspas -- só pra reconhecer qual programa o pedaço roda.
+segmento_palavras() {
+  local seg="${1#bash }" w
+  local -a ws
+  seg="${seg//\"/}"; seg="${seg//\'/}"
+  read -r -a ws <<< "$seg"
+  for w in "${ws[@]}"; do printf '%s\n' "$w"; done
+}
+
+# Nome do assistente que o comando atual pede as instruções
+# ("<modulo>/scripts/consulta.sh instrucoes <nome>" em algum pedaço);
+# vazio se nenhum.
+assistente_reivindicado() {
+  local seg pasta
+  local -a ws
+  pasta=$(normalize_path "$(entrada pasta-atual)")
+  while IFS= read -r seg; do
+    mapfile -t ws < <(segmento_palavras "$seg")
+    [[ ${#ws[@]} -ge 3 && "${ws[1]}" == "instrucoes" ]] || continue
+    e_script_do_modulo "${ws[0]}" "$pasta" "scripts/consulta.sh" || continue
+    assistente_arquivo "${ws[2]}" >/dev/null && { printf '%s' "${ws[2]}"; return 0; }
+  done < <(comando_segmentos "$(entrada comando)")
+}
+
+# Guarda, pra sessão, que o assistente que age ($(entrada assistente))
+# é o assistente do módulo $1. Sem identificador de assistente, nada.
+assistente_registrar() {
+  local id
+  id=$(entrada assistente)
+  [[ -z "$id" || -z "$ASSISTENTES_DO_MODULO_FILE" ]] && return 0
+  printf '%s %s\n' "$id" "$1" >> "$ASSISTENTES_DO_MODULO_FILE"
+}
+
+# Nome do assistente do módulo que age agora: o dado assistente-nome,
+# ou o que esse assistente registrou ao pedir as próprias instruções
+# (assistente_registrar). Vazio se quem age não é um deles.
+assistente_do_modulo() {
+  local nome id
+  nome=$(entrada assistente-nome)
+  if [[ -n "$nome" ]] && assistente_arquivo "$nome" >/dev/null; then
+    printf '%s' "$nome"; return 0
+  fi
+  id=$(entrada assistente)
+  [[ -n "$id" && -f "$ASSISTENTES_DO_MODULO_FILE" ]] || return 0
+  nome=$(awk -v id="$id" '$1 == id { n = $2 } END { print n }' "$ASSISTENTES_DO_MODULO_FILE")
+  [[ -n "$nome" ]] && assistente_arquivo "$nome" >/dev/null && printf '%s' "$nome"
+}
+
+# Frase acrescentada a um bloqueio (block()) pra assistente ainda não
+# reconhecido como do módulo -- só pra assistente, nunca pra sessão
+# principal. Só muda o texto de um bloqueio que já ia acontecer; nunca
+# o resultado.
+dica_do_modulo() {
+  [[ -n "$(assistente_do_modulo)" ]] && return 0
+  e_assistente || return 0
+  printf 'Se você é assistente do módulo de conformidade e ainda não tem as suas instruções, isto não é contornar a trava: rode %s/scripts/consulta.sh instrucoes <nome> sozinho, sem nada antes nem depois, e siga o que ele mostrar.' "$(modulo_dir)"
+}
+
+# 0 = a ação atual está na lista "pode:" do assistente $1.
+assistente_permite() {
+  local pode pasta alvo base padrao entrada_pode
+  local -a palavras
+  pode=$(assistente_pode "$1") || return 1
+  pasta=$(normalize_path "$(entrada pasta-atual)")
+  [[ -z "$pasta" ]] && pasta=$(normalize_path "$HOST_PROJECT_DIR")
+  case "$ACAO" in
+    livre) return 0 ;;
+    ler)
+      grep -qx "ler" <<< "$pode" || return 1
+      alvo=$(caminho_absoluto "$(entrada arquivo)" "$pasta")
+      [[ -n "$alvo" ]] && dentro_do_projeto "$alvo"
+      ;;
+    listar)
+      grep -qx "listar" <<< "$pode" || return 1
+      base=$(caminho_absoluto "$(entrada busca-pasta)" "$pasta")
+      [[ -z "$base" ]] && base="$pasta"
+      dentro_do_projeto "$base" || return 1
+      padrao=$(entrada busca-padrao)
+      [[ -z "$padrao" ]] && return 0
+      dentro_do_projeto "$(caminho_absoluto "$padrao" "$base")"
+      ;;
+    terminal)
+      alvo=$(comando_palavras "$(entrada comando)") || return 1
+      mapfile -t palavras <<< "$alvo"
+      while IFS= read -r entrada_pode; do
+        [[ "$entrada_pode" == "rodar "* ]] || continue
+        forma_bate "${entrada_pode#rodar }" "$pasta" "${palavras[@]}" && return 0
+      done <<< "$pode"
+      return 1
+      ;;
+    chamar)
+      [[ -n "$(entrada assistente-chamado)" ]] && grep -qxF "chamar $(entrada assistente-chamado)" <<< "$pode"
+      ;;
+    *) return 1 ;;
+  esac
 }

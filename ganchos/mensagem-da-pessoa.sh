@@ -6,17 +6,18 @@
 # Bilhetes possíveis, cada um consultado pelos outros ganchos desta
 # mesma resposta -- em vez de cada um vasculhar a conversa inteira à
 # procura da frase por conta própria (impreciso, podia pegar uma
-# autorização de mensagens atrás por engano): "AUTORIZO-TRAVA:" (bypass
-# geral, qualquer gancho), a frase de cada portão declarado (peça 7, só
+# autorização de mensagens atrás por engano): "AUTORIZO-TRAVA:" (libera
+# só a última trava liberável que barrou uma ação da sessão principal,
+# só naquela ação, uma vez -- decisions/0073), a frase de cada portão declarado (peça 7, só
 # aquele portão), a frase de sobrescrever branch protegida (peça 8), e
 # a marca de "pergunta já feita" (ver mais abaixo). Autorização geral
 # rejeita o caso em que o texto depois de "AUTORIZO-TRAVA:" é só o
 # placeholder do exemplo ("<motivo>", sem nada real escrito) -- ver
 # comentário mais abaixo.
 #
-# Todo bilhete é apagado a cada mensagem nova, tenha ou não a frase
-# correspondente -- uma autorização vale só pra tentativa imediata,
-# nunca fica "pendurada" indefinidamente. O texto de confirmação sai
+# Todo bilhete é apagado a cada mensagem nova sem a frase
+# correspondente -- uma autorização nunca fica "pendurada"; a de
+# AUTORIZO-TRAVA ainda se gasta quando a ação liberada passa. O texto de confirmação sai
 # como aviso (saida_aviso "mensagem-da-pessoa", lib/common.sh).
 
 source "$(dirname "$0")/lib/common.sh"
@@ -62,13 +63,27 @@ if echo "$PROMPT" | grep -q "AUTORIZO-TRAVA:"; then
   if echo "$RAZAO_LIMPA" | grep -qiE '^<[[:space:]]*motivo[[:space:]]*>' || echo "$RAZAO_LIMPA" | grep -qE '^\.{2,}'; then
     : > "$AUTH_FILE"
     log_override "mensagem-da-pessoa" "IGNORADO -- sem motivo real escrito: $MOTIVO"
+  elif [[ ! -s "$TRAVA_PENDENTE_FILE" ]]; then
+    : > "$AUTH_FILE"
+    log_override "mensagem-da-pessoa" "IGNORADO -- nenhuma trava pendente: $MOTIVO"
+    saida_aviso "mensagem-da-pessoa" "Nenhuma trava liberável barrou ação nesta sessão desde a sua última mensagem: nada foi liberado."
   else
-    echo "$MOTIVO" > "$AUTH_FILE"
-    log_override "mensagem-da-pessoa" "$MOTIVO"
-    saida_aviso "mensagem-da-pessoa" "Autorização registrada para esta mensagem: $MOTIVO"
+    IFS=$'\t' read -r TRAVA_P ALVO_P TEXTO_P < "$TRAVA_PENDENTE_FILE"
+    # Outra ação: começa do zero. Mesma ação: soma (a trava seguinte que
+    # a mesma ação encontrou).
+    if [[ -s "$AUTH_FILE" ]] && awk -F'\t' -v a="$ALVO_P" '$2 != a { f = 1 } END { exit !f }' "$AUTH_FILE"; then
+      : > "$AUTH_FILE"
+    fi
+    printf '%s\t%s\t%s\n' "$TRAVA_P" "$ALVO_P" "$(printf '%s' "$RAZAO_LIMPA" | tr '\t\n' '  ')" >> "$AUTH_FILE"
+    : > "$TRAVA_PENDENTE_FILE"
+    log_override "mensagem-da-pessoa" "$TRAVA_P -- $MOTIVO"
+    TRAVA_CURTA="${TRAVA_P%% -- *}"
+    TRAVA_CURTA=$(printf '%s' "${TRAVA_CURTA//$(normalize_path "$HOST_PROJECT_DIR")\//}" | cut -c1-160)
+    saida_aviso "mensagem-da-pessoa" "Liberada só a trava '$TRAVA_CURTA', só pra esta ação, uma vez: $TEXTO_P. Motivo: $RAZAO_LIMPA"
   fi
 else
   : > "$AUTH_FILE"
+  : > "$TRAVA_PENDENTE_FILE"
 fi
 
 # Exceção própria, separada de AUTORIZO-TRAVA de propósito --

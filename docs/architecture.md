@@ -4,8 +4,8 @@
 |---|---|
 | Módulo | Conformidade |
 | Documento | Architecture |
-| Versão | 0.18.0 |
-| Data | 21-12-2026 |
+| Versão | 0.19.0 |
+| Data | 27-12-2026 |
 | Licença | Todos os direitos reservados — ver [LICENSE](../LICENSE) |
 
 > Descreve como o módulo é construído por dentro — layout de arquivos,
@@ -63,7 +63,10 @@ checklist, do lado de fora (ver
   do projeto (peça 13).
 - `ganchos/*.sh` -- um script por momento do trabalho, com nome do
   momento, nunca de evento de ferramenta:
-  `mensagem-da-pessoa.sh` (`AUTORIZO-TRAVA`, a exceção própria e mais
+  `mensagem-da-pessoa.sh` (`AUTORIZO-TRAVA`, que libera só a trava
+  pendente -- a última liberável que barrou uma ação da sessão
+  principal -- naquela ação, uma vez, ver
+  [decisions/0073](<../decisions/0073-liberacao-presa-a-trava-e-a-uma-acao.md>); a exceção própria e mais
   estreita `AUTORIZO-SOBRESCREVER-BRANCH-PROTEGIDA` mais as frases
   declaradas em `frase-sobrescrever:`, e as frases de confirmação dos
   portões declarados -- ver
@@ -94,15 +97,24 @@ checklist, do lado de fora (ver
 - `ganchos/antes-da-acao.sh` -- o gancho de antes de cada ação
   (qualquer ação) -- ver
   [decisions/0050](<../decisions/0050-despachante-unico-por-evento-substitui-script-por-responsabilidade.md>).
-  Cobre, em seções isoladas por subshell: padrões declarados sobre o
-  nome da ação e sobre o comando (peça 5, `superficie=acao` e
-  `comando`; bloqueia ou pergunta -- a pergunta só sai no fim, depois
-  de todo padrão conferido), leitura manual obrigatória
-  (e a pergunta ao ler artefato `fluxo=sim` -- assistente que só lê,
+  Cobre, em seções isoladas por subshell: assistente do módulo
+  (reconhecido pelo dado `assistente-nome` ou por pedir as próprias
+  instruções) só com ação da lista `pode:` do arquivo dele, sem
+  exceção, antes de qualquer padrão do projeto, e com a aprovação da
+  ação da lista como decisão final, se o projeto declarar `saida:
+  permitir` (`assistente_permite`, `lib/common.sh` -- ver
+  [decisions/0072](<../decisions/0072-assistente-do-modulo-so-faz-o-que-declara.md>)),
+  padrões declarados sobre o nome da ação e sobre o comando (peça 5,
+  `superficie=acao` e `comando`; bloqueia ou pergunta -- a pergunta só
+  sai no fim, depois de todo padrão conferido), leitura manual
+  obrigatória
+  (assistente que só lê,
   identificado pelo dado `assistente`, passa direto, assim como os
   comandos de consulta do módulo (`scripts/cadeia.sh`,
   `scripts/consulta.sh`), ver
-  [decisions/0067](<../decisions/0067-assistente-so-lendo-passa-pelas-travas-de-leitura.md>));
+  [decisions/0067](<../decisions/0067-assistente-so-lendo-passa-pelas-travas-de-leitura.md>) --
+  só os scripts do próprio módulo, pelo caminho, ver
+  [decisions/0072](<../decisions/0072-assistente-do-modulo-so-faz-o-que-declara.md>));
   o arquivo de declaração e a transcrição da sessão são liberados
   sempre, mesmo com leitura obrigatória pendente -- ver
   [decisions/0035](<../decisions/0035-leitura-obrigatoria-libera-claude-md-e-transcricao-sempre.md>)),
@@ -129,7 +141,8 @@ checklist, do lado de fora (ver
 - `ganchos/depois-da-acao.sh` -- o gancho de depois de cada ação.
   Cobre, em seções isoladas por subshell: rastro de edição
   (`escrever`/`editar`), rastro de leitura (`ler`, nunca a de um
-  assistente -- decisions/0067), log de comando declarado, marca de
+  assistente -- decisions/0067) e, depois da leitura de artefato
+  `fluxo=sim`, a pergunta se precisa escrever ali (decisions/0073), log de comando declarado, marca de
   comando que exige algo na resposta (`tipo=exigido-apos-comando`,
   decisions/0063) e lembrete de pós-merge declarado (`terminal`, cada
   um com o próprio auto-portão).
@@ -204,7 +217,9 @@ checklist, do lado de fora (ver
   comando que o juiz roda (`contexto=cadeia`, peça 13) pra saber quais
   documentos ler -- ver [decisions/0068](<../decisions/0068-leitura-vale-ate-o-resumo-e-a-cadeia-e-julgada-a-cada-edicao.md>).
 - `scripts/consulta.sh` -- consultas de leitura à declaração do
-  projeto e ao git da tarefa, pros assistentes (branch de integração,
+  projeto e ao git da tarefa, pros assistentes (instruções de cada
+  assistente, com a pasta do módulo na primeira linha, de qualquer
+  pasta; branch de integração,
   arquivos da tarefa, começo da tarefa, artefatos, sincronias, portões,
   padrões, julgamentos, dados da entrada, formato da resposta do juiz,
   arquivo de declaração, pasta de estado), mais o registro de que a
@@ -278,3 +293,4 @@ checklist, do lado de fora (ver
 | 0.16.0 | 21-12-2026 | Junção das duas versões paralelas: sem `stop_auditor_final_check.sh` nem `auditor-final.md`; `stop_emoji_check.sh` vira `stop_padroes_resposta.sh`; `session_start_reminder_compact.sh` acrescentado; modelo de `settings.json` sem permissões nem ganchos de julgamento; `lib/convencao.sh` com onze peças; biblioteca achada pelo marcador de instalação; tradutores `hook_*` em toda leitura de entrada. | Resolução de [decisions/0060](<../decisions/0060-unificacao-das-duas-versoes-paralelas-do-modulo.md>) e [decisions/0061](<../decisions/0061-nenhuma-regra-de-projeto-no-codigo-do-modulo.md>) |
 | 0.17.0 | 21-12-2026 | Reescrita de histórico e abertura de PR reconhecidas só no pedaço git/gh do comando; entrega no comando de abrir PR, com pasta limpa e etiqueta exigida na resposta (`tipo=exigido-apos-comando`); `pre-commit` compara a versão com o começo da tarefa; funções da própria tarefa e cadeia do fluxo (`scripts/cadeia.sh`) em `lib/convencao.sh`; o projeto chama o módulo, nada copiado, e o módulo não conhece ferramenta de IA nenhuma -- ganchos em `ganchos/` com nome de momento, assistentes em texto puro em `assistentes/`, entrada lida e saída embrulhada pelo bloco `chamada` do projeto (peça 12), arquivo de declaração pela configuração do git, `scripts/consulta.sh` pros assistentes, juiz das perguntas declaradas (peça 13), padrões sobre o nome da ação, pasta de estado protegida, nada em pasta de ferramenta de IA, declaração e estado lidos da pasta principal do repositório, sem atalho nem cópia em cada worktree; sem `session_start_sync_modulo.sh`; modelo de PR do módulo como padrão; assistente só lendo passa pelas travas de leitura; leitura vale até a conversa ser resumida; vigias do git acham a biblioteca pela própria pasta. | Resolução de [decisions/0062](<../decisions/0062-reescrita-de-historico-reconhecida-so-no-pedaco-git-do-comando.md>) a [decisions/0069](<../decisions/0069-vigias-do-git-acham-a-biblioteca-pela-propria-pasta.md>) |
 | 0.18.0 | 21-12-2026 | `lib/convencao.sh` com catorze peças: gabaritos de texto por momento (mensagem de commit, corpo de PR), declarados pelo projeto; a checagem do corpo do PR deixa de ter caminho e formato de modelo fixos, e o modelo de PR do módulo sai. | Resolução de [decisions/0070](<../decisions/0070-gabaritos-de-commit-e-de-pr-declarados-pelo-projeto.md>) |
+| 0.19.0 | 27-12-2026 | Assistente do módulo só com ação da lista `pode:` do arquivo dele (`antes-da-acao.sh`, seção 0a, antes dos padrões do projeto; `assistente_permite` e funções de caminho e de comando em `lib/common.sh`); liberação dos scripts de consulta na leitura obrigatória só pros scripts do módulo, tirados das listas; instruções de cada assistente pela consulta `instrucoes <nome>` de `scripts/consulta.sh`; `AUTORIZO-TRAVA` presa à trava e à ação (`trava_liberada`, `block_absoluto`, `lib/common.sh`); pergunta de `fluxo=sim` depois da leitura, em `depois-da-acao.sh`. | Resolução de [decisions/0072](<../decisions/0072-assistente-do-modulo-so-faz-o-que-declara.md>) e [decisions/0073](<../decisions/0073-liberacao-presa-a-trava-e-a-uma-acao.md>) |

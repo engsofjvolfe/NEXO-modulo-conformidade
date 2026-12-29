@@ -4,8 +4,8 @@
 |---|---|
 | Módulo | Conformidade |
 | Documento | Handoff |
-| Versão | 0.38.0 |
-| Data | 21-12-2026 |
+| Versão | 0.39.0 |
+| Data | 27-12-2026 |
 | Licença | Todos os direitos reservados — ver [LICENSE](../LICENSE) |
 
 > Resumo curto de "onde este módulo está" e "o que fazer a seguir" nele.
@@ -304,6 +304,10 @@
   no módulo.
 - [decisions/0071-assistentes-chamam-os-scripts-do-modulo-pelo-caminho.md](<../decisions/0071-assistentes-chamam-os-scripts-do-modulo-pelo-caminho.md>) —
   assistentes chamam os scripts do módulo pelo caminho, sem `bash`.
+- [decisions/0072-assistente-do-modulo-so-faz-o-que-declara.md](<../decisions/0072-assistente-do-modulo-so-faz-o-que-declara.md>) —
+  assistente do módulo só faz o que a lista `pode:` dele declara.
+- [decisions/0073-liberacao-presa-a-trava-e-a-uma-acao.md](<../decisions/0073-liberacao-presa-a-trava-e-a-uma-acao.md>) —
+  `AUTORIZO-TRAVA` libera só a trava que barrou, naquela ação, uma vez.
 - [MANUAL.md](<../MANUAL.md>) — passo a passo curto pra ligar o
   módulo a qualquer projeto e qualquer ferramenta de IA.
 - [findings.md](findings.md) — achados confirmados até agora.
@@ -368,3 +372,4 @@ controle de versão; ver
 | 0.36.0 | 21-12-2026 | Acrescentados ponteiros para decisions/0062 a 0069; ponteiro de decisions/0066 cobre a interface própria do módulo, sem ferramenta de IA; ponteiro para `MANUAL.md`; próximo passo só com confirmação ao vivo e segundo projeto hospedeiro, e aponta o `MANUAL.md` pra quem configura um projeto pela primeira vez. | Resolução de [decisions/0062](<../decisions/0062-reescrita-de-historico-reconhecida-so-no-pedaco-git-do-comando.md>) a [decisions/0069](<../decisions/0069-vigias-do-git-acham-a-biblioteca-pela-propria-pasta.md>) |
 | 0.37.0 | 21-12-2026 | Acrescentado ponteiro para decisions/0070. | Resolução de [decisions/0070](<../decisions/0070-gabaritos-de-commit-e-de-pr-declarados-pelo-projeto.md>) |
 | 0.38.0 | 21-12-2026 | Acrescentado ponteiro para decisions/0071. | Resolução de [decisions/0071](<../decisions/0071-assistentes-chamam-os-scripts-do-modulo-pelo-caminho.md>) |
+| 0.39.0 | 27-12-2026 | Acrescentados ponteiros para decisions/0072 e 0073. | Resolução de [decisions/0072](<../decisions/0072-assistente-do-modulo-so-faz-o-que-declara.md>) e [decisions/0073](<../decisions/0073-liberacao-presa-a-trava-e-a-uma-acao.md>) |

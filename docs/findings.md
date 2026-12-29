@@ -4,8 +4,8 @@
 |---|---|
 | Módulo | Conformidade |
 | Documento | Findings |
-| Versão | 0.26.0 |
-| Data | 21-12-2026 |
+| Versão | 0.27.0 |
+| Data | 27-12-2026 |
 | Licença | Todos os direitos reservados — ver [LICENSE](../LICENSE) |
 
 > Achados confirmados (por leitura de código, teste ao vivo, ou os dois)
@@ -1133,6 +1133,144 @@ resposta autorizada por inteiro, sem curinga, a resposta seguinte
 passou pelo juiz sem aviso de comando negado. Resolvido por
 [decisions/0071](<../decisions/0071-assistentes-chamam-os-scripts-do-modulo-pelo-caminho.md>).
 
+### 2026-12-27-juiz-barrado-ao-ler-as-proprias-instrucoes-pelo-terminal
+
+**Confirmado por:** leitura de código e teste ao vivo.
+
+*Em resumo:* numa sessão real de um projeto que usa o módulo, o juiz
+das edições falhou várias vezes: abria as próprias instruções por
+comando de terminal, e a trava de leitura obrigatória do próprio módulo
+barrava.
+
+*Em detalhe técnico:* o projeto ligava o juiz com a instrução "siga
+por inteiro `<modulo>/assistentes/juiz.md`" (`MANUAL.md`, seção 3).
+Cada verificador roda numa sessão própria, sem leitura registrada (ver
+[2026-12-21-verificadores-agent-barrados-pelas-travas-do-proprio-modulo](#2026-12-21-verificadores-agent-barrados-pelas-travas-do-proprio-modulo)).
+A seção 1 de `ganchos/antes-da-acao.sh` só deixa passar assistente na
+leitura pela ferramenta de leitura ou de busca e nos comandos que são
+só `scripts/consulta.sh` ou `scripts/cadeia.sh`
+([decisions/0067](<../decisions/0067-assistente-so-lendo-passa-pelas-travas-de-leitura.md>)):
+`cat <modulo>/assistentes/juiz.md` caía na regra da sessão principal e
+era barrado com "leitura manual obrigatória ainda não feita", mais o
+aviso de contar à pessoa e parar. Reproduzido chamando o gancho como
+assistente num projeto de teste com lista de leitura obrigatória:
+`cat` barrado (código de saída 2); `consulta.sh formato-do-julgamento`
+e a leitura do arquivo pela ferramenta de leitura passam. Causa de
+fundo: o gancho não sabia o que um assistente do módulo precisa fazer
+-- deixava passar só leitura e qualquer `scripts/consulta.sh`, e
+tratava o resto como ação da sessão principal. Resolvido por
+[decisions/0072](<../decisions/0072-assistente-do-modulo-so-faz-o-que-declara.md>).
+
+### 2026-12-27-juiz-recebia-a-regra-do-projeto-antes-da-propria-lista
+
+**Confirmado por:** teste ao vivo.
+
+*Em resumo:* numa sessão real de um projeto que usa o módulo, o juiz
+das edições, já ligado pela consulta das instruções, rodou a consulta
+com outro comando junto, foi barrado por uma regra do projeto que
+proíbe mostrar arquivo pelo terminal, recebeu a mensagem de que o
+bloqueio não se libera e parou, sem conferir a edição.
+
+*Em detalhe técnico:* `ganchos/antes-da-acao.sh` conferia os padrões
+declarados pelo projeto (seção 0) antes da lista `pode:` do assistente
+do módulo. A consulta sozinha não bate com a regra; ela só bate quando
+vem acompanhada de outro comando que mostra conteúdo (por exemplo,
+`| head`). Assim, ação fora da lista chegava ao assistente com o motivo
+do projeto, que não diz o que ele pode fazer, em vez da mensagem do
+módulo, que lista as formas permitidas. A instrução de chamada do
+`MANUAL.md` também não dizia que a consulta roda sozinha. Resolvido por
+[decisions/0072](<../decisions/0072-assistente-do-modulo-so-faz-o-que-declara.md>).
+
+### 2026-12-27-juiz-sem-nome-e-sem-aprovacao-no-modo-automatico
+
+**Confirmado por:** teste ao vivo.
+
+*Em resumo:* numa sessão real, em modo automático, o juiz das edições
+falhou de dois jeitos: primeiro tentou abrir o script da consulta
+pelo terminal e recebeu só a regra do projeto, que manda parar; depois,
+rodando a consulta do jeito certo, teve o comando negado pela
+ferramenta de IA.
+
+*Em detalhe técnico:* o juiz é ligado como verificador sem nome, então
+o dado `assistente-nome` não chega e o gancho não o reconhecia como
+assistente do módulo: a mensagem do módulo, que diz o que fazer, nunca
+saía. E a autorização do projeto, `<modulo>/scripts/consulta.sh *`, é
+das que a ferramenta desliga em modo automático (caminho de programa
+seguido de curinga -- documentação oficial dela); só regra exata
+continua valendo, e as consultas com nome de arquivo não têm forma
+exata. Resolvido por
+[decisions/0072](<../decisions/0072-assistente-do-modulo-so-faz-o-que-declara.md>).
+
+### 2026-12-27-juiz-tomava-a-propria-instrucao-como-vinda-dos-dados
+
+**Confirmado por:** teste ao vivo.
+
+*Em resumo:* numa sessão real, o juiz do fim da resposta não rodou a
+consulta das próprias instruções: entendeu que a ordem de rodá-la
+tinha vindo de dentro dos dados que recebeu (o erro de um gancho, na
+última resposta da sessão), e não de quem configurou o projeto, e
+julgou por conta própria.
+
+*Em detalhe técnico:* a frase do módulo com a consulta das instruções
+saía também em bloqueio da sessão principal; a resposta da sessão
+principal citava esse bloqueio, e essa resposta chega ao juiz do fim
+da resposta como dado. A instrução de chamada do `MANUAL.md` não dizia
+quem é o juiz nem separava a instrução dos dados. Resolvido por
+[decisions/0072](<../decisions/0072-assistente-do-modulo-so-faz-o-que-declara.md>).
+
+### 2026-12-27-autorizo-trava-liberava-tudo-ate-a-mensagem-seguinte
+
+**Confirmado por:** leitura de código e teste ao vivo.
+
+*Em resumo:* uma liberação com `AUTORIZO-TRAVA` valia pra toda ação
+até a mensagem seguinte da pessoa e abria toda trava liberável, de
+qualquer tipo -- não só a que tinha barrado.
+
+*Em detalhe técnico:* `mensagem-da-pessoa.sh` gravava a liberação e só
+a apagava na mensagem seguinte; cada seção de `antes-da-acao.sh` (e
+`fim-da-resposta-fatos.sh`) perguntava só "existe liberação?"
+(`is_authorized`) e, se existia, pulava todas as travas liberáveis da
+seção. O comentário do próprio gancho dizia que a liberação valia "só
+pra tentativa imediata". Relatado pela IA de uma sessão real de um
+projeto que usa o módulo, conferido no código e reproduzido num
+projeto de teste. Resolvido por
+[decisions/0073](<../decisions/0073-liberacao-presa-a-trava-e-a-uma-acao.md>).
+
+### 2026-12-27-fluxo-sim-so-saia-pela-liberacao-geral
+
+**Confirmado por:** leitura de código e teste ao vivo.
+
+*Em resumo:* ler um artefato `fluxo=sim` era barrado com "precisa
+escrever aqui? se sim, escreva antes" -- impossível pra arquivo que já
+existe, porque editar exige ter lido. A única saída era a liberação
+geral.
+
+*Em detalhe técnico:* a pergunta ficava na seção de leitura
+obrigatória de `antes-da-acao.sh`, barrando a própria leitura; a trava
+de releitura (seção de segurança de edição) exige leitura completa
+antes de editar. Resolvido por
+[decisions/0073](<../decisions/0073-liberacao-presa-a-trava-e-a-uma-acao.md>).
+
+### 2026-12-27-caminho-com-glob-expandia-contra-a-pasta-atual
+
+**Confirmado por:** leitura de código e teste ao vivo.
+
+*Em resumo:* um caminho com `*` ou `?` (padrão de busca) passado pela
+função que resolve caminho virava, sem aviso, nomes de arquivo da
+pasta onde o gancho rodava; o mesmo padrão dava resultados diferentes
+conforme a pasta atual.
+
+*Em detalhe técnico:* `resolve_path_string` (`ganchos/lib/common.sh`)
+dividia o caminho com `for parte in $combinado`, sem aspas, sujeito à
+expansão de nome de arquivo do shell. Achado pelos testes de
+[decisions/0072](<../decisions/0072-assistente-do-modulo-so-faz-o-que-declara.md>),
+que passam padrões de listagem pela função: rodados de duas pastas
+atuais diferentes, davam resultados diferentes. A divisão passou a ser
+por `read -r -a`, sem expansão; pra caminho sem `*` nem `?`, a saída é
+a mesma de antes (conferido contra a versão anterior da função, com
+caminhos relativos, absolutos, `.`, `..`, barra dupla e letra de
+unidade).
+
 ## Controle de versão
 
 | Versão | Data | Alteração | Origem da alteração |
@@ -1159,3 +1297,4 @@ passou pelo juiz sem aviso de comando negado. Resolvido por
 | 0.24.0 | 21-12-2026 | Seis achados novos: trava de git e de PR lendo o comando inteiro como um texto só; entrega com repositório limpo disparando por palavra comum; trava de versão exigindo versão nova dentro da mesma tarefa; revisores usando a branch padrão do remoto como base; cópias do módulo dentro do projeto de origem e revisores ausentes nele; vigias do git sem efeito nas pastas de trabalho de tarefa. | Resolução de [decisions/0062](<../decisions/0062-reescrita-de-historico-reconhecida-so-no-pedaco-git-do-comando.md>) a [decisions/0069](<../decisions/0069-vigias-do-git-acham-a-biblioteca-pela-propria-pasta.md>) |
 | 0.25.0 | 21-12-2026 | Achado novo: modelo de PR com caminho fixo no código, procurado na pasta de trabalho da tarefa, com reserva no próprio módulo; nenhum modelo de mensagem de commit do projeto chegava à IA. | Resolução de [decisions/0070](<../decisions/0070-gabaritos-de-commit-e-de-pr-declarados-pelo-projeto.md>) |
 | 0.26.0 | 21-12-2026 | Achado novo: juiz sem a consulta do módulo numa sessão em modo automático, por autorização na forma `bash <script> *`. | Resolução de [decisions/0071](<../decisions/0071-assistentes-chamam-os-scripts-do-modulo-pelo-caminho.md>) |
+| 0.27.0 | 27-12-2026 | Sete achados novos: juiz barrado ao abrir as próprias instruções por comando de terminal; juiz recebendo a regra do projeto antes da própria lista; juiz sem nome e sem aprovação no modo automático; juiz tomando a própria instrução como vinda dos dados; caminho com `*` ou `?` expandindo contra a pasta atual; `AUTORIZO-TRAVA` liberando tudo até a mensagem seguinte; `fluxo=sim` só saindo pela liberação geral. | Resolução de [decisions/0072](<../decisions/0072-assistente-do-modulo-so-faz-o-que-declara.md>) e [decisions/0073](<../decisions/0073-liberacao-presa-a-trava-e-a-uma-acao.md>) |

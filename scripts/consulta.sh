@@ -3,8 +3,10 @@
 # assistentes (assistentes/*.md) -- nenhuma delas muda arquivo do
 # projeto, exceto registrar-revisao, que só acrescenta uma linha ao
 # diário de revisão de PR na pasta de estado. Rodar de dentro da pasta
-# de trabalho da tarefa.
+# de trabalho da tarefa (instrucoes roda de qualquer pasta).
 # Uso: /caminho/do/modulo/scripts/consulta.sh <consulta>
+#   instrucoes <nome>      instruções de um assistente (assistentes/<nome>.md),
+#                          com a pasta do módulo na primeira linha
 #   branch-de-integracao   branch de integração da tarefa (vazio = perguntar)
 #   arquivos-da-tarefa     todo arquivo que a tarefa mexeu, em commit ou não
 #   artefatos              linhas "artefato:" declaradas
@@ -24,6 +26,21 @@
 LIB="$(cd "$(dirname "$0")/../ganchos/lib" && pwd)"
 source "$LIB/common.sh"
 source "$LIB/convencao.sh"
+
+# Instruções de um assistente: só um arquivo do módulo, sem projeto nem
+# git (decisions/0072).
+if [[ "$1" == "instrucoes" ]]; then
+  if ! ARQ=$(assistente_arquivo "$2"); then
+    echo "assistente desconhecido: '$2'. Assistentes:" >&2
+    assistentes_nomes | sed 's/^/  /' >&2
+    exit 1
+  fi
+  echo "módulo: $(modulo_dir)"
+  echo
+  cat "$ARQ"
+  exit 0
+fi
+
 AQUI=$(git rev-parse --show-toplevel 2>/dev/null) || { echo "fora de um repositório git" >&2; exit 1; }
 iniciar_pelo_git "$AQUI"
 
@@ -75,5 +92,5 @@ case "$1" in
     mkdir -p "$ESTADO"
     echo "$(date -u +%FT%TZ) revisao-de-pr executada" >> "${ESTADO}/pr-review-log.txt"
     ;;
-  *) sed -n '2,21p' "$0" | sed 's/^# \{0,1\}//'; exit 1 ;;
+  *) sed -n '2,24p' "$0" | sed 's/^# \{0,1\}//'; exit 1 ;;
 esac

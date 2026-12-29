@@ -19,10 +19,6 @@ source "$(dirname "$0")/lib/common.sh"
 source "$(dirname "$0")/lib/convencao.sh"
 read_input
 
-if is_authorized; then
-  log_override "fim-da-resposta-fatos" "$(authorized_reason)"
-  exit 0
-fi
 
 CWD=$(normalize_path "$(entrada pasta-atual)")
 CONTEXT=""
@@ -109,4 +105,5 @@ Corrija antes de terminar a resposta. Se algum destes itens for engano ou exceç
   fi
 fi
 
+liberacoes_gastar
 exit 0

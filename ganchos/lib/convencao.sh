@@ -596,13 +596,13 @@ padrao_absoluto() {
 # autorizada), 1 = bloqueia. Centraliza "toda declaração aceita
 # AUTORIZO-TRAVA, exceto a que o projeto marcar absoluto=sim" num
 # lugar só -- o hook chamador nunca decide isso por conta própria, e
-# não importa em que ponto do script esta função é chamada (is_authorized
+# não importa em que ponto do script esta função é chamada (trava_liberada
 # é consultada aqui dentro, não depende de um portão de autorização já
 # ter rodado antes).
 padrao_aplicar() {
   local id="$1" texto="$2"
   padrao_checar "$id" "$texto" && return 0
-  { ! padrao_absoluto "$id" && is_authorized; } && return 0
+  { ! padrao_absoluto "$id" && trava_liberada "padrão '$id'"; } && return 0
   return 1
 }
 
@@ -1080,8 +1080,9 @@ lembretes_de() {
 # não conhece formato de entrada, nome de ação nem formato de saída de
 # ferramenta nenhuma -- tudo isso é declarado aqui pelo projeto. Nomes
 # de dado: ver entrada() em lib/common.sh. Tipos de ação: terminal, ler,
-# escrever (arquivo inteiro), editar (trecho de arquivo), buscar, livre
-# (nenhuma checagem); ação sem tipo declarado passa só pelas checagens
+# escrever (arquivo inteiro), editar (trecho de arquivo), buscar
+# (texto dentro de arquivos), listar (arquivos pelo nome), chamar
+# (outro assistente), livre (nenhuma checagem); ação sem tipo declarado passa só pelas checagens
 # que valem pra qualquer ação. Momentos de saída: perguntar (pedir
 # confirmação à pessoa antes da ação) e o nome de cada gancho que avisa
 # algo à IA (depois-da-acao, depois-de-entrar-na-pasta-de-tarefa,

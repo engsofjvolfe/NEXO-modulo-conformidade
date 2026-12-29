@@ -4,8 +4,8 @@
 |---|---|
 | Módulo | Conformidade |
 | Documento | Tasks |
-| Versão | 0.36.0 |
-| Data | 21-12-2026 |
+| Versão | 0.37.0 |
+| Data | 27-12-2026 |
 | Licença | Todos os direitos reservados — ver [LICENSE](../LICENSE) |
 
 > Lista mutável de pendências só deste módulo. Lida depois de
@@ -31,6 +31,38 @@
 - [Controle de versão](#controle-de-versão)
 
 ## Em aberto
+
+- [ ] **Confirmar ao vivo, numa sessão real, `AUTORIZO-TRAVA` liberando
+      só a trava que barrou, naquela ação, uma vez, e o lembrete de
+      `fluxo=sim` (decisions/0073).**
+
+      *Resumo simples:* em 27-12-2026, a liberação nova e o lembrete
+      foram testados só chamando os ganchos num projeto de teste.
+
+      *Detalhe técnico:* confirmar, num projeto hospedeiro: o aviso da
+      mensagem diz qual trava e qual ação foram liberadas; a ação
+      liberada passa uma vez e a seguinte, igual, volta a ser barrada;
+      outra trava na mesma resposta continua barrando; ler um artefato
+      `fluxo=sim` passa e traz a pergunta depois. Ver
+      [decisions/0073](<../decisions/0073-liberacao-presa-a-trava-e-a-uma-acao.md>).
+
+- [ ] **Confirmar ao vivo, numa sessão real, cada assistente do módulo
+      fazendo só o que a lista `pode:` dele declara (decisions/0072).**
+
+      *Resumo simples:* em 27-12-2026, a lista e a trava foram testadas
+      só chamando o gancho num projeto de teste; nenhum assistente de
+      uma sessão real, ligado pela consulta e reconhecido pelo nome,
+      foi visto ainda.
+
+      *Detalhe técnico:* confirmar, num projeto hospedeiro com
+      `assistente-nome` declarado na peça 12 e cada assistente ligado
+      por `<modulo>/scripts/consulta.sh instrucoes <nome>`: o juiz
+      confere a edição, o commit e o fim da resposta sem bloqueio nem
+      aviso de comando negado; a revisão de PR chama os quatro
+      revisores e cada um termina a revisão; ação fora da lista, se
+      vier, é barrada com a lista no motivo e o assistente refaz pelo
+      que ela permite. Ver
+      [decisions/0072](<../decisions/0072-assistente-do-modulo-so-faz-o-que-declara.md>).
 
 - [ ] **Confirmar ao vivo, numa sessão real em modo automático, o juiz
       chamando os scripts do módulo pelo caminho (decisions/0071).**
@@ -766,3 +798,4 @@
 | 0.34.0 | 21-12-2026 | Pendências resolvidas: dois alarmes falsos; liberar os ganchos tipo `agent` das travas do módulo; critério de quando uma leitura deixa de valer; sincronização das cópias e instalador que copiava (de outra forma). Pendência nova: confirmação ao vivo de decisions/0062 a 0069, inclusive a interface própria do módulo, sem ferramenta de IA (peça 12), e o juiz das perguntas declaradas (peça 13). | Resolução de [decisions/0062](<../decisions/0062-reescrita-de-historico-reconhecida-so-no-pedaco-git-do-comando.md>) a [decisions/0069](<../decisions/0069-vigias-do-git-acham-a-biblioteca-pela-propria-pasta.md>) |
 | 0.35.0 | 21-12-2026 | Pendência nova: confirmação ao vivo da peça 14 (gabaritos de commit e de PR). | Resolução de [decisions/0070](<../decisions/0070-gabaritos-de-commit-e-de-pr-declarados-pelo-projeto.md>) |
 | 0.36.0 | 21-12-2026 | Pendência nova: confirmação ao vivo, em modo automático, do juiz chamando os scripts do módulo pelo caminho. | Resolução de [decisions/0071](<../decisions/0071-assistentes-chamam-os-scripts-do-modulo-pelo-caminho.md>) |
+| 0.37.0 | 27-12-2026 | Duas pendências novas: confirmação ao vivo de cada assistente do módulo fazendo só o que a lista `pode:` dele declara; confirmação ao vivo da liberação presa à trava e do lembrete de `fluxo=sim`. | Resolução de [decisions/0072](<../decisions/0072-assistente-do-modulo-so-faz-o-que-declara.md>) e [decisions/0073](<../decisions/0073-liberacao-presa-a-trava-e-a-uma-acao.md>) |
