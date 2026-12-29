@@ -520,7 +520,7 @@ paths_equal() {
 # Mesma normalização de paths_equal (barra + minúscula), em forma de
 # chave -- usar sempre que um caminho de arquivo vira chave de
 # leitura na síntese (synthesis_set, leitura_registrar, leitura_valida,
-# leitura_valida_com_sufixo).
+# leitura_valida_do_nome_citado).
 # Sem isso, duas grafias do mesmo caminho (ex.: letra de unidade do
 # Windows em caixas diferentes -- ver paths_equal) geram chaves
 # diferentes para o mesmo arquivo, e uma releitura de verdade não é
@@ -837,11 +837,21 @@ leitura_registrar() { synthesis_set_valor "leitura_valida.$(path_key "$1")" 1; }
 
 leitura_valida() { [[ -n "$(synthesis_get_valor "leitura_valida.$(path_key "$1")")" ]]; }
 
-# Alguma leitura válida de arquivo cujo caminho termina com o sufixo?
-leitura_valida_com_sufixo() {
-  local sufixo="$1"
+# Alguma leitura válida do arquivo que o nome citado ($1) indica no
+# texto ($2)? Vale o arquivo lido de mesmo nome, ou o arquivo lido cujo
+# nome inteiro termina com o citado e aparece escrito no texto -- a
+# expressão de citação do projeto pode cortar o nome num espaço ou numa
+# letra acentuada.
+leitura_valida_do_nome_citado() {
+  local citado texto nome
+  citado=$(path_key "$1"); texto=$(path_key "$2")
   synthesis_init
-  [[ -n "$(jq -r --arg s "$sufixo" '.fatos | keys[] | select(startswith("leitura_valida.") and endswith($s))' "$SYNTHESIS_FILE" 2>/dev/null | head -n 1)" ]]
+  while IFS= read -r nome; do
+    nome="${nome##*/}"
+    [[ "$nome" == *"$citado" ]] || continue
+    [[ "$nome" == "$citado" || "$texto" == *"$nome"* ]] && return 0
+  done < <(jq -r '.fatos | keys[] | select(startswith("leitura_valida."))' "$SYNTHESIS_FILE" 2>/dev/null)
+  return 1
 }
 
 # Apaga toda leitura registrada na sessão (chamada quando a conversa é

@@ -395,7 +395,9 @@ fi
 # (regex declarada pelo projeto) precisa ter sido lida por inteiro, de
 # forma valida, nesta sessao (decisions/0068). Procura a leitura pelo caminho resolvido
 # (pasta do arquivo editado, pasta de trabalho, caminho como escrito) e,
-# por fim, por qualquer arquivo lido com o mesmo nome. Heuristica --
+# por fim, por arquivo lido com o mesmo nome -- ou cujo nome inteiro
+# termina com o citado e aparece escrito no texto (a expressao pode
+# cortar o nome num espaco ou numa letra acentuada). Heuristica --
 # autorizavel.
 if [[ -n "$NEW_FRAGMENT" && -n "$FILE_PATH" ]]; then
   while IFS= read -r PADRAO_ID; do
@@ -419,7 +421,7 @@ if [[ -n "$NEW_FRAGMENT" && -n "$FILE_PATH" ]]; then
         leitura_valida "$CANDIDATO" && { FRESCO=true; break; }
       done
       if ! $FRESCO; then
-        leitura_valida_com_sufixo "/$(path_key "$CITADO_BASE")" && FRESCO=true
+        leitura_valida_do_nome_citado "$CITADO_BASE" "$NEW_FRAGMENT" && FRESCO=true
       fi
       if ! $FRESCO; then
         PADRAO_MOTIVO=$(padrao_campo "$PADRAO_LINHA" "motivo")

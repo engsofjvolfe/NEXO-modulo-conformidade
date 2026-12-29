@@ -248,7 +248,9 @@ padrao: <id> tipo=exigido-se gatilho=<regex> valor=<regex> superficie=<lista> [c
 - Tipos a mais: `tipo=citacao-exige-leitura valor=<regex>
   superficie=edicao` (cada trecho do texto novo que bate precisa ter
   sido lido por inteiro nesta sessão, depois do último resumo da
-  conversa);
+  conversa; vale também o arquivo lido cujo nome inteiro termina com o
+  trecho e aparece escrito no texto -- a expressão pode cortar o nome
+  num espaço ou numa letra acentuada);
   `tipo=exige-companheiro caminho=<glob> valor=<glob>[,<glob>...]
   superficie=commit-diff` (arquivo que, mudando no commit, exige outro
   mudando junto).
