@@ -75,3 +75,9 @@ para quem só olhar a tabela por cima não presumir o contrário.
   pendência em `tasks.md` -- mesma limitação já registrada em
   `pitfalls.md` (a sessão que escreve o gancho não vê a configuração
   recarregar sozinha nela mesma).
+
+## Nota de acompanhamento, 28-12-2026
+
+*Em resumo:* a frase libera também, no vigia do git (`pre-commit`), o commit direto que a IA foi fazer naquela sessão, uma vez.
+
+*Em detalhe técnico:* ver [decisions/0077](<0077-commit-direto-barrado-tambem-pelo-vigia-do-git.md>).

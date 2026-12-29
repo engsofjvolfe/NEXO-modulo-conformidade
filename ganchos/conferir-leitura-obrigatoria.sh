@@ -13,6 +13,11 @@ source "$(dirname "$0")/lib/common.sh"
 source "$(dirname "$0")/lib/convencao.sh"
 read_input
 
+# A lista é da sessão principal (decisions/0067); sessão de assistente do
+# módulo (o juiz chamado pelo vigia do git, por exemplo) só faz o que a
+# lista "pode:" dele declara (decisions/0072).
+[[ -n "$(assistente_do_modulo)" ]] && exit 0
+
 MISSING=""
 while IFS= read -r caminho; do
   [[ -z "$caminho" ]] && continue

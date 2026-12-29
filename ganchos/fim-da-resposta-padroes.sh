@@ -14,6 +14,11 @@ source "$(dirname "$0")/lib/common.sh"
 source "$(dirname "$0")/lib/convencao.sh"
 read_input
 
+# Os padrões da resposta valem pra resposta à pessoa; a de um assistente
+# do módulo (o juiz chamado pelo vigia do git, por exemplo) vai pra quem o
+# chamou, na forma que ele espera.
+[[ -n "$(assistente_do_modulo)" ]] && exit 0
+
 LAST_MSG=$(entrada ultima-resposta)
 [[ -z "$LAST_MSG" ]] && exit 0
 CONVENCAO_CWD=$(normalize_path "$(entrada pasta-atual)")

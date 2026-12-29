@@ -19,6 +19,10 @@ source "$(dirname "$0")/lib/common.sh"
 source "$(dirname "$0")/lib/convencao.sh"
 read_input
 
+# Os fatos são do trabalho da sessão principal, conferidos na resposta à
+# pessoa; a resposta de um assistente do módulo (o juiz chamado pelo
+# vigia do git, por exemplo) vai pra quem o chamou, não pra pessoa.
+[[ -n "$(assistente_do_modulo)" ]] && exit 0
 
 CWD=$(normalize_path "$(entrada pasta-atual)")
 CONTEXT=""

@@ -4,8 +4,8 @@
 |---|---|
 | Módulo | Conformidade |
 | Documento | Pitfalls |
-| Versão | 0.9.0 |
-| Data | 19-12-2026 |
+| Versão | 0.10.0 |
+| Data | 28-12-2026 |
 | Licença | Todos os direitos reservados — ver [LICENSE](../LICENSE) |
 
 > Comportamento não óbvio de ferramenta/mecanismo usado só neste módulo
@@ -276,6 +276,98 @@ sub-sessão de gancho nativo), que lê o transcript em pedaços
 (offset/limit) quando for grande -- ver
 [decisions/0057](<../decisions/0057-ganchos-de-julgamento-restantes-chamam-subagente-real.md>).
 
+### 2026-12-28-core-commentchar-auto-so-e-decidido-dentro-do-commit
+
+*Em resumo:* com `core.commentChar=auto`, o git escolhe o caractere de
+comentário na hora do commit; um vigia, que é outro processo, só enxerga
+`#` -- não acha a linha de tesoura do `git commit -v` nem tira o modelo
+comentado, e pode barrar por engano.
+
+*Em detalhe técnico:* conferido no git 2.47.3. `git stripspace
+--comment-lines` e `--strip-comments` seguem `core.commentChar` (inclusive
+de vários caracteres), mas `auto` só é resolvido pelo próprio commit. Ver
+[decisions/0076](<../decisions/0076-vigia-da-mensagem-de-commit-usa-a-biblioteca.md>).
+
+### 2026-12-28-git-grava-linha-de-comentario-em-commit-sem-editor
+
+*Em resumo:* num commit sem editor (`-m`, `-F`), o git grava as linhas
+que começam com o caractere de comentário; com editor, tira. O vigia
+`commit-msg` não tem como saber se houve editor.
+
+*Em detalhe técnico:* `GIT_EDITOR=:` chega também quando o editor do
+ambiente é `:` e o git montou o modelo com comentários. Por isso a
+mensagem inteira é conferida com as linhas de comentário, e título e
+corpo sem elas ([decisions/0076](<../decisions/0076-vigia-da-mensagem-de-commit-usa-a-biblioteca.md>)).
+
+### 2026-12-28-operacoes-do-git-que-gravam-commit-sem-pre-commit
+
+*Em resumo:* nem todo commit novo passa pelos vigias `pre-commit` e
+`commit-msg`: cherry-pick e revert sem conflito, `am`, `merge --ff-only`
+e `pull --ff-only` gravam commit na branch atual sem chamá-los.
+
+*Em detalhe técnico:* conferido no git 2.47.3, com os vigias embrulhados
+num repositório de teste. Passam por `pre-commit`: `commit`, `commit
+--amend`, `merge --squash` seguido de `commit`, cherry-pick com conflito
+terminado por `commit`, e o commit que termina uma mesclagem com conflito.
+`merge --no-ff` sem conflito passa por `pre-merge-commit` e `commit-msg`.
+Ver [decisions/0077](<../decisions/0077-commit-direto-barrado-tambem-pelo-vigia-do-git.md>) e [decisions/0080](<../decisions/0080-vigia-do-git-julga-o-commit-pelo-comando-do-juiz.md>).
+
+### 2026-12-28-merge-head-marca-toda-mesclagem-que-cria-commit
+
+*Em resumo:* o sinal do git de que o commit em curso termina uma
+mesclagem é `MERGE_HEAD`, presente nos vigias de toda mesclagem que cria
+commit; o título da mensagem não serve.
+
+*Em detalhe técnico:* conferido no git 2.47.3: existe em `merge --no-ff`
+sem conflito (inclusive com `-m`), em `merge --no-commit` seguido de
+`commit`, em mesclagem com conflito terminada por `commit` ou `merge
+--continue` e em `pull` que mescla; nunca em `merge --squash`,
+cherry-pick ou revert. Usado por `mesclagem_em_andamento` ([decisions/0077](<../decisions/0077-commit-direto-barrado-tambem-pelo-vigia-do-git.md>),
+[decisions/0080](<../decisions/0080-vigia-do-git-julga-o-commit-pelo-comando-do-juiz.md>)).
+
+### 2026-12-28-ls-remote-exit-code-2-quer-dizer-branch-inexistente
+
+*Em resumo:* `git ls-remote --exit-code --heads <remoto>
+refs/heads/<nome>` sai com código 2 quando a branch não existe no remoto,
+e com outro código diferente de zero quando o remoto não responde -- dá
+pra separar "não existe" de "não deu pra saber".
+
+*Em detalhe técnico:* `--heads` segue aceito no git 2.47.3; a forma nova
+`--branches` não existe antes do git 2.46. Usado por `ponta_da_branch`
+([decisions/0078](<../decisions/0078-projeto-novo-comeca-dentro-das-regras-sem-remoto-fixo.md>)).
+
+### 2026-12-28-vigias-recebem-o-indice-do-commit-em-git-index-file
+
+*Em resumo:* em `git commit -a` e `git commit <caminho>`, o git monta um
+índice temporário e o passa aos vigias em `GIT_INDEX_FILE`; `git diff
+--cached` rodado nesse ambiente mostra o que vai mesmo pro commit.
+
+*Em detalhe técnico:* conferido no git 2.47.3. Por isso o juiz chamado
+pelo vigia recebe o ambiente que o git deu ao vigia ([decisions/0080](<../decisions/0080-vigia-do-git-julga-o-commit-pelo-comando-do-juiz.md>)).
+
+### 2026-12-28-git-rele-a-mensagem-e-o-indice-depois-do-commit-msg
+
+*Em resumo:* o git relê o arquivo da mensagem depois do vigia
+`commit-msg` e grava o índice que estiver lá, e aceita outro commit
+rodado de dentro desse vigia -- um comando chamado pelo vigia que mexa na
+mensagem ou no índice muda o commit sem ninguém ver.
+
+*Em detalhe técnico:* por isso o vigia compara a mensagem e o índice
+antes e depois do juiz e barra se mudou, e barra commit feito de dentro
+de um assistente do módulo ([decisions/0080](<../decisions/0080-vigia-do-git-julga-o-commit-pelo-comando-do-juiz.md>)).
+
+### 2026-12-28-git-status-regrava-o-indice-de-outra-pasta
+
+*Em resumo:* `git status` regrava o índice da pasta quando consegue a
+trava dele; quem só quer olhar outra pasta de trabalho precisa de
+`git --no-optional-locks status`. E `git hash-object --stdin-paths` para
+no primeiro caminho que não abre e, sem `--no-filters`, aplica os filtros
+do repositório, que podem rodar programa.
+
+*Em detalhe técnico:* o retrato das outras pastas de trabalho usa
+`--no-optional-locks`, `--no-filters` e nenhum `-w`, e tira as somas uma
+por uma se faltar alguma ([decisions/0079](<../decisions/0079-pasta-de-tarefa-pelo-lugar-do-arquivo-e-pelo-efeito.md>)).
+
 ## Controle de versão
 
 | Versão | Data | Alteração | Origem da alteração |
@@ -290,3 +382,4 @@ sub-sessão de gancho nativo), que lê o transcript em pedaços
 | 0.7.0 | 07-09-2026 | Armadilha nova registrada (remoção do módulo do remoto apagou os arquivos de verdade da árvore de trabalho, não só do controle de versão -- recuperados do histórico do git). | Recuperação do módulo, ausente do disco desde a remoção em `3277638` |
 | 0.8.0 | 19-12-2026 | Armadilha nova registrada (divisão por `/` em bash descarta o campo vazio antes da primeira barra, quebrando `resolve_path_string` em caminho absoluto estilo Unix). | Implementação das sete peças genéricas de convenção de projeto |
 | 0.9.0 | 19-12-2026 | Armadilha nova registrada (gancho `agent` trava sozinho quando o transcript fica maior que o limite de uma chamada de Read, somado ao limite já conhecido de acesso a ferramenta no modo automático). | Resolução de [decisions/0057](<../decisions/0057-ganchos-de-julgamento-restantes-chamam-subagente-real.md>) |
+| 0.10.0 | 28-12-2026 | Oito armadilhas novas do git: caractere de comentário automático só decidido dentro do commit; linha de comentário gravada em commit sem editor; operações que gravam commit sem `pre-commit`; `MERGE_HEAD` em toda mesclagem que cria commit; código 2 do `ls-remote`; índice do commit em `GIT_INDEX_FILE`; mensagem e índice relidos depois do `commit-msg`; `git status` regravando o índice de outra pasta. | Resolução de [decisions/0076](<../decisions/0076-vigia-da-mensagem-de-commit-usa-a-biblioteca.md>) a [decisions/0080](<../decisions/0080-vigia-do-git-julga-o-commit-pelo-comando-do-juiz.md>) |

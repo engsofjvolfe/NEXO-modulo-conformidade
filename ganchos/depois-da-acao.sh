@@ -1,7 +1,8 @@
 #!/bin/bash
 # depois-da-acao.sh -- momento: depois de cada ação da IA (qualquer
 # ação). Cobre tudo que roda nesse momento: rastro de edição/leitura,
-# log de preview, lembrete pós-merge. Cada dado da ação chega por
+# log de preview, lembrete pós-merge, e o que a ação de terminal mudou
+# fora da pasta de tarefa (peça 10). Cada dado da ação chega por
 # entrada() e o tipo dela por $ACAO (lib/common.sh), pelo que o projeto
 # declarou no bloco "chamada" (decisions/0066).
 
@@ -126,6 +127,28 @@ fi
 
 exit 0
 )
+fi
+
+# ===================================================================
+# SECAO 4 -- pasta de tarefa pelo efeito (peça 10, worktree:
+# obrigatoria): arquivo fora de commit cujo conteúdo a ação de terminal
+# mudou, nas pastas de trabalho do projeto fora da pasta de tarefa da
+# sessão (retrato_mudancas, lib/convencao.sh). A ação já rodou: só a pessoa
+# decide se desfaz ou mantém, então nenhuma ação passa até a próxima
+# mensagem dela (MARCA_BLOQUEIO, decisions/0074). Por último, pra os
+# registros acima valerem pra ação que rodou.
+# ===================================================================
+if [[ "$ACAO" == "terminal" ]]; then
+(
+MARCA_BLOQUEIO=sim
+MUDOU=$(retrato_mudancas)
+[[ -z "$MUDOU" ]] && exit 0
+TOTAL_MUDOU=$(printf '%s\n' "$MUDOU" | wc -l)
+LISTA_MUDOU=$(printf '%s\n' "$MUDOU" | head -n 20 | awk 'NR > 1 { printf ", " } { printf "%s", $0 }')
+[[ $TOTAL_MUDOU -gt 20 ]] && LISTA_MUDOU="$LISTA_MUDOU e mais $((TOTAL_MUDOU - 20))"
+block_absoluto "$TRAVA_PASTA_DE_TAREFA" "o comando mudou arquivo do projeto $(pasta_de_tarefa_motivo). Arquivos que mudaram: $LISTA_MUDOU. A ação já rodou: só a pessoa decide se desfaz ou mantém essas mudanças. Sem exceção, não é autorizável."
+)
+EC=$?; [[ $EC -ne 0 ]] && exit $EC
 fi
 
 exit 0

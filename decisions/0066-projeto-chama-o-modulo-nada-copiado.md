@@ -179,3 +179,9 @@ Alternativas reais:
   passa.
 - Confirmação ao vivo, numa sessão real, pendente -- ver
   [tasks.md](../docs/tasks.md).
+
+## Nota de acompanhamento, 28-12-2026
+
+*Em resumo:* no commit, o juiz é chamado pelo vigia do git, pelo comando da linha `juiz:` do bloco `chamada`.
+
+*Em detalhe técnico:* ver [decisions/0080](<0080-vigia-do-git-julga-o-commit-pelo-comando-do-juiz.md>).

@@ -110,3 +110,9 @@ Alternativas reais:
   `resolve=ia` ignorado) foram pegas.
 - Confirmação ao vivo numa sessão real pendente -- ver
   [tasks.md](../docs/tasks.md).
+
+## Nota de acompanhamento, 28-12-2026
+
+*Em resumo:* também deixa a marca de bloqueio sem resposta a trava depois de uma ação de terminal que mudou arquivo do projeto fora da pasta de tarefa.
+
+*Em detalhe técnico:* ver [decisions/0079](<0079-pasta-de-tarefa-pelo-lugar-do-arquivo-e-pelo-efeito.md>).

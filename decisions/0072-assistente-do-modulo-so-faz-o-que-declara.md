@@ -175,3 +175,9 @@ Alternativas reais:
 - Confirmação ao vivo de uma edição inteira conferida pelo juiz
   pendente -- ver
   [tasks.md](../docs/tasks.md).
+
+## Nota de acompanhamento, 28-12-2026
+
+*Em resumo:* o assistente do módulo é reconhecido também pela variável `CONFORMIDADE_ASSISTENTE`, e nenhuma frase vale na sessão dele; "dentro do projeto" passa a ser qualquer pasta de trabalho do repositório.
+
+*Em detalhe técnico:* ver [decisions/0080](<0080-vigia-do-git-julga-o-commit-pelo-comando-do-juiz.md>) e [decisions/0079](<0079-pasta-de-tarefa-pelo-lugar-do-arquivo-e-pelo-efeito.md>).

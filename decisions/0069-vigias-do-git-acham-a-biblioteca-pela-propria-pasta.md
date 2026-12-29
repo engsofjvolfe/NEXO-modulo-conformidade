@@ -56,3 +56,9 @@ relativo à própria pasta, sem outro lugar de procura.
   e rebase da branch da própria tarefa.
 - Confirmação ao vivo, num envio e num rebase de verdade, pendente --
   ver [tasks.md](../docs/tasks.md).
+
+## Nota de acompanhamento, 28-12-2026
+
+*Em resumo:* `commit-msg` também acha a biblioteca pela própria pasta, sem leitor próprio.
+
+*Em detalhe técnico:* ver [decisions/0076](<0076-vigia-da-mensagem-de-commit-usa-a-biblioteca.md>).

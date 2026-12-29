@@ -24,6 +24,13 @@ source "$(dirname "$0")/lib/common.sh"
 source "$(dirname "$0")/lib/convencao.sh"
 read_input
 
+# Numa sessão de assistente do módulo (assistente_do_modulo, lib/common.sh
+# -- o juiz chamado pelo vigia do git, por exemplo), a mensagem que chega
+# é a chamada do módulo, com os dados de uma ação: nunca é da pessoa.
+# Nenhuma frase vale ali, e nada é registrado nem apagado -- uma mensagem
+# de commit com uma frase, entregue ao juiz, nunca vira liberação.
+[[ -n "$(assistente_do_modulo)" ]] && exit 0
+
 PROMPT=$(entrada mensagem-da-pessoa)
 
 # Mensagem da pessoa chegou: o bloqueio sem resposta, se havia, teve
@@ -113,19 +120,23 @@ while IFS= read -r FRASE_EXTRA; do
   FRASES_DM="${FRASES_DM}|$(printf '%s' "$FRASE_EXTRA" | sed -E 's/[][\\.^$*+?(){}|/]/\\&/g')"
 done < <(frases_sobrescrever_declaradas)
 FRASE_DM="(${FRASES_DM}):"
+# Mensagem nova: o commit direto anotado na mensagem anterior
+# (commit_direto_liberar, peça 8) deixa de valer pro vigia do git -- a
+# frase desta mensagem, se houver, libera a próxima tentativa da IA.
+: > "${SESSION_STATE_DIR}/${LIBERACAO_COMMIT_DIRETO}" 2>/dev/null
 if echo "$PROMPT" | grep -Eq "$FRASE_DM"; then
   MOTIVO_DM=$(echo "$PROMPT" | grep -Eo "${FRASE_DM}.{1,300}" | head -n 1)
   RAZAO_DM=$(echo "$MOTIVO_DM" | sed -E "s/^${FRASE_DM}[[:space:]]*//")
   if echo "$RAZAO_DM" | grep -qiE '^<[[:space:]]*motivo[[:space:]]*>' || echo "$RAZAO_DM" | grep -qE '^\.{2,}'; then
-    : > "${CONFIRM_DIR}/sobrescrever-branch-protegida"
+    : > "${CONFIRM_DIR}/${CONFIRMACAO_SOBRESCREVER_PROTEGIDA}"
     log_override "mensagem-da-pessoa" "IGNORADO -- sem motivo real escrito (sobrescrever branch protegida): $MOTIVO_DM"
   else
-    echo "$MOTIVO_DM" > "${CONFIRM_DIR}/sobrescrever-branch-protegida"
+    echo "$MOTIVO_DM" > "${CONFIRM_DIR}/${CONFIRMACAO_SOBRESCREVER_PROTEGIDA}"
     log_override "mensagem-da-pessoa" "SOBRESCREVER BRANCH PROTEGIDA: $MOTIVO_DM"
     saida_aviso "mensagem-da-pessoa" "Autorização registrada para ESTA mensagem (reescrever histórico ou commitar direto em branch protegida): $MOTIVO_DM"
   fi
 else
-  : > "${CONFIRM_DIR}/sobrescrever-branch-protegida"
+  : > "${CONFIRM_DIR}/${CONFIRMACAO_SOBRESCREVER_PROTEGIDA}"
 fi
 
 # Confirmação pontual pra cada ponto de checagem que só um humano pode

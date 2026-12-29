@@ -4,8 +4,8 @@
 |---|---|
 | Módulo | Conformidade |
 | Documento | Findings |
-| Versão | 0.27.0 |
-| Data | 27-12-2026 |
+| Versão | 0.28.0 |
+| Data | 28-12-2026 |
 | Licença | Todos os direitos reservados — ver [LICENSE](../LICENSE) |
 
 > Achados confirmados (por leitura de código, teste ao vivo, ou os dois)
@@ -1358,6 +1358,112 @@ a mesma de antes (conferido contra a versão anterior da função, com
 caminhos relativos, absolutos, `.`, `..`, barra dupla e letra de
 unidade).
 
+### 2026-12-28-emoji-na-mensagem-de-commit-passava-pelo-vigia-do-git
+
+**Confirmado por:** leitura de código e teste ao vivo.
+
+*Em resumo:* com o padrão "qualquer emoji" declarado pra mensagem de
+commit, um commit com emoji no título ou no corpo passava pelo vigia do
+git.
+
+*Em detalhe técnico:* `scripts/hooks/commit-msg` lia a peça 5 com um
+leitor próprio, que comparava `valor=` como expressão comum: `@emoji`
+virava o texto literal "@emoji". Só `tipo=proibido` era lido; `motivo=` e
+`ignorar-maiusculas=` não valiam. Relatado pela IA de uma sessão real de um projeto que usa o módulo; reproduzido num projeto de teste. Resolvido por [decisions/0076](<../decisions/0076-vigia-da-mensagem-de-commit-usa-a-biblioteca.md>).
+
+### 2026-12-28-segunda-linha-da-mensagem-ficava-fora-da-forma-do-corpo
+
+**Confirmado por:** leitura de código e teste ao vivo.
+
+*Em resumo:* texto corrido na segunda linha da mensagem de commit passava
+pela forma do corpo declarada (lista de itens).
+
+*Em detalhe técnico:* o corpo era `tail -n +3` do arquivo da mensagem,
+que pula a linha 2, com `#` fixo como caractere de comentário. Relatado pela IA de uma sessão real de um projeto que usa o módulo; reproduzido num projeto de teste.
+Resolvido por [decisions/0076](<../decisions/0076-vigia-da-mensagem-de-commit-usa-a-biblioteca.md>).
+
+### 2026-12-28-terminal-escrevia-fora-da-pasta-de-tarefa
+
+**Confirmado por:** leitura de código e teste ao vivo.
+
+*Em resumo:* com a pasta de tarefa exigida, um comando de terminal
+escrevia arquivo do projeto fora dela sem nenhuma trava -- restaurar um
+arquivo pelo git, redirecionamento, `cp`, `sed -i`.
+
+*Em detalhe técnico:* a trava de `worktree: obrigatoria`
+(`antes-da-acao.sh`, seção 2) só rodava na ação de escrever ou editar.
+Relatado pela IA de uma sessão real de um projeto que usa o módulo; reproduzido num projeto de teste. Resolvido por [decisions/0079](<../decisions/0079-pasta-de-tarefa-pelo-lugar-do-arquivo-e-pelo-efeito.md>).
+
+### 2026-12-28-commit-feito-fora-da-ia-nunca-era-julgado
+
+**Confirmado por:** leitura de código e teste ao vivo.
+
+*Em resumo:* as perguntas de julgamento do commit (mensagem em outro
+idioma, narrativa da investigação) só valiam pro commit feito pela IA;
+commit feito no terminal passava sem julgamento.
+
+*Em detalhe técnico:* o juiz do momento commit só existia como
+verificador ligado na própria ferramenta de IA; o comentário de
+`scripts/hooks/commit-msg` dizia isso. Relatado pela IA de uma sessão real de um projeto que usa o módulo; reproduzido num projeto de teste. Resolvido por [decisions/0080](<../decisions/0080-vigia-do-git-julga-o-commit-pelo-comando-do-juiz.md>).
+
+### 2026-12-28-trava-da-pasta-de-tarefa-olhava-a-pasta-da-sessao
+
+**Confirmado por:** leitura de código e teste ao vivo.
+
+*Em resumo:* dentro de uma pasta de tarefa, a trava deixava escrever em
+qualquer lugar, até fora dela: na pasta principal e em outra worktree.
+
+*Em detalhe técnico:* `antes-da-acao.sh`, seção 2, comparava só a pasta
+atual da sessão com o glob de `worktree: obrigatoria`; o caminho do
+arquivo nunca era olhado. Achado lendo o código, pela IA de uma sessão
+real de um projeto que usa o módulo; reproduzido num projeto de teste.
+Resolvido por [decisions/0079](<../decisions/0079-pasta-de-tarefa-pelo-lugar-do-arquivo-e-pelo-efeito.md>).
+
+### 2026-12-28-commit-direto-em-branch-protegida-passava-pelo-git
+
+**Confirmado por:** leitura de código e teste ao vivo.
+
+*Em resumo:* commit direto na branch estável ou na de integração, feito
+pelo git sem a IA, passava: os vigias do git só barravam envio que
+reescreve e rebase.
+
+*Em detalhe técnico:* só `antes-da-acao.sh`, seção 3b, barrava commit
+direto, pelo texto do comando da IA; `scripts/hooks/pre-commit` só
+conferia versão. Achado lendo o código e o manual, pela IA de uma sessão
+real de um projeto que usa o módulo; reproduzido num projeto de teste.
+Resolvido por [decisions/0077](<../decisions/0077-commit-direto-barrado-tambem-pelo-vigia-do-git.md>).
+
+### 2026-12-28-projeto-novo-sem-commit-nao-comecava-dentro-das-regras
+
+**Confirmado por:** leitura de código e teste ao vivo.
+
+*Em resumo:* num projeto sem nenhum commit, o primeiro commit na branch
+estável só passava com a frase da pessoa, e a pasta de tarefa só nascia
+da branch de integração no remoto -- sem ela lá, ou sem remoto, o gancho
+parava.
+
+*Em detalhe técnico:* a seção 3b tratava o primeiro commit como commit
+direto; `criar-pasta-de-tarefa.sh` fazia `git fetch origin <integração>`
+e parava no erro. O nome `origin` estava fixo também em
+`depois-de-entrar-na-pasta-de-tarefa.sh`, na seção 3b, em
+`tarefa_inicio` e em `branch_integracao_da_tarefa`. Achado lendo o
+código, pela IA de uma sessão real de um projeto que usa o módulo;
+reproduzido num projeto de teste. Resolvido por [decisions/0078](<../decisions/0078-projeto-novo-comeca-dentro-das-regras-sem-remoto-fixo.md>).
+
+### 2026-12-28-juiz-do-commit-rodava-em-comando-que-nao-era-commit
+
+**Confirmado por:** leitura de código.
+
+*Em resumo:* o juiz ligado pra rodar só antes de commit rodou num comando
+que não era commit (um laço listando pastas).
+
+*Em detalhe técnico:* o filtro de comando da ferramenta deixa passar
+comando que ela não consegue analisar
+([pitfalls.md](<pitfalls.md#2026-08-28-filtro-if-falha-aberto-em-comando-nao-parseavel>));
+o juiz então roda e aprova pelo passo "não sendo commit, aprove" de
+`assistentes/juiz.md`. Observado uma vez por uma sessão real de um
+projeto que usa o módulo; a causa é a documentada. Resolvido por [decisions/0080](<../decisions/0080-vigia-do-git-julga-o-commit-pelo-comando-do-juiz.md>).
+
 ## Controle de versão
 
 | Versão | Data | Alteração | Origem da alteração |
@@ -1385,3 +1491,4 @@ unidade).
 | 0.25.0 | 21-12-2026 | Achado novo: modelo de PR com caminho fixo no código, procurado na pasta de trabalho da tarefa, com reserva no próprio módulo; nenhum modelo de mensagem de commit do projeto chegava à IA. | Resolução de [decisions/0070](<../decisions/0070-gabaritos-de-commit-e-de-pr-declarados-pelo-projeto.md>) |
 | 0.26.0 | 21-12-2026 | Achado novo: juiz sem a consulta do módulo numa sessão em modo automático, por autorização na forma `bash <script> *`. | Resolução de [decisions/0071](<../decisions/0071-assistentes-chamam-os-scripts-do-modulo-pelo-caminho.md>) |
 | 0.27.0 | 27-12-2026 | Doze achados novos: juiz barrado ao abrir as próprias instruções por comando de terminal; juiz recebendo a regra do projeto antes da própria lista; juiz sem nome e sem aprovação no modo automático; juiz tomando a própria instrução como vinda dos dados; caminho com `*` ou `?` expandindo contra a pasta atual; `AUTORIZO-TRAVA` liberando tudo até a mensagem seguinte; `fluxo=sim` só saindo pela liberação geral; "conte e pare" sem trava depois; proibir pelo nome do comando deixando outro comando; citação de nome com espaço nunca se resolvendo; IA podendo pular ou desligar as conferências do git; IA podendo mexer nas próprias regras. | Resolução de [decisions/0072](<../decisions/0072-assistente-do-modulo-so-faz-o-que-declara.md>), [decisions/0073](<../decisions/0073-liberacao-presa-a-trava-e-a-uma-acao.md>), [decisions/0074](<../decisions/0074-bloqueio-sem-resposta-e-comandos-permitidos.md>) e [decisions/0075](<../decisions/0075-regras-protegidas-e-conferencias-do-git.md>) |
+| 0.28.0 | 28-12-2026 | Oito achados novos: emoji na mensagem de commit passando pelo vigia do git; segunda linha da mensagem fora da forma do corpo; terminal escrevendo fora da pasta de tarefa; commit feito fora da IA nunca julgado; trava da pasta de tarefa olhando a pasta da sessão; commit direto em branch protegida passando pelo git; projeto novo sem commit sem começo dentro das regras; juiz do commit rodando em comando que não era commit. | Resolução de [decisions/0076](<../decisions/0076-vigia-da-mensagem-de-commit-usa-a-biblioteca.md>) a [decisions/0080](<../decisions/0080-vigia-do-git-julga-o-commit-pelo-comando-do-juiz.md>) |

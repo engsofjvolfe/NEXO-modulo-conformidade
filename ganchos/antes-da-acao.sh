@@ -14,7 +14,9 @@
 #
 # Cobre tudo que roda antes de uma ação: o que cada assistente do
 # módulo pode fazer (lista "pode:" do arquivo dele), leitura obrigatória, guarda de
-# busca ampla, segurança de edição, higiene de commit, regras de
+# busca ampla, segurança de edição, pasta de tarefa (peça 10: escrita e
+# redirecionamento fora dela, e o retrato que depois-da-acao.sh confere),
+# higiene de commit, regras de
 # git/gh, revisão de PR, gabaritos de commit e de PR (peça 14) e
 # checagem de preview.
 
@@ -422,11 +424,15 @@ if [[ -n "$FILE_PATH" ]] && { [[ "$ACAO" == "editar" ]] || { [[ "$ACAO" == "escr
   fi
 fi
 
-# 2) Escrever fora da pasta de trabalho exigida (peca 10, worktree:
-# obrigatoria) -- sem declaracao, nao aciona.
-WT_GLOB=$(worktree_obrigatoria_glob)
-if [[ -n "$WT_GLOB" && -n "$FILE_PATH" ]] && ! convencao_caminho_bate_glob "$CWD" "$WT_GLOB" && ! is_internal_tooling_path "$FILE_PATH"; then
-  block_resolvivel "worktree" "escrita fora de uma pasta de trabalho separada (worktree), exigida no arquivo de instruções. Se isso for intencional, use AUTORIZO-TRAVA: <motivo>."
+# 2) Escrever fora da pasta de tarefa (peça 10, worktree: obrigatoria):
+# vale onde o arquivo fica, nunca só a pasta onde a sessão está
+# (fora_da_pasta_de_tarefa, lib/convencao.sh) -- arquivo do projeto só
+# dentro da pasta de tarefa da sessão; arquivo fora do projeto (ex.:
+# /tmp) não é desta trava. Pasta de estado e caminho protegido têm as
+# travas deles. Sem declaração, não aciona.
+ALVO_TAREFA=$(caminho_absoluto "$FILE_PATH" "${CWD:-$HOST_PROJECT_DIR}")
+if fora_da_pasta_de_tarefa "$ALVO_TAREFA" && ! is_internal_tooling_path "$FILE_PATH"; then
+  block_resolvivel "$TRAVA_PASTA_DE_TAREFA" "'$ALVO_TAREFA' é arquivo do projeto $(pasta_de_tarefa_motivo). $(pasta_de_tarefa_como_escrever). Se isso for engano, use AUTORIZO-TRAVA: <motivo>."
 fi
 
 # 3) Leitura manual obrigatória antes de qualquer código.
@@ -570,6 +576,41 @@ exit 0
 )
 EC=$?; [[ $EC -ne 0 ]] && exit $EC
 fi
+
+# ===================================================================
+# SECAO 2t -- pasta de tarefa no terminal (peça 10, worktree:
+# obrigatoria): nenhum pedaço do comando escreve, por redirecionamento,
+# arquivo do projeto fora da pasta de tarefa da sessão -- cada destino,
+# resolvido pela pasta atual (fora_da_pasta_de_tarefa,
+# lib/convencao.sh). Escrever arquivo é ação de edição, dentro da pasta
+# de tarefa. O que o comando escrever de outro jeito é conferido pelo
+# efeito (retrato_guardar, no fim deste gancho, e depois-da-acao.sh).
+# Assistente do módulo segue só a própria lista (seção 0a).
+# ===================================================================
+(
+[[ "$ACAO" == "terminal" ]] || exit 0
+# Primeiro os destinos (só leitura do texto do comando): sem nenhum, nada
+# a consultar.
+DESTINOS_T=()
+while IFS= read -r -d '' PEDACO; do
+  pedaco_analisar "$PEDACO"
+  DESTINOS_T+=("${PEDACO_REDIR_ARQUIVOS[@]}")
+done < <(comando_pedacos "$COMMAND")
+[[ ${#DESTINOS_T[@]} -eq 0 ]] && exit 0
+[[ -n "$(worktree_obrigatoria_glob)" ]] || exit 0
+[[ -n "$(assistente_do_modulo_agindo)" ]] && exit 0
+PASTA_T=$(normalize_path "$(entrada pasta-atual)")
+[[ -z "$PASTA_T" ]] && PASTA_T=$(normalize_path "$HOST_PROJECT_DIR")
+PASTAS_DE_TRABALHO_CACHE=$(pastas_de_trabalho_do_projeto)
+for DESTINO_T in "${DESTINOS_T[@]}"; do
+  ALVO_T=$(caminho_absoluto "$DESTINO_T" "$PASTA_T")
+  if fora_da_pasta_de_tarefa "$ALVO_T" && ! is_internal_tooling_path "$ALVO_T"; then
+    block_resolvivel "$TRAVA_PASTA_DE_TAREFA" "o comando escreve em '$ALVO_T' por redirecionamento, arquivo do projeto $(pasta_de_tarefa_motivo); escrever arquivo é ação de edição, com as travas dela. $(pasta_de_tarefa_como_escrever), pela ação de escrever ou de editar arquivo. Se isso for engano, use AUTORIZO-TRAVA: <motivo>."
+  fi
+done
+exit 0
+)
+EC=$?; [[ $EC -ne 0 ]] && exit $EC
 
 # ===================================================================
 # SECAO 3 e 4 -- higiene de commit (peca 5/2/4/6/7, so "git commit") e
@@ -767,21 +808,28 @@ IS_REWRITE=false
 comando_reescreve_historico "$COMMAND" && IS_REWRITE=true
 
 if branch_e_protegida "$BRANCH" && $IS_REWRITE; then
-  if confirmation_confirmed "sobrescrever-branch-protegida"; then
-    log_override "antes-da-acao:git_rules" "reescrita de histórico em $BRANCH: $(cat "${CONFIRM_DIR}/sobrescrever-branch-protegida" 2>/dev/null)"
+  if confirmation_confirmed "$CONFIRMACAO_SOBRESCREVER_PROTEGIDA"; then
+    log_override "antes-da-acao:git_rules" "reescrita de histórico em $BRANCH: $(cat "${CONFIRM_DIR}/${CONFIRMACAO_SOBRESCREVER_PROTEGIDA}" 2>/dev/null)"
   else
     block_absoluto "reescrita de histórico" "reescrever histórico não é permitido em '$BRANCH' (branch protegida, declarada no arquivo de instruções) -- AUTORIZO-TRAVA não libera isso, de propósito (risco grande demais pra confirmação genérica de rotina). Só libera com a frase específica, escrita por você: AUTORIZO-SOBRESCREVER-BRANCH-PROTEGIDA: <motivo real>."
   fi
 fi
 
-GIT_DIR=$(git -C "$CWD" rev-parse --git-dir 2>/dev/null)
-MERGE_EM_ANDAMENTO=false
-[[ -n "$GIT_DIR" && -f "$GIT_DIR/MERGE_HEAD" ]] && MERGE_EM_ANDAMENTO=true
-if branch_e_protegida "$BRANCH" && echo "$COMMAND" | grep -Eq '\bgit[[:space:]]+commit\b' && ! echo "$COMMAND" | grep -Eq '\bgit[[:space:]]+merge\b' && ! $MERGE_EM_ANDAMENTO; then
-  if confirmation_confirmed "sobrescrever-branch-protegida"; then
-    log_override "antes-da-acao:git_rules" "commit direto em $BRANCH: $(cat "${CONFIRM_DIR}/sobrescrever-branch-protegida" 2>/dev/null)"
-  else
-    block_absoluto "commit direto em branch protegida" "commit novo direto em '$BRANCH' (branch protegida) não é permitido -- AUTORIZO-TRAVA não libera isso, de propósito. '$BRANCH' só recebe conteúdo por 'git merge --no-ff', nunca por 'git commit' direto (branch protegida, declarada no arquivo de instruções). Se for mesmo necessário, só libera com a frase específica, escrita por você: AUTORIZO-SOBRESCREVER-BRANCH-PROTEGIDA: <motivo real>."
+# Commit direto em branch protegida: a mesma decisão do vigia do git
+# pre-commit (commit_direto_em_branch_protegida, peça 8 -- branch atual
+# protegida, já com commit, sem mesclagem em andamento), aqui só quando
+# o comando faz commit e não é mesclagem. Com a frase da pessoa valendo
+# nesta sessão, este commit fica anotado (commit_direto_liberar): é o
+# único que o vigia do git aceita, uma vez.
+if echo "$COMMAND" | grep -Eq '\bgit[[:space:]]+commit\b' && ! echo "$COMMAND" | grep -Eq '\bgit[[:space:]]+merge\b'; then
+  BRANCH_DIRETO=$(commit_direto_em_branch_protegida "$CWD")
+  if [[ -n "$BRANCH_DIRETO" ]]; then
+    if confirmation_confirmed "$CONFIRMACAO_SOBRESCREVER_PROTEGIDA"; then
+      log_override "antes-da-acao:git_rules" "commit direto em $BRANCH_DIRETO: $(cat "${CONFIRM_DIR}/${CONFIRMACAO_SOBRESCREVER_PROTEGIDA}" 2>/dev/null)"
+      commit_direto_liberar "$BRANCH_DIRETO" "$CWD"
+    else
+      block_absoluto "commit direto em branch protegida" "commit novo direto em '$BRANCH_DIRETO' (branch protegida) não é permitido -- AUTORIZO-TRAVA não libera isso, de propósito. '$BRANCH_DIRETO' só recebe conteúdo por 'git merge --no-ff', nunca por 'git commit' direto (branch protegida, declarada no arquivo de instruções). Se for mesmo necessário, só libera com a frase específica, escrita por você: AUTORIZO-SOBRESCREVER-BRANCH-PROTEGIDA: <motivo real>."
+    fi
   fi
 fi
 
@@ -833,8 +881,15 @@ if [[ -n "$BRANCH_INTEGRACAO" && "$BRANCH" == "$BRANCH_INTEGRACAO" ]] && echo "$
   fi
 fi
 
-if [[ -n "$BRANCH_INTEGRACAO" ]] && echo "$COMMAND" | grep -Eq '\bgit[[:space:]]+worktree[[:space:]]+add\b' && echo "$COMMAND" | grep -Eq "(^|[[:space:]])${BRANCH_INTEGRACAO}([[:space:]]|\$)" && ! echo "$COMMAND" | grep -q "origin/${BRANCH_INTEGRACAO}"; then
-  block_resolvivel "worktree pode nascer desatualizada" "'git worktree add' com base '$BRANCH_INTEGRACAO' (ref local) pode criar uma worktree atrasada em relação ao remoto -- já aconteceu de verdade (uma worktree nasceu 11 minutos depois de uma mesclagem já aceita no remoto). Rode 'git fetch origin $BRANCH_INTEGRACAO' e use 'origin/$BRANCH_INTEGRACAO' como base em vez de '$BRANCH_INTEGRACAO'. Se isso for engano (ref local já confirmada fresca agora mesmo), use AUTORIZO-TRAVA: <motivo>."
+# Worktree a partir da ref local da branch de integração: com remoto
+# (remoto_da_branch, peça 8 -- nenhum nome de remoto fixo), a base certa
+# é a cópia do remoto; sem remoto, a ref local é a única cópia e nada
+# barra.
+if [[ -n "$BRANCH_INTEGRACAO" ]] && echo "$COMMAND" | grep -Eq '\bgit[[:space:]]+worktree[[:space:]]+add\b' && echo "$COMMAND" | grep -Eq "(^|[[:space:]])${BRANCH_INTEGRACAO}([[:space:]]|\$)"; then
+  COPIA_INTEGRACAO=$(copia_remota_da_branch "$BRANCH_INTEGRACAO" "$CWD")
+  if [[ -n "$COPIA_INTEGRACAO" ]] && ! echo "$COMMAND" | grep -qF -- "$COPIA_INTEGRACAO"; then
+    block_resolvivel "worktree pode nascer desatualizada" "'git worktree add' com base '$BRANCH_INTEGRACAO' (ref local) pode criar uma worktree atrasada em relação ao remoto -- já aconteceu de verdade (uma worktree nasceu 11 minutos depois de uma mesclagem já aceita no remoto). Rode 'git fetch $(remoto_da_branch "$BRANCH_INTEGRACAO" "$CWD") $BRANCH_INTEGRACAO' e use '$COPIA_INTEGRACAO' como base em vez de '$BRANCH_INTEGRACAO'. Se isso for engano (ref local já confirmada fresca agora mesmo), use AUTORIZO-TRAVA: <motivo>."
+  fi
 fi
 
 exit 0
@@ -942,6 +997,13 @@ exit 0
 )
 EC=$?; [[ $EC -ne 0 ]] && exit $EC
 fi
+
+# A ação de terminal vai rodar: retrato do que está fora de commit nas
+# outras pastas de trabalho do projeto (peça 10, worktree: obrigatoria),
+# conferido por depois-da-acao.sh (retrato_guardar, lib/convencao.sh).
+# Antes de gastar as liberações: liberada a trava da pasta de tarefa pra
+# esta ação, a ação inteira está liberada, inclusive pelo efeito.
+retrato_guardar
 
 # A acao passa: as liberacoes dela (AUTORIZO-TRAVA) foram usadas e se
 # gastam aqui (decisions/0073).

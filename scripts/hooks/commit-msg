@@ -3,159 +3,174 @@
 # scripts/hooks/ do módulo, ver scripts/instalar.sh).
 #
 # Roda pro git em si -- vale pra qualquer commit, feito por uma IA, por
-# você direto no terminal, ou por qualquer outra ferramenta. Cobre só a
-# parte mecânica do formato (trailer, prefixo, caminho antes de
-# dois-pontos, forma do corpo); o que exige entendimento fica com o
-# julgamento que o projeto liga na própria ferramenta de IA.
+# uma pessoa direto no terminal, ou por qualquer outra ferramenta. Confere
+# a mensagem em duas etapas, a mais barata primeiro:
+# - a parte mecânica: os padrões que o projeto declara pras superfícies
+#   de commit (peça 5, lib/convencao.sh) -- commit-mensagem (a mensagem
+#   inteira), commit-titulo (o título) e commit-corpo-linha (cada linha
+#   do corpo);
+# - o que exige entendimento: as perguntas de julgamento do momento
+#   commit (peça 13), respondidas pelo juiz do módulo
+#   (assistentes/juiz.md), que este vigia chama pelo comando que o
+#   projeto declara (linha "juiz:" do bloco "chamada", peça 12). Quem
+#   reconhece o commit é o próprio git, que só chama este vigia num
+#   commit -- nunca o filtro de comando de uma ferramenta de IA, que deixa
+#   passar comando que não consegue analisar (docs/pitfalls.md,
+#   2026-08-28-filtro-if-falha-aberto-em-comando-nao-parseavel;
+#   decisions/0011).
 #
-# Trailer proibido, prefixo tipo "docs:"/"fix:" e caminho de arquivo
-# antes de dois-pontos no título são, os três, declaração de peça 5
-# (padrão exigido ou proibido -- ver lib/convencao.sh, padrao_checar)
-# do arquivo de declaração do projeto hospedeiro, achado pela mesma
-# fonte da peça 1 (chave conformidade.declaracoes da configuração do
-# git -- ver instructions_file_path). Lidos aqui com parser próprio,
-# sem jq e sem dar source na biblioteca -- duplicação de runtime
-# aceita, a declaração em si nunca duplica, só o código que a lê. Mesma
-# declaração que antes-da-acao.sh (seção 3) lê, superfície
-# "commit-mensagem".
+# A biblioteca é achada pela pasta deste vigia, como em pre-commit,
+# pre-push e pre-rebase (decisions/0069); a raiz do projeto e o arquivo
+# de declaração vêm do git (iniciar_pelo_git). Sem read_input: este vigia
+# não recebe entrada de ferramenta, e as checagens de padrão não usam jq
+# (só o julgamento usa). Veredito puro (padrao_checar, julgamento do
+# juiz), sem AUTORIZO-TRAVA: o vigia do git não tem sessão; fora da IA,
+# exceção é decisão da pessoa (--no-verify), que a IA nunca toma
+# (decisions/0075).
 #
-# Detecção de commit de merge fica fixa aqui: é formato universal do
-# próprio git, nunca convenção de projeto. A forma do corpo (lista de
-# itens, fecho aceito) é declaração do projeto, superficie=commit-
-# corpo-linha (decisions/0061).
+# Detecção de commit de mesclagem é formato do próprio git, nunca
+# convenção de projeto: pelo título, pra forma do corpo; por MERGE_HEAD,
+# pro julgamento (mesclagem_em_andamento, lib/convencao.sh). A forma do
+# corpo (lista de itens, fecho aceito) é declaração do projeto,
+# superficie=commit-corpo-linha (decisions/0061).
 
-MSG_FILE="$1"
-MSG=$(cat "$MSG_FILE")
-TITLE=$(head -n 1 "$MSG_FILE")
+AQUI="$(git rev-parse --show-toplevel)"
+LIB_DIR="$(cd "$(dirname "$0")/../../ganchos/lib" 2>/dev/null && pwd)"
+[[ -f "${LIB_DIR}/common.sh" && -f "${LIB_DIR}/convencao.sh" ]] || exit 0
+source "${LIB_DIR}/common.sh"
+source "${LIB_DIR}/convencao.sh"
+iniciar_pelo_git "$AQUI"
 
-# Raiz do projeto: a pasta principal do repositório (a mesma em
-# qualquer worktree dele) -- mesma regra de raiz_do_projeto_pelo_git,
-# lib/convencao.sh.
-COMUM=$(git rev-parse --path-format=absolute --git-common-dir 2>/dev/null)
-RAIZ=""
-[[ -n "$COMUM" ]] && RAIZ=$(dirname "$COMUM")
+# A mensagem como o git vai gravar, calculada só aqui:
+# - MENSAGEM: o arquivo recebido, cortado na linha de tesoura do
+#   "git commit -v" (dela em diante vem o diff, que o git descarta), com
+#   as linhas de comentário -- o git guarda linha de comentário em commit
+#   sem editor, e o vigia não sabe se houve editor (GIT_EDITOR=: não
+#   basta: chega assim também quando o editor do ambiente é ":" e o git
+#   montou o modelo de mensagem, com comentários). Superfície
+#   commit-mensagem.
+# - SEM_COMENTARIO: MENSAGEM sem as linhas de comentário, tiradas pelo
+#   próprio git (git stripspace --strip-comments, que segue
+#   core.commentChar), sem linha vazia no começo nem no fim.
+# - TITULO: a primeira linha não vazia de SEM_COMENTARIO (commit-titulo).
+# - CORPO: todas as linhas depois do título, a partir da segunda
+#   (commit-corpo-linha).
+# Limite conhecido: linha do corpo que começa com o caractere de
+# comentário, num commit sem editor, o git grava, mas aqui ela sai como
+# comentário -- fica fora do título e do corpo.
+COMENTARIO=$(printf 'x\n' | git stripspace --comment-lines)
+COMENTARIO="${COMENTARIO% x}"
+MENSAGEM=$(TESOURA="${COMENTARIO} ------------------------ >8 ------------------------" \
+  awk '$0 == ENVIRON["TESOURA"] { exit } { print }' "$1")
+SEM_COMENTARIO=$(printf '%s\n' "$MENSAGEM" | git stripspace --strip-comments)
+TITULO=$(printf '%s\n' "$SEM_COMENTARIO" | head -n 1)
+CORPO=$(printf '%s\n' "$SEM_COMENTARIO" | tail -n +2)
 
-# Mesma fonte da peça 1 (ver instructions_file_path, lib/convencao.sh).
-instrucoes_arquivo() {
-  [[ -n "$RAIZ" ]] || return 0
-  local relpath caminho
-  relpath=$(git -C "$RAIZ" config --get conformidade.declaracoes 2>/dev/null | head -n 1 | tr -d '\r')
-  [[ -n "$relpath" ]] || return 0
-  if [[ "$relpath" == /* ]]; then caminho="$relpath"; else caminho="${RAIZ}/${relpath}"; fi
-  [[ -f "$caminho" ]] && echo "$caminho"
+# Rejeita o commit pelo padrão $1, declarado pra superfície $2 ($3: a
+# linha do corpo que viola, quando a forma é linha a linha). Com
+# motivo= declarado, a mensagem é a do projeto.
+rejeitar() {
+  local id="$1" superficie="$2" linha="$3" motivo
+  motivo=$(padrao_campo "$(padrao_linha_por_id "$id")" "motivo")
+  echo "Commit rejeitado pelo padrão '$id' (superficie=$superficie): ${motivo:-a mensagem viola este padrão, declarado no arquivo de instruções do projeto.}${linha:+ Linha: \"$linha\".} Reescreva a mensagem e refaça o commit; exceção a esta regra só a pessoa que conduz o trabalho decide, nunca a IA." >&2
+  exit 1
 }
 
-# Mesmo bloco marcado da peça 5 (ver instructions_section "padroes",
-# lib/convencao.sh) -- extraído aqui com awk puro, sem source.
-padroes_bloco() {
-  local arquivo
-  arquivo=$(instrucoes_arquivo)
-  [[ -n "$arquivo" ]] || return 0
-  awk '
-    /^<!-- conformidade-padroes-inicio -->$/ { dentro=1; next }
-    /^<!-- conformidade-padroes-fim -->$/ { dentro=0 }
-    dentro { print }
-  ' "$arquivo"
+# Primeiro padrão da superfície $1 que o texto $2 viola rejeita o commit.
+conferir() {
+  local superficie="$1" texto="$2" id
+  while IFS= read -r id; do
+    [[ -z "$id" ]] && continue
+    padrao_checar "$id" "$texto" || rejeitar "$id" "$superficie"
+  done < <(padrao_ids_por_superficie "$superficie")
 }
 
-# Mesmo extrator de campo de convencao_campo (lib/convencao.sh) --
-# chave=valor (sem aspas, sem espaço) OU chave="valor com espaco".
-campo_valor() {
-  local linha="$1" chave="$2"
-  if [[ "$linha" =~ (^|[[:space:]])${chave}=\"([^\"]*)\" ]]; then
-    echo "${BASH_REMATCH[2]}"
-  elif [[ "$linha" =~ (^|[[:space:]])${chave}=([^[:space:]]+) ]]; then
-    echo "${BASH_REMATCH[2]}"
-  fi
-}
+conferir "commit-mensagem" "$MENSAGEM"
+conferir "commit-titulo" "$TITULO"
 
-# Mesmo teste de padrao_ids_por_superficie (lib/convencao.sh) -- token
-# exato, delimitado por vírgula nas duas pontas, nunca substring solta.
-superficie_contem() {
-  local lista="$1" alvo="$2"
-  [[ -n "$lista" ]] || return 1
-  echo ",${lista}," | grep -qF ",${alvo},"
-}
-
-# Mesmo veredito de padrao_checar (lib/convencao.sh), restrito a
-# tipo=proibido -- as três regras desta rodada (trailer, prefixo,
-# caminho) são todas proibição, nunca exigido-se. Primeira declaração
-# cujo valor= bate rejeita o commit, citando o id.
-checar_padroes_proibidos() {
-  local texto="$1" superficie="$2"
-  local linha tipo lista_superficie valor id
-  while IFS= read -r linha; do
-    [[ -z "$linha" ]] && continue
-    [[ "$linha" == padrao:* ]] || continue
-    tipo=$(campo_valor "$linha" "tipo")
-    [[ "$tipo" == "proibido" ]] || continue
-    lista_superficie=$(campo_valor "$linha" "superficie")
-    superficie_contem "$lista_superficie" "$superficie" || continue
-    valor=$(campo_valor "$linha" "valor")
-    [[ -n "$valor" ]] || continue
-    if echo "$texto" | grep -Eq "$valor"; then
-      id=$(echo "$linha" | awk '{print $2}')
-      echo "Commit rejeitado: padrão '$id' (superficie=$superficie) bate com este commit." >&2
-      exit 1
-    fi
-  done < <(padroes_bloco)
-}
-
-# Trailer proibido (ex.: Co-Authored-By) -- superficie=commit-mensagem,
-# texto inteiro da mensagem.
-checar_padroes_proibidos "$MSG" "commit-mensagem"
-
-# Prefixo tipo "docs:"/"fix:" e caminho de arquivo antes de
-# dois-pontos -- superficie=commit-titulo, subsuperfície que só existe
-# neste runtime nativo (antes-da-acao.sh, seção 3, do lado da
-# ferramenta de IA, já cobre o conteúdo equivalente via commit-mensagem,
-# texto inteiro do comando -m/heredoc).
-checar_padroes_proibidos "$TITLE" "commit-titulo"
-
-# Commit de merge (título "Merge branch..."/"Merge pull request #N
-# from...") tem corpo gerado pelo git/GitHub -- ex.: o título do PR
-# repetido em texto corrido, sem bullet nenhum. Não é texto escrito à
-# mão seguindo a convenção do projeto, então a checagem de bullet
-# points não se aplica. Achado ao rodar este script contra o
-# histórico real (git log): sem esta isenção, 7 dos 30 commits mais
-# recentes -- todos "Merge pull request #N..." -- seriam rejeitados.
-# Detecção de formato de título de merge é universal do git, não
-# convenção de projeto -- fica hardcoded aqui, mesmo nível de
-# has_emoji. Isenção vale só pra checagem de bullets abaixo -- as três
-# declarações de peça 5 acima já rodaram incondicionalmente, mesmo em
-# commit de merge.
-if echo "$TITLE" | grep -Eq '^Merge (branch|pull request)\b'; then
-  exit 0
+# Forma do corpo, linha a linha (padrao_checar_linhas, peça 5) -- não
+# vale pra commit de mesclagem (título "Merge branch..."/"Merge pull
+# request #N from..."): o corpo dele é gerado pelo git ou pelo GitHub
+# (ex.: o título do PR repetido em texto corrido), não escrito à mão
+# seguindo a convenção do projeto. Achado ao rodar este vigia contra um
+# histórico real: sem esta isenção, todo "Merge pull request #N..." era
+# rejeitado. As superfícies acima valem também na mesclagem.
+if ! printf '%s\n' "$TITULO" | grep -Eq '^Merge (branch|pull request)\b'; then
+  while IFS= read -r ID_CORPO; do
+    [[ -z "$ID_CORPO" ]] && continue
+    LINHA_CORPO=$(padrao_checar_linhas "$ID_CORPO" "$CORPO")
+    [[ -n "$LINHA_CORPO" ]] && rejeitar "$ID_CORPO" "commit-corpo-linha" "$LINHA_CORPO"
+  done < <(padrao_ids_por_superficie "commit-corpo-linha")
 fi
 
-# Corpo da mensagem, linha a linha (superficie=commit-corpo-linha) --
-# forma do corpo (lista de itens, por exemplo) é sempre declaração do
-# projeto: tipo=proibido com valor= sobre cada linha não vazia, e ate=
-# opcional (a partir da primeira linha que bate com ate=, para de
-# checar -- ex.: um fecho aceito no fim da mensagem). Nenhuma forma de
-# corpo fixa aqui.
-BODY=$(tail -n +3 "$MSG_FILE" | grep -v '^#')
-if [[ -n "$BODY" ]]; then
-  while IFS= read -r linha_padrao; do
-    [[ -z "$linha_padrao" ]] && continue
-    [[ "$linha_padrao" == padrao:* ]] || continue
-    [[ "$(campo_valor "$linha_padrao" "tipo")" == "proibido" ]] || continue
-    superficie_contem "$(campo_valor "$linha_padrao" "superficie")" "commit-corpo-linha" || continue
-    valor=$(campo_valor "$linha_padrao" "valor")
-    [[ -n "$valor" ]] || continue
-    ate=$(campo_valor "$linha_padrao" "ate")
-    id=$(echo "$linha_padrao" | awk '{print $2}')
-    while IFS= read -r line; do
-      [[ -z "$line" ]] && continue
-      if [[ -n "$ate" ]] && echo "$line" | grep -Eq -- "$ate"; then
-        break
-      fi
-      if echo "$line" | grep -Eq -- "$valor"; then
-        echo "Commit rejeitado: padrão '$id' (superficie=commit-corpo-linha) bate com a linha: \"$line\"." >&2
-        exit 1
-      fi
-    done <<< "$BODY"
-  done < <(padroes_bloco)
+# Julgamento do commit (peça 13), depois dos padrões. Só com pergunta de
+# julgamento declarada pro momento commit e com o comando do juiz
+# declarado (linha "juiz:", peça 12); sem um dos dois, nada muda. O
+# commit que termina uma mesclagem não é julgado (mesclagem_em_andamento,
+# peça 8): a mensagem dele é a da mesclagem, e do lado da IA o juiz
+# também só julga commit.
+# O comando roda na pasta de trabalho, com o ambiente que o git deu a
+# este vigia -- inclusive GIT_INDEX_FILE: "git diff --cached" mostra ao
+# juiz o que vai mesmo pro commit (commit -a, commit de um caminho) --,
+# mais CONFORMIDADE_PROJETO e CONFORMIDADE_ASSISTENTE: os ganchos que a
+# ferramenta aberta pelo comando rodar tratam quem age como o juiz, nunca
+# como a sessão principal (assistente_pela_variavel, lib/common.sh).
+# A mensagem entregue é SEM_COMENTARIO: o que o git grava num commit com
+# editor -- o modelo comentado que o git põe no editor não é mensagem de
+# ninguém, e chega aqui no mesmo arquivo. Limite: o mesmo de título e
+# corpo (linha que começa com o caractere de comentário, num commit sem
+# editor, fica de fora).
+# Falha fechada: sem jq, ou com comando que não existe, que termina com
+# erro ou que não responde nada, o commit é barrado. E o juiz só lê: se a
+# mensagem ou os arquivos do commit mudam enquanto ele julga
+# (retrato_do_commit), o commit é barrado -- o git relê a mensagem depois
+# deste vigia e grava o índice que estiver lá, então qualquer comando
+# rodado pelo juiz que mexa num dos dois (um git commit, um git add)
+# mudaria o commit sem ninguém ver.
+retrato_do_commit() { { cat "$1"; git ls-files --stage 2>/dev/null; } | git hash-object --stdin; }
+
+chamada_carregar
+JUIZ=$(chamada_juiz)
+MOMENTO_JUIZ="commit"
+if [[ -n "$JUIZ" && -n "$(julgamentos_para "$MOMENTO_JUIZ")" ]] && ! mesclagem_em_andamento "$AQUI"; then
+  # Commit feito de dentro de um assistente do módulo (a variável que o
+  # módulo põe ao chamá-lo): nenhum deles faz commit, e o git aceita
+  # commit dentro deste vigia -- o julgamento chamaria o juiz de novo, em
+  # laço.
+  if [[ -n "${CONFORMIDADE_ASSISTENTE:-}" ]]; then
+    echo "Commit rejeitado: commit feito de dentro de um assistente do módulo de conformidade (variável CONFORMIDADE_ASSISTENTE=$CONFORMIDADE_ASSISTENTE) -- nenhum assistente do módulo faz commit, e o julgamento do commit chamaria o juiz de novo. Exceção só a pessoa que conduz o trabalho decide, nunca a IA." >&2
+    exit 1
+  fi
+  if ! command -v jq >/dev/null 2>&1; then
+    echo "Commit rejeitado: o julgamento do commit, declarado no arquivo de instruções do projeto, precisa do jq, que não está instalado (ver COMO-USAR.md, Pré-requisito). Instale o jq e refaça o commit; exceção só a pessoa que conduz o trabalho decide, nunca a IA." >&2
+    exit 1
+  fi
+  DADOS_JUIZ=$(jq -cn --arg momento "$MOMENTO_JUIZ" --arg mensagem "$SEM_COMENTARIO" '{origem: "vigia-do-git", momento: $momento, mensagem: $mensagem}')
+  RETRATO_ANTES=$(retrato_do_commit "$1")
+  RESPOSTA_JUIZ=$(cd "$AQUI" && printf '%s <dados>%s</dados>\n' "$(juiz_chamada "$MOMENTO_JUIZ")" "$DADOS_JUIZ" \
+    | CONFORMIDADE_PROJETO="$HOST_PROJECT_DIR" CONFORMIDADE_ASSISTENTE="$JUIZ_ASSISTENTE" bash -c "$JUIZ")
+  CODIGO_JUIZ=$?
+  if [[ "$(retrato_do_commit "$1")" != "$RETRATO_ANTES" ]]; then
+    echo "Commit rejeitado: a mensagem ou os arquivos do commit mudaram enquanto o juiz do módulo julgava (comando da linha 'juiz:' do bloco 'chamada', no arquivo de declaração do projeto) -- o juiz só lê, e o commit não grava o que ninguém conferiu. Confira o que o comando do juiz faz e refaça o commit; exceção só a pessoa que conduz o trabalho decide, nunca a IA." >&2
+    exit 1
+  fi
+  if [[ $CODIGO_JUIZ -ne 0 || -z "${RESPOSTA_JUIZ//[[:space:]]/}" ]]; then
+    if [[ $CODIGO_JUIZ -eq 127 ]]; then
+      FALHA_JUIZ="não foi encontrado (código 127)"
+    elif [[ $CODIGO_JUIZ -ne 0 ]]; then
+      FALHA_JUIZ="terminou com erro (código $CODIGO_JUIZ)"
+    else
+      FALHA_JUIZ="não respondeu nada"
+    fi
+    echo "Commit rejeitado: o juiz do módulo não respondeu ao julgamento do commit -- o comando '$JUIZ' $FALHA_JUIZ. O comando que roda o juiz é o da linha 'juiz:' do bloco 'chamada' no arquivo de declaração do projeto ($(instructions_file_relpath)): confira-o e refaça o commit. Exceção só a pessoa que conduz o trabalho decide, nunca a IA." >&2
+    exit 1
+  fi
+  if ! julgamento_aprovado "$RESPOSTA_JUIZ"; then
+    printf '%s\n%s\n' \
+      "Commit rejeitado pelo julgamento do commit (perguntas do momento commit, declaradas no arquivo de instruções do projeto): o juiz do módulo não aprovou. Motivo: $(julgamento_motivo "$RESPOSTA_JUIZ")" \
+      "Corrija o que o motivo aponta e refaça o commit; exceção só a pessoa que conduz o trabalho decide, nunca a IA." >&2
+    exit 1
+  fi
 fi
 
 exit 0

@@ -151,7 +151,8 @@ exata de `confirmacao=` numa mensagem.
 Serve pra: proteger as branches compartilhadas do seu projeto (por
 exemplo, a que recebe todo o trabalho novo, e a que vai pra produção)
 contra reescrita de histórico ou commit direto, sem passar por
-revisão.
+revisão. Vale também pra commit feito direto no terminal, sem IA. O
+primeiro commit de um projeto novo, ainda sem nenhum, passa.
 
 ```
 <!-- conformidade-branches-protegidas-inicio -->
@@ -183,9 +184,11 @@ arquivo lá na regra 2, acima.)
 
 ### 10. "Todo trabalho acontece numa pasta de trabalho separada"
 
-Serve pra: dizer onde as pastas de trabalho nascem, impedir que alguém
-escreva direto na pasta principal do projeto, e rodar um comando de
-limpeza antes de apagar uma pasta de trabalho. Nada precisa ser
+Serve pra: dizer onde as pastas de trabalho nascem, impedir que a IA
+escreva arquivo do projeto fora da pasta de trabalho em que está --
+nem na pasta principal, nem noutra pasta de trabalho, nem por comando
+no terminal; arquivo fora do projeto não conta --, e rodar um comando
+de limpeza antes de apagar uma pasta de trabalho. Nada precisa ser
 copiado pra dentro de cada pasta de trabalho: a ferramenta lê as suas
 regras sempre da pasta principal.
 
@@ -215,7 +218,10 @@ lembrete: pos-merge texto="Atualize a pasta principal com git pull."
 Serve pra: barrar uma edição, um commit ou uma resposta quando a
 resposta a uma pergunta sua for "sim" -- por exemplo, tom pessoal num
 documento. Quem responde é uma IA seguindo o juiz da ferramenta
-(ligado como diz o [MANUAL.md](MANUAL.md)); a pergunta é sua.
+(ligado como diz o [MANUAL.md](MANUAL.md)); a pergunta é sua. Pras
+perguntas do commit, o próprio git chama o juiz em todo commit, com ou
+sem IA, quando o seu documento de regras diz qual comando roda o juiz
+(`juiz:`).
 
 ```
 <!-- conformidade-julgamentos-inicio -->

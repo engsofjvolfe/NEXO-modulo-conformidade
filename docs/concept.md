@@ -4,8 +4,8 @@
 |---|---|
 | Módulo | Conformidade |
 | Documento | Concept |
-| Versão | 0.14.0 |
-| Data | 27-12-2026 |
+| Versão | 0.15.0 |
+| Data | 28-12-2026 |
 | Licença | Todos os direitos reservados — ver [LICENSE](../LICENSE) |
 
 > Descreve o desenho pretendido do módulo — o que ele deve ser e como
@@ -80,9 +80,12 @@ terminal, e o resto é recusado (peça 15 -- ver
 o arquivo de regras, a ligação no git e o que o projeto declarar
 protegido (peça 16) -- nem pula as conferências do git (ver
 [decisions/0075](<../decisions/0075-regras-protegidas-e-conferencias-do-git.md>)); regra sobre o próprio histórico do git (branch
-protegida, formato de commit) fica garantida em camada que nem
-depende de ferramenta de IA nenhuma estar rodando (vigias nativos do
-git). Revisão de PR por julgamento
+protegida, commit direto, formato de commit) fica garantida em camada
+que nem depende de ferramenta de IA nenhuma estar rodando (vigias
+nativos do git), e as perguntas de julgamento do commit também: o vigia
+do git chama o juiz pelo comando que o projeto declara (`juiz:`, peça
+12), sem saber que ferramenta ele abre -- ver
+[decisions/0080](<../decisions/0080-vigia-do-git-julga-o-commit-pelo-comando-do-juiz.md>). Revisão de PR por julgamento
 (completude, coerência do conjunto, qualidade de teste, valor fixo no
 código) é um caso desse tipo -- assistentes próprios, chamados
 manualmente, um por assunto (ver
@@ -184,8 +187,9 @@ nunca conta como da sessão principal -- ver
 assistente do módulo só faz o que a lista `pode:` do arquivo dele
 declara, e o resto é barrado -- ver
 [decisions/0072](<../decisions/0072-assistente-do-modulo-so-faz-o-que-declara.md>);
-nenhum gancho lê a conversa inteira, nem chama assistente a mando de
-script.
+nenhum gancho lê a conversa inteira; o único assistente chamado por
+script é o juiz do commit, pelo vigia do git, só com a mensagem e o que
+vai pro commit, reconhecido pela variável `CONFORMIDADE_ASSISTENTE`.
 Motivo completo da forma atual:
 [decisions/0060](<../decisions/0060-unificacao-das-duas-versoes-paralelas-do-modulo.md>).
 
@@ -237,3 +241,4 @@ completo: [decisions/0054](<../decisions/0054-mitigacao-da-lacuna-entre-portao-d
 | 0.12.0 | 21-12-2026 | Escopo: o projeto chama o módulo na pasta dele, nada copiado, e o módulo não conhece ferramenta de IA nenhuma -- o projeto declara como a ferramenta dele entrega cada dado e recebe cada aviso (peça 12, `chamada`), e só chama os ganchos no próprio arquivo dele; todo gancho é do módulo, inclusive o juiz das perguntas que o projeto declara (peça 13); declaração e estado ficam na pasta principal do repositório, nada em cada worktree. Limites reconhecidos: assistente só lendo passa pelas travas de leitura; a coerência do texto novo com a cadeia do fluxo é conferida a cada edição, nunca pela memória da IA. | Resolução de [decisions/0062](<../decisions/0062-reescrita-de-historico-reconhecida-so-no-pedaco-git-do-comando.md>) a [decisions/0069](<../decisions/0069-vigias-do-git-acham-a-biblioteca-pela-propria-pasta.md>) |
 | 0.13.0 | 21-12-2026 | Escopo: catorze peças -- gabaritos de texto (mensagem de commit, corpo de PR) guardados e declarados pelo projeto, sem nenhum gabarito nem caminho de gabarito dentro do módulo. | Resolução de [decisions/0070](<../decisions/0070-gabaritos-de-commit-e-de-pr-declarados-pelo-projeto.md>) |
 | 0.14.0 | 27-12-2026 | Limites reconhecidos: assistente do módulo só faz o que a lista `pode:` do arquivo dele declara; escopo: bloqueio que só a pessoa resolve para o trabalho até a mensagem seguinte, dezesseis peças com a lista de comandos permitidos no terminal e os caminhos protegidos; a IA nunca mexe nas próprias regras. | Resolução de [decisions/0072](<../decisions/0072-assistente-do-modulo-so-faz-o-que-declara.md>), [decisions/0074](<../decisions/0074-bloqueio-sem-resposta-e-comandos-permitidos.md>) e [decisions/0075](<../decisions/0075-regras-protegidas-e-conferencias-do-git.md>) |
+| 0.15.0 | 28-12-2026 | Escopo: o vigia do git cobre o commit direto em branch protegida e julga o commit pelo comando do juiz que o projeto declara; Limites reconhecidos: o único assistente chamado por script é o juiz do commit, pelo vigia do git. | Resolução de [decisions/0077](<../decisions/0077-commit-direto-barrado-tambem-pelo-vigia-do-git.md>) e [decisions/0080](<../decisions/0080-vigia-do-git-julga-o-commit-pelo-comando-do-juiz.md>) |
