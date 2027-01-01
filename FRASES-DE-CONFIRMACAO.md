@@ -6,7 +6,7 @@
 
 Guia rápido de todas as frases que destravam algum bloqueio automático
 deste módulo (`ganchos/`) — o que cada uma libera, e quando
-usar cada uma. Só duas frases são do próprio módulo; todas as outras
+usar cada uma. Só cinco frases são do próprio módulo; todas as outras
 são declaradas por cada projeto, no próprio arquivo de declaração.
 
 Sempre digitadas por você, na sua mensagem, nunca pela IA — nenhuma
@@ -19,6 +19,10 @@ bloqueio volta a valer normalmente, sem ficar "pendurado" de uma
 mensagem pra outra. `AUTORIZO-TRAVA` é ainda mais estreita: libera só
 a trava que acabou de barrar uma ação, só naquela ação, uma vez (ver
 [decisions/0073](<decisions/0073-liberacao-presa-a-trava-e-a-uma-acao.md>)).
+As três do fluxograma (peça 17) são reconhecidas pelo script dele:
+`AUTORIZO-FLUXO` libera uma ação que ele barrou, uma vez; as outras duas
+decidem sobre a caixa inteira, que fica pulada ou confirmada até reabrir,
+quando muda o que é dela ou de uma caixa anterior.
 Depois de uma trava que só a pessoa resolve, nenhuma ação passa até a
 sua próxima mensagem, com a frase ou sem ela (ver
 [decisions/0074](<decisions/0074-bloqueio-sem-resposta-e-comandos-permitidos.md>)).
@@ -58,6 +62,9 @@ frase própria, listada abaixo, resolve esses dois pontos.
 | `AUTORIZO-SOBRESCREVER-BRANCH-PROTEGIDA: <motivo real>` | `ganchos/antes-da-acao.sh`, seção 3b — reescrever ou apagar a história de uma branch declarada protegida, estando nela ou nomeando-a (`rebase`, `commit --amend`, `reset` que leva a branch a outro commit, `push` forçado ou que apaga, `branch -f`/`-D`/`-M`, `update-ref`, `checkout -B` -- lista completa na peça 8 de `COMO-USAR.md`), ou `git commit` direto nela; e o vigia do git `scripts/hooks/pre-commit`, no commit direto. | Libera só esses dois pontos, só pra essa tentativa — nunca libera o resto do gancho nem qualquer outra trava. No vigia do git, só o commit direto que a IA foi fazer naquela sessão, uma vez; commit direto feito fora da IA continua barrado. |
 | Frase declarada em `frase-sobrescrever:` (peça 8) | Mesmo ponto da linha acima. | Mesmo efeito da frase acima — sinônimo escolhido pelo projeto. |
 | Frase declarada em `confirmacao=` de cada `portao:` (peça 7) | Quando o portão daquele projeto dispara (pergunta declarada em `pergunta=`). | Confirma só aquele portão, só pra essa mensagem. |
+| `AUTORIZO-PULAR-CAIXA: <caixa>` | Quando a IA, barrada pelo fluxograma (peça 17), para e explica por que acha que uma caixa atual não se aplica. | Pula só essa caixa, só se ela é atual, até ela reabrir. Frase pra outra caixa não vale, e a IA recebe o aviso. |
+| `CONFIRMO-CAIXA: <caixa>` | Quando uma caixa atual do fluxograma pede a confirmação da pessoa (caixa com `pergunta=`, o texto que a IA pergunta). | Confirma só essa caixa, só se ela é atual, até ela reabrir. |
+| `AUTORIZO-FLUXO: <motivo real>` | Depois de o fluxograma barrar uma ação -- de uma caixa adiante ou fora do fluxo. | Só a última ação que o fluxograma barrou, uma vez; as caixas ficam como estão. |
 
 ## Controle de versão
 
@@ -70,3 +77,4 @@ frase própria, listada abaixo, resolve esses dois pontos.
 | 0.5.0 | 27-12-2026 | `AUTORIZO-TRAVA` libera só a trava que barrou, só naquela ação, uma vez; depois de trava que só a pessoa resolve, nenhuma ação passa até a mensagem seguinte. | Resolução de [decisions/0073](<decisions/0073-liberacao-presa-a-trava-e-a-uma-acao.md>) e [decisions/0074](<decisions/0074-bloqueio-sem-resposta-e-comandos-permitidos.md>) |
 | 0.6.0 | 28-12-2026 | A frase de sobrescrever branch protegida libera também, no vigia do git, o commit direto que a IA foi fazer naquela sessão, uma vez; nenhuma frase vale numa sessão de assistente do módulo. | Resolução de [decisions/0077](<decisions/0077-commit-direto-barrado-tambem-pelo-vigia-do-git.md>) e [decisions/0080](<decisions/0080-vigia-do-git-julga-o-commit-pelo-comando-do-juiz.md>) |
 | 0.7.0 | 31-12-2026 | A frase de sobrescrever branch protegida passa a valer também pras outras formas de reescrever ou apagar a história dela, inclusive nomeando-a de outra branch; toda frase só vale se a mensagem é mesmo da pessoa, e o projeto desliga na ferramenta o que gera mensagem automática. | Resolução de [decisions/0081](<decisions/0081-comando-do-git-e-do-gh-lido-como-eles-leem.md>) |
+| 0.8.0 | 01-01-2027 | Três frases novas do módulo, do fluxograma (peça 17): `AUTORIZO-PULAR-CAIXA` e `CONFIRMO-CAIXA`, valendo pra uma caixa atual até ela reabrir, e `AUTORIZO-FLUXO`, pra uma ação barrada pelo fluxograma. | Resolução de [decisions/0091](<decisions/0091-fluxograma-conduz-a-ia-caixa-a-caixa.md>) |

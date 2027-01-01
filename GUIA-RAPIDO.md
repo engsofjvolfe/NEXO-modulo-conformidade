@@ -229,6 +229,41 @@ julgamento: tom-pessoal momento=edicao exceto-caminho="*rascunho.md" pergunta="O
 <!-- conformidade-julgamentos-fim -->
 ```
 
+### 13. "Siga este fluxograma, uma caixa de cada vez"
+
+Serve pra: fazer a IA seguir o fluxograma do seu projeto do começo ao
+fim. Você escreve as caixas na ordem, e em cada uma diz o que a IA pode
+fazer ali e o que precisa acontecer pra ela valer como cumprida. Uma
+caixa pode dizer de quais outras ela depende (`depois=`), pra ramos que
+correm juntos e depois se juntam. A IA faz o que as caixas já alcançadas
+permitem; o resto é
+barrado antes de acontecer, e espera você. Se ela acha que uma caixa não
+se aplica, ela para e explica o motivo, e você decide: pra pular, escreva
+`AUTORIZO-PULAR-CAIXA: <nome da caixa>`. Se ela volta a mexer no que era
+de uma caixa que já tinha passado, essa caixa e as seguintes voltam a
+valer. E cada resultado aparece na resposta da IA, pra você ver.
+
+Esta regra tem script próprio, que você liga à sua IA em cada momento,
+como mostra a
+[peça 17 do COMO-USAR.md](<COMO-USAR.md#peça-17--fluxograma-caixa-a-caixa>),
+e um bloco próprio no seu documento de regras. As caixas:
+
+```
+caixa: desenho faz=ler:**,escrever:docs/desenho.md cumprida=mudou:docs/desenho.md
+caixa: codigo faz=escrever:src/**,rodar:"make teste" cumprida=mudou:src/**,rodou:"make teste"
+caixa: teste-a-mao pergunta="Você testou à mão e funcionou?"
+caixa: commit faz=rodar:"git add ...",commit cumprida=limpo
+```
+
+Na caixa `teste-a-mao`, você confirma escrevendo `CONFIRMO-CAIXA:
+teste-a-mao`. Pra deixar passar uma ação que o fluxograma barrou, uma vez,
+escreva `AUTORIZO-FLUXO: <motivo>`. O que dá pra pôr em `faz=` e em
+`cumprida=`, o script mostra: `fluxograma.sh vocabulario`. E
+`fluxograma.sh estado` mostra o fluxograma inteiro, caixa por caixa.
+
+A caixa confere um fato: o arquivo mudou, o comando rodou, você
+confirmou.
+
 ## E se eu não quiser configurar nada disso?
 
 Sem problema — fora o bloco `chamada` do [MANUAL.md](MANUAL.md) (sem
