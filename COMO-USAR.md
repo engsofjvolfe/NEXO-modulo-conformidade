@@ -180,9 +180,9 @@ Pra isso, o projeto:
 A lista do que roda no terminal (peça 15) continua valendo como trava antes
 da ação: o que não está nela não roda.
 
-## Dezesseis peças genéricas de convenção de projeto
+## Peças genéricas de convenção de projeto
 
-Além do que a seção anterior cobre, o módulo oferece dezesseis peças
+Além do que a seção anterior cobre, o módulo oferece peças
 genéricas -- nenhuma delas conhece nome de pasta, nome de documento,
 quantidade ou ordem de artefato, frase proibida, ou exemplo de projeto
 algum. Toda declaração mora dentro do arquivo de declaração do projeto
@@ -698,6 +698,194 @@ protegido: <caminho>
   qualquer jeito, o trabalho para até a pessoa responder (ver
   [decisions/0090](<decisions/0090-o-que-muda-de-verdade-conferido-pelo-efeito.md>)).
 - Ver [decisions/0075](<decisions/0075-regras-protegidas-e-conferencias-do-git.md>).
+
+### Peça 17 — fluxograma, caixa a caixa
+
+O fluxograma do projeto, uma caixa por linha, em fila ou em ramos. A IA
+só faz o que as caixas já alcançadas declaram; todo o resto é barrado antes de acontecer, e só a pessoa libera.
+Pular uma caixa é da pessoa, e a pessoa vê o resultado de cada portão. O
+projeto liga o script da peça à ferramenta de IA. Ver [decisions/0091](<decisions/0091-fluxograma-conduz-a-ia-caixa-a-caixa.md>).
+
+**Como ligar.** No arquivo que configura a ferramenta de IA do projeto,
+em cada momento, rode o script da peça com a entrada da ferramenta na
+entrada padrão e o arquivo de regras na variável `FLUXOGRAMA_REGRAS`:
+
+```
+FLUXOGRAMA_REGRAS="/caminho/do/arquivo-de-regras.md" bash /caminho/do/modulo/fluxograma/fluxograma.sh <momento>
+```
+
+| Momento da ferramenta | `<momento>` |
+|---|---|
+| Antes de cada ação da IA | `antes-da-acao` |
+| Depois de cada ação da IA | `depois-da-acao` |
+| A pessoa mandou uma mensagem | `mensagem-da-pessoa` |
+| Fim de cada resposta | `fim-da-resposta` |
+| Conversa resumida pela ferramenta | `conversa-resumida` |
+| Linha de status | `linha-de-status` |
+
+Código de saída 2 é ação (ou resposta) barrada, com o motivo na saída de
+erro; aviso pra IA sai na saída padrão. Pra consultar, de dentro da pasta
+de trabalho: `fluxograma.sh estado` (o fluxograma da branch, uma linha por
+caixa -- `<n>. <caixa> -- <aberta|atual|cumprida|pulada>`, com a hora e a
+prova --, e o histórico; só lê) e `fluxograma.sh vocabulario` (as ações e
+verificações que dá pra usar, cada uma com o alvo que pede).
+
+**O bloco**, no arquivo de regras:
+
+```
+<!-- conformidade-fluxograma-inicio -->
+estado: <pasta, relativa à pasta principal do repositório do arquivo de regras>
+campo: <dado> <expressão jq que acha o dado na entrada da ferramenta>
+acao: <tipo> <nome da ação na ferramenta>[ <outro nome>...]
+saida: <momento> <expressão jq que monta o aviso, usando $texto>
+caixa: <id> [faz=<ação>[:<alvo>][,...]] [cumprida=<verificação>[:<alvo>][,...]] [pergunta="<texto>"] [depois=<caixa>[,...]]
+<!-- conformidade-fluxograma-fim -->
+```
+
+- `estado:` -- obrigatória: onde a peça guarda o progresso de cada branch
+  e o que cada sessão leu. Escrever ali ou no arquivo de regras é barrado
+  sempre, e espera a pessoa.
+- `campo:` -- dados: `sessao`, `acao` (nome da ação), `assistente`
+  (preenchido só quando quem age é um assistente; a resposta dele não
+  precisa das linhas do fluxograma), `pasta-atual`, `arquivo`,
+  `leitura-inicio` e `leitura-limite` (leitura de um pedaço),
+  `busca-pasta`, `comando`, `codigo-de-saida`, `mensagem-da-pessoa`,
+  `ultima-resposta`. Dado não declarado chega vazio; `rodou` usa o
+  `codigo-de-saida`. A mensagem da pessoa é a que `mensagem-da-pessoa`
+  devolve: a expressão pode escolher pela origem que a ferramenta informa
+  (`select(.<origem> == "<da pessoa>") | .<texto>`); sem mensagem, nada
+  muda -- nem a espera acaba, nem frase vale.
+- `acao:` -- tipos: `ler`, `buscar`, `listar`, `escrever` (arquivo
+  inteiro), `editar` (trecho), `terminal`. Ação sem tipo declarado só é
+  reconhecida pelo nome (ação `acao`).
+- `saida:` -- momentos com aviso: `depois-da-acao`, `mensagem-da-pessoa`,
+  `conversa-resumida`. Sem formato, o aviso sai como texto puro.
+- Ligada sem `FLUXOGRAMA_REGRAS`, sem o arquivo, sem `estado:` ou sem os
+  campos `acao`, `mensagem-da-pessoa` e `ultima-resposta`, a peça barra
+  toda ação, dizendo o que falta. Sem nenhuma `caixa:`, toda ação passa.
+- `<id>` -- nome da caixa, único no bloco: é o nome que aparece pra pessoa
+  e nas frases. Toda caixa tem `cumprida=`, `pergunta=` ou os dois.
+- `depois=` -- de quais caixas, declaradas antes dela, a caixa depende;
+  sem `depois=`, da caixa anterior; com `depois=` vazio, de nenhuma. Duas
+  caixas que dependem da mesma formam ramos; uma caixa que depende das
+  duas junta os ramos.
+- **Alvos** -- caminho relativo à raiz da pasta de trabalho, com `*` (um
+  nível) e `**` (qualquer profundidade); comando entre aspas, numa forma
+  palavra por palavra, com `*` valendo uma palavra e `...` no fim valendo
+  qualquer resto.
+- **Vocabulário** -- cada ação e cada verificação é uma unidade da peça,
+  descrita no próprio comentário; a lista, sempre atual, sai de
+  `fluxograma.sh vocabulario`. Uma unidade nova entra como um arquivo a
+  mais: a ação diz o que julga antes de rodar e o que observa depois
+  (arquivos, commits, PRs), e a verificação, se vale.
+- `faz=` -- o que a IA pode fazer nesta caixa e nas que dependem dela. Num
+  comando composto, cada pedaço precisa estar declarado; comando com
+  substituição de comando, subshell, here-document, variável antes do
+  programa, palavra reservada do shell no começo ou programa escrito com
+  expansão conta como não reconhecido. Antes de cada ação:
+  - declarada numa caixa já alcançada: passa;
+  - declarada só numa caixa ainda não alcançada: barrada, com as caixas
+    atuais e o que falta em cada uma; a IA faz o que falta, ou, se acha
+    que uma caixa não se aplica, para e explica o motivo à pessoa; quando
+    o que falta em cada caixa atual é só a confirmação da pessoa, nenhuma
+    ação passa até a mensagem dela;
+  - declarada em caixa nenhuma: fora do fluxo, e nenhuma ação passa até a
+    mensagem da pessoa.
+
+  As consultas da peça passam sempre: o script (pelo arquivo real, mesmo
+  por atalho) seguido de `estado` ou `vocabulario`, ou o interpretador que
+  roda a peça antes dele.
+- **Depois de cada ação e no fim de cada resposta** -- a peça compara o
+  projeto com o da última conferência: mudança que nenhuma caixa já
+  alcançada permite (um arquivo escrito por um programa que rodou, um
+  commit, um PR) para o trabalho até a pessoa responder, contada uma vez.
+- `cumprida=` -- verificações, todas valendo. Cada verificação recebe o
+  alvo e o momento em que a caixa ficou atual; a de algo que acontece (um
+  comando que rodou) conta o que aconteceu enquanto a caixa é atual.
+- `pergunta=` -- a caixa pede a confirmação da pessoa, com
+  `CONFIRMO-CAIXA:`, enquanto ela é atual; o texto é o que a IA pergunta à
+  pessoa.
+- **Caixas atuais** -- cada caixa aberta cujas caixas de que depende estão
+  resolvidas (cumpridas ou puladas). A
+  passagem é conferida antes e depois de cada ação, a cada mensagem da
+  pessoa e no fim de cada resposta, caixa por caixa a partir da atual, e
+  fica registrada com a hora e a prova.
+- **Voltar atrás** -- mudança no que é de caixas já alcançadas: se uma delas
+  é atual, conta pra ela, e nada reabre; senão, a mais adiantada delas (a
+  que nenhuma outra da lista depende) e todas as que dependem dela voltam a
+  abertas: o que continua valendo passa de novo sozinho, e o resto --
+  comando, confirmação, pulo -- é pedido de novo. Leitura nunca reabre.
+- **Progresso** -- pela branch da pasta de trabalho; continua depois de um
+  resumo da conversa e numa sessão nova. O ponto de partida é o commit em
+  que o fluxograma viu a branch pela primeira vez; com a história da branch
+  reescrita sem esse commit, ou com outras caixas ou outra ordem
+  declaradas, o fluxograma recomeça.
+- **Frases da pessoa**, na mensagem do momento `mensagem-da-pessoa`:
+  `AUTORIZO-PULAR-CAIXA: <caixa>` pula uma caixa atual;
+  `CONFIRMO-CAIXA: <caixa>` confirma uma caixa atual;
+  `AUTORIZO-FLUXO: <motivo>` libera a última ação que a peça barrou -- a
+  mesma ação: o mesmo nome de ação, arquivo e comando --, uma vez, e as
+  caixas ficam como estão; o motivo precisa ter conteúdo de verdade (não
+  vazio, não reticências, não o texto de exemplo `<motivo>`). Frase pra
+  uma caixa que não é atual vira aviso pra IA contar à pessoa.
+- **O que a pessoa vê** -- toda resposta em que uma caixa mudou de estado,
+  ou uma ação foi barrada, traz as linhas que a peça dá, literais:
+  `Fluxograma -- <caixa>: <resultado> (<prova ou o que falta>)`, com
+  resultado `cumprida`, `pulada pela pessoa`, `reaberta` ou `barrou`, e
+  `Fluxograma -- fora do fluxo: <ação> (barrou)`. Sem elas, a resposta é
+  barrada no fim, e a IA as escreve; a linha que já apareceu numa resposta
+  barrada desta vez conta como mostrada. `fluxograma.sh estado`
+  mostra o fluxograma inteiro; `fluxograma.sh linha-de-status`, as caixas
+  atuais.
+- **O que a IA recebe** -- aviso das caixas atuais, do que falta em cada
+  uma e do que elas podem fazer, a cada mensagem da pessoa, depois do resumo da conversa e
+  depois de cada ação que mudou a posição.
+- Cada verificação confere um fato: um arquivo que mudou quase nada conta
+  como mudado.
+- Um programa que a caixa deixa rodar age com os poderes de quem roda a
+  ferramenta de IA; o que ele escreve fora do que as caixas alcançadas
+  permitem para o trabalho logo depois dele. Rodar a ferramenta isolada
+  (contêiner ou usuário do sistema à parte) é o que impede o programa de
+  mexer na pasta de estado da peça.
+
+Exemplo inventado -- desenho antes do código, testes rodando com sucesso,
+teste à mão confirmado pela pessoa, commit no fim:
+
+```
+<!-- conformidade-fluxograma-inicio -->
+estado: .fluxograma-estado
+campo: sessao .session_id
+campo: acao .action
+campo: pasta-atual .cwd
+campo: arquivo .input.path
+campo: comando .input.command
+campo: codigo-de-saida .result.exit_code
+campo: mensagem-da-pessoa .prompt
+campo: ultima-resposta .last_message
+acao: ler read_file
+acao: escrever write_file
+acao: terminal run_command
+caixa: desenho faz=ler:**,escrever:docs/desenho.md cumprida=mudou:docs/desenho.md
+caixa: codigo faz=escrever:src/**,rodar:"make teste" cumprida=mudou:src/**,rodou:"make teste"
+caixa: teste-a-mao pergunta="Você testou à mão e funcionou?"
+caixa: commit faz=rodar:"git add ...",commit cumprida=limpo
+<!-- conformidade-fluxograma-fim -->
+```
+
+Os nomes à direita de `campo:` e `acao:` são só exemplo: troque pelos que
+a documentação da ferramenta de IA usa. Aqui, ler qualquer arquivo vale
+desde a primeira caixa; escrever código antes de mudar o desenho é
+barrado; a caixa `codigo` só passa com os testes rodando com sucesso
+depois de entrar nela; o commit espera a pessoa confirmar o teste à mão;
+escrever qualquer arquivo que nenhuma caixa declara é barrado e espera a
+pessoa; e mexer no código depois disso reabre `codigo`, `teste-a-mao` e
+`commit`.
+
+Condição que marca o fim do trabalho da caixa evita reabertura à toa:
+`cumprida=mudou:src/**` sozinha passa no primeiro arquivo, e cada mudança
+seguinte reabre as caixas depois dela, pedindo de novo cada pulo e cada
+confirmação; com `rodou:"make teste"` junto, a caixa só passa quando o
+código está pronto pra ser testado.
 
 ## Prática recomendada, fora do que o módulo checa sozinho
 

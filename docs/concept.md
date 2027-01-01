@@ -4,8 +4,8 @@
 |---|---|
 | Módulo | Conformidade |
 | Documento | Concept |
-| Versão | 0.16.0 |
-| Data | 31-12-2026 |
+| Versão | 0.17.0 |
+| Data | 01-01-2027 |
 | Licença | Todos os direitos reservados — ver [LICENSE](../LICENSE) |
 
 > Descreve o desenho pretendido do módulo — o que ele deve ser e como
@@ -90,6 +90,15 @@ do git chama o juiz pelo comando que o projeto declara (`juiz:`, peça
 código) é um caso desse tipo -- assistentes próprios, chamados
 manualmente, um por assunto (ver
 [decisions/0020](<../decisions/0020-revisao-de-pr-por-assistentes-chamados-manualmente.md>)).
+Conduzir a IA pelo fluxograma que o projeto declara também é deste
+módulo (peça 17): em cada caixa, a IA faz o que as caixas já alcançadas
+declaram, e o resto é barrado antes, pra pessoa liberar; cada caixa passa
+com a condição dela cumprida; pular uma caixa é da pessoa; voltar atrás
+reabre a caixa e as seguintes; e o resultado de cada portão aparece na
+resposta da IA, onde a pessoa lê (ver
+[decisions/0091](<../decisions/0091-fluxograma-conduz-a-ia-caixa-a-caixa.md>)).
+A peça tem o próprio script, que o projeto liga à ferramenta de IA, e o
+próprio bloco no arquivo de regras.
 
 Fora do escopo: o conteúdo das regras em si — isso é sempre decisão de
 quem escreve o arquivo de instruções, nunca deste módulo; e os pontos sem
@@ -100,7 +109,7 @@ solução técnica possível, listados em
 conhece nome de pasta, nome de documento, quantidade ou ordem de
 artefato, frase proibida, ou exemplo de projeto algum — todo esse dado
 é sempre declarado pelo projeto hospedeiro, nunca escrito dentro deste
-módulo. Catorze peças genéricas cobrem qualquer convenção desse tipo:
+módulo. Peças genéricas cobrem qualquer convenção desse tipo:
 artefato com template de caminho e dependência; ponteiro-só-aponta;
 último-da-sequência de um escopo; padrão exigido ou proibido num
 recorte de texto; sincronia de estado entre dois artefatos; portão de
@@ -109,9 +118,11 @@ protegida, por papel; pendência resolvida que vira ponteiro; pasta de
 trabalho separada; lembretes; a chamada (como o projeto chama o
 módulo); julgamentos por IA; gabaritos de texto (mensagem de commit,
 corpo de PR), que o projeto guarda e declara, sem nenhum gabarito
-dentro do módulo; e a descoberta do próprio arquivo de declaração do projeto
-hospedeiro, sem adivinhar nome de arquivo. Cada
-peça nasce de um ponto que antes tinha o dado do projeto escrito
+dentro do módulo; a lista de comandos permitidos no terminal; os
+caminhos protegidos; o fluxograma, caixa a caixa; e a descoberta do
+próprio arquivo de declaração do projeto
+hospedeiro, sem adivinhar nome de arquivo. Cada uma das peças 1 a
+14 nasce de um ponto que antes tinha o dado do projeto escrito
 direto no código deste módulo — sintaxe completa, exemplos de uso e o
 mapeamento item a item com o código anterior em `COMO-USAR.md` e nas
 ADRs correspondentes (decisions/0039 a 0049, 0052 a 0054, 0061, 0070).
@@ -156,7 +167,7 @@ lê a declaração e onde guarda o estado.
 |---|---|
 | Cada gancho (que momento cobre, que peça de declaração aplica) | `ganchos/*.sh`, comentário no topo de cada arquivo |
 | Funções compartilhadas (leitura da entrada pelo mapa do projeto, `AUTORIZO-TRAVA`, normalização de caminho) | `ganchos/lib/common.sh` |
-| As treze peças de declaração do projeto hospedeiro | `ganchos/lib/convencao.sh` |
+| As peças de declaração do projeto hospedeiro | `ganchos/lib/convencao.sh` |
 | Qual gancho cobre qual momento, e como o projeto os liga | [`MANUAL.md`](<../MANUAL.md>) |
 | Vigias nativos do git (rodam pra qualquer commit, de qualquer ferramenta) | `scripts/hooks/*` |
 | Assistentes (juiz, revisão de PR, fiscal de meio de tarefa) | `assistentes/*.md` |
@@ -254,7 +265,9 @@ protegida, commit que não passou pelos vigias, o que a branch de integração
 recebeu, o que fica fora da pasta de tarefa, PR aberto
 ([decisions/0090](<../decisions/0090-o-que-muda-de-verdade-conferido-pelo-efeito.md>)).
 O que a garantia não evita é que a coisa aconteça: ela é vista depois, e só
-a pessoa decide se desfaz ou mantém.
+a pessoa decide se desfaz ou mantém. O mesmo vale pro que um comando
+declarado numa caixa do fluxograma (peça 17) escreve sozinho: não aparece no
+texto dele, só no que muda no projeto, depois.
 
 ## Controle de versão
 
@@ -276,3 +289,4 @@ a pessoa decide se desfaz ou mantém.
 | 0.14.0 | 27-12-2026 | Limites reconhecidos: assistente do módulo só faz o que a lista `pode:` do arquivo dele declara; escopo: bloqueio que só a pessoa resolve para o trabalho até a mensagem seguinte, dezesseis peças com a lista de comandos permitidos no terminal e os caminhos protegidos; a IA nunca mexe nas próprias regras. | Resolução de [decisions/0072](<../decisions/0072-assistente-do-modulo-so-faz-o-que-declara.md>), [decisions/0074](<../decisions/0074-bloqueio-sem-resposta-e-comandos-permitidos.md>) e [decisions/0075](<../decisions/0075-regras-protegidas-e-conferencias-do-git.md>) |
 | 0.15.0 | 28-12-2026 | Escopo: o vigia do git cobre o commit direto em branch protegida e julga o commit pelo comando do juiz que o projeto declara; Limites reconhecidos: o único assistente chamado por script é o juiz do commit, pelo vigia do git. | Resolução de [decisions/0077](<../decisions/0077-commit-direto-barrado-tambem-pelo-vigia-do-git.md>) e [decisions/0080](<../decisions/0080-vigia-do-git-julga-o-commit-pelo-comando-do-juiz.md>) |
 | 0.16.0 | 31-12-2026 | Limites reconhecidos: dois pontos novos -- saber se uma mensagem é mesmo da pessoa, e saber o que um comando de terminal faz pelo texto dele; a garantia vem dos vigias do git e do que mudou de verdade desde a última conferência. | Resolução de [decisions/0081](<../decisions/0081-comando-do-git-e-do-gh-lido-como-eles-leem.md>) a [decisions/0090](<../decisions/0090-o-que-muda-de-verdade-conferido-pelo-efeito.md>) |
+| 0.17.0 | 01-01-2027 | Escopo: peça nova -- o fluxograma do projeto conduz a IA caixa a caixa, barrando antes o que as caixas alcançadas não declaram, com pulo só pela pessoa, reabertura ao voltar atrás e o resultado de cada portão na resposta; peças sem contagem fixa; Limites reconhecidos: o que um comando declarado numa caixa escreve sozinho, visto pelo efeito depois. | Resolução de [decisions/0091](<../decisions/0091-fluxograma-conduz-a-ia-caixa-a-caixa.md>) |

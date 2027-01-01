@@ -4,8 +4,8 @@
 |---|---|
 | Módulo | Conformidade |
 | Documento | Handoff |
-| Versão | 0.41.0 |
-| Data | 31-12-2026 |
+| Versão | 0.42.0 |
+| Data | 01-01-2027 |
 | Licença | Todos os direitos reservados — ver [LICENSE](../LICENSE) |
 
 > Resumo curto de "onde este módulo está" e "o que fazer a seguir" nele.
@@ -19,7 +19,7 @@
 
 ## Índice
 - [Estado atual](#estado-atual)
-- [Próximo passo](#proximo-passo)
+- [Próximo passo](#próximo-passo)
 - [Controle de versão](#controle-de-versão)
 
 ## Estado atual
@@ -345,6 +345,8 @@
   o conteúdo do commit é conferido pelo vigia do git, em todo commit.
 - [decisions/0090-o-que-muda-de-verdade-conferido-pelo-efeito.md](<../decisions/0090-o-que-muda-de-verdade-conferido-pelo-efeito.md>) —
   o que muda de verdade é conferido pelo efeito, desde a última conferência.
+- [decisions/0091-fluxograma-conduz-a-ia-caixa-a-caixa.md](<../decisions/0091-fluxograma-conduz-a-ia-caixa-a-caixa.md>) —
+  o fluxograma do projeto conduz a IA caixa a caixa.
 - [MANUAL.md](<../MANUAL.md>) — passo a passo curto pra ligar o
   módulo a qualquer projeto e qualquer ferramenta de IA.
 - [findings.md](findings.md) — achados confirmados até agora.
@@ -412,3 +414,4 @@ controle de versão; ver
 | 0.39.0 | 27-12-2026 | Acrescentados ponteiros para decisions/0072, 0073, 0074 e 0075. | Resolução de [decisions/0072](<../decisions/0072-assistente-do-modulo-so-faz-o-que-declara.md>), [decisions/0073](<../decisions/0073-liberacao-presa-a-trava-e-a-uma-acao.md>), [decisions/0074](<../decisions/0074-bloqueio-sem-resposta-e-comandos-permitidos.md>) e [decisions/0075](<../decisions/0075-regras-protegidas-e-conferencias-do-git.md>) |
 | 0.40.0 | 28-12-2026 | Acrescentados ponteiros para decisions/0076 a 0080; ponteiro de decisions/0049 marcado como substituído. | Resolução de [decisions/0076](<../decisions/0076-vigia-da-mensagem-de-commit-usa-a-biblioteca.md>) a [decisions/0080](<../decisions/0080-vigia-do-git-julga-o-commit-pelo-comando-do-juiz.md>) |
 | 0.41.0 | 31-12-2026 | Acrescentados ponteiros para decisions/0081 a 0090. | Resolução de [decisions/0081](<../decisions/0081-comando-do-git-e-do-gh-lido-como-eles-leem.md>) a [decisions/0090](<../decisions/0090-o-que-muda-de-verdade-conferido-pelo-efeito.md>) |
+| 0.42.0 | 01-01-2027 | Acrescentado ponteiro para decisions/0091. | Resolução de [decisions/0091](<../decisions/0091-fluxograma-conduz-a-ia-caixa-a-caixa.md>) |

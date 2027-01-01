@@ -4,8 +4,8 @@
 |---|---|
 | Módulo | Conformidade |
 | Documento | Analysis |
-| Versão | 0.6.0 |
-| Data | 31-12-2026 |
+| Versão | 0.7.0 |
+| Data | 01-01-2027 |
 | Licença | Todos os direitos reservados — ver [LICENSE](../LICENSE) |
 
 > Registro datado de como uma investigação foi feita neste módulo — o
@@ -19,7 +19,7 @@
 > `ainda sem conclusão`), resumo simples, depois detalhe técnico.
 
 ## Índice
-- [Investigações](#investigacoes)
+- [Investigações](#investigações)
 - [Controle de versão](#controle-de-versão)
 
 ## Investigações
@@ -403,6 +403,118 @@ da ação: o que deixa marca na máquina foi pro vigia do git ou pro efeito
 da ação; o que não deixa (pular os vigias, abrir PR, mesclar sem PR, a
 origem de uma mensagem) ficou como o que o projeto configura.
 
+### 2027-01-01-pesquisa-para-a-peca-do-fluxograma
+
+**Levou a:**
+[decisions/0091](<../decisions/0091-fluxograma-conduz-a-ia-caixa-a-caixa.md>).
+
+*Em resumo:* antes de desenhar a peça que conduz a IA por um fluxograma
+declarado pelo projeto, cada requisito virou uma pergunta, e cada
+pergunta foi levada a sistemas que já resolvem o mesmo problema fora
+deste módulo: descrição de processo por etapa com critério de saída,
+portões de decisão entre etapas, aprovação obrigatória numa esteira de
+entrega, checagem exigida pelo nome, modelo de processo com desvio e
+retrabalho, lista de verificação com pausa, item "não se aplica" em
+controle de qualidade e ambientes que conduzem um agente de IA por
+estados. Depois, o módulo foi lido pra saber se alguma peça já faz isso.
+
+*Em detalhe técnico:*
+
+1. Requisitos de partida: (R1) o projeto declara o fluxograma, e a IA o
+   segue do começo ao fim; (R2) cada caixa é um portão -- a IA só segue
+   com a condição da caixa cumprida, e nenhuma se pula; (R3) caixa que a
+   IA acha que não se aplica: ela é barrada e explica o motivo, e só a
+   pessoa autoriza passar; (R4) a pessoa vê o resultado de cada portão;
+   (R5) serve a qualquer fluxograma, de qualquer projeto, com qualquer
+   ferramenta de IA; (R6) voltar a uma caixa anterior reabre as
+   seguintes, inclusive as puladas; (R7) o que está fora do fluxo, seja
+   qual for a ação, é barrado antes e espera a pessoa; (R8) o vocabulário
+   da peça cresce com unidades novas; (R9) a peça tem entrada, estado,
+   regras e frases próprios.
+2. Quando uma etapa termina. No modelo ETVX (entrada, tarefa, validação,
+   saída -- Radice, 1985; base das descrições de processo do CMMI e da
+   IEEE 1028), cada etapa declara critério de entrada e de saída, e uma
+   etapa só começa quando a anterior sai; é o critério de saída
+   explícito que impede declarar pronto "porque o calendário diz"
+   ([descrição do ETVX](https://msdbok.github.io/content/proc/basics/etvx.html)).
+   Nos ambientes que conduzem um agente de IA por uma máquina de
+   estados, a passagem de um estado pro seguinte acontece só quando uma
+   condição de guarda passa (teste verde, aprovação humana, saída
+   validada), e a instrução "confira o próprio trabalho" escrita pro
+   agente não conta como guarda. Conclusão: a condição de uma caixa é um
+   fato conferido por fora da IA, ou a palavra da pessoa -- nunca a
+   palavra da IA de que terminou.
+3. O que a IA pode fazer em cada etapa. Nesses mesmos ambientes, só as
+   ações do estado atual ficam ao alcance do agente, e a ação fora de
+   ordem é recusada antes de rodar, pelo ambiente, não pela instrução;
+   numa esteira de entrega, o trabalho que depende de uma etapa espera por
+   ela (`needs:`), e o que pede aprovação fica parado até a aprovação
+   ([ambientes com revisor obrigatório](https://docs.github.com/en/actions/reference/workflows-and-actions/deployments-and-environments)).
+   Conclusão (R7): em cada caixa, a IA só faz o que a caixa declara, e o
+   resto é barrado antes. O texto de um comando não mostra tudo o que ele
+   faz ([decisions/0090](<../decisions/0090-o-que-muda-de-verdade-conferido-pelo-efeito.md>)):
+   o que um comando permitido muda sem aparecer no texto é visto logo
+   depois, pelo efeito.
+4. Como o vocabulário cresce sem mudar o portão. Na proteção de branch, o
+   merge exige checagens pelo nome; qualquer sistema que publica uma
+   checagem com aquele nome a cumpre, a proteção não sabe o que cada
+   checagem faz, e checagem nova entra só pelo nome
+   ([proteção de branch](https://docs.github.com/en/repositories/configuring-branches-and-merges-in-your-repository/managing-protected-branches/managing-a-branch-protection-rule)).
+   Conclusão (R8): cada ação e cada verificação da peça é uma unidade que
+   se descreve sozinha; a lista sai das próprias unidades, nunca escrita à
+   mão na documentação.
+5. Caixa que não se aplica. A ISO 9001:2015 (4.3) aceita requisito não
+   aplicável só com justificativa mantida por escrito; em laboratório,
+   desvio de plano é documentado, justificado, revisado e aprovado; um
+   pedido de desvio é autorização escrita e prévia pra um caso
+   ([pedido de desvio](https://en.wikipedia.org/wiki/Request_for_waiver)).
+   No Stage-Gate, quem decide no portão é quem responde por ele, com o
+   motivo registrado
+   ([Stage-Gate](https://www.stage-gate.com/about/stage-gate-innovation-performance-framework/discovery-to-launch-process/)),
+   e numa esteira de entrega quem dispara o trabalho pode ser impedido
+   de aprovar a si mesmo. Conclusão: quem alega que a caixa não se
+   aplica (a IA) não decide; a pessoa decide, e a decisão fica
+   registrada.
+6. Desvio declarado no próprio fluxograma. No BPMN 2.0, o desvio
+   exclusivo escolhe o caminho por uma condição sobre um dado
+   ([BPMN](https://www.omg.org/bpmn/)); numa esteira de entrega, etapa
+   com condição que não vale aparece como pulada; o desvio paralelo do
+   BPMN abre ramos que correm juntos, e a junção espera todos. Conclusão:
+   aqui toda caixa que não se aplica passa pela pessoa (R3, R7) -- o
+   fluxograma não tem desvio sem ela, nem desvio escolhido pela IA --, e
+   ramos que se separam e se juntam são declarados pelo projeto: cada
+   caixa diz de quais depende.
+7. Voltar atrás e prova velha. O BPMN desenha o retrabalho como um laço
+   de volta a uma tarefa anterior, que passa de novo pelas seguintes; o
+   Stage-Gate tem a decisão de refazer e apresentar de novo. Na proteção
+   de branch, a aprovação de um PR cai quando o código muda depois dela --
+   inclusive quando só a base muda --, porque deixou de corresponder ao
+   código; a checagem obrigatória vale pro commit em que rodou. Conclusão:
+   mudar o que é de uma caixa reabre ela e todas as seguintes, e cai
+   também o que foi dado antes (confirmação, pulo autorizado -- R6);
+   comando de checagem só conta quando roda na vez da caixa; história da
+   branch reescrita recomeça o fluxograma.
+8. Como a pessoa vê o resultado. No checklist cirúrgico da OMS, as
+   pausas ficam em pontos fixos do trabalho, e um coordenador lê cada
+   item em voz alta e segura a equipe até ele ser tratado -- o resultado
+   é ouvido por todos, na hora. No Stage-Gate, cada decisão é
+   registrada com o motivo; na máquina de estados, o histórico guardado
+   vira trilha de auditoria; numa esteira de entrega, cada etapa mostra o
+   próprio estado (passou, falhou, esperando, pulada). Conclusão: o
+   resultado aparece na própria conversa, onde a pessoa lê -- a resposta
+   da IA traz o texto que a peça dá --, com o registro consultável caixa
+   por caixa e a caixa atual na linha de status; quem decide se a saída
+   do script aparece pra pessoa é a ferramenta.
+9. Onde guardar o progresso. A máquina de estados guarda o estado depois
+   de cada passagem; a aprovação de PR fica presa à branch e ao código
+   dela. Conclusão: progresso pela branch, não pela sessão -- um resumo da
+   conversa ou uma sessão nova continuam de onde parou --, com o ponto de
+   partida guardado pela própria peça.
+10. O módulo. As peças que ordenam documentos o fazem aos pares, dentro
+   de uma sessão; a sequência inteira, o progresso de uma tarefa, a
+   decisão da pessoa sobre a etapa que não se aplica e o resultado de
+   cada etapa mostrado à pessoa ficam com a peça nova (R9).
+
 ## Controle de versão
 
 | Versão | Data | Alteração | Origem da alteração |
@@ -413,3 +525,4 @@ origem de uma mensagem) ficou como o que o projeto configura.
 | 0.4.0 | 29-08-2026 | Investigação nova registrada (varredura dos 29 documentos do projeto com tabela "Controle de versão", pra achar quais dependiam do mesmo ponto cego do `pre-commit` achado em `MANUAL.md`). | Resolução de [decisions/0019](<../decisions/0019-deteccao-de-versao-subida-em-documento-so-com-changelog.md>) |
 | 0.5.0 | 21-12-2026 | Investigação nova registrada (dois alarmes falsos vistos ao vivo; trava de versão contra a regra da mesma tarefa; base e alcance dos revisores; cópias do módulo no projeto de origem). | Resolução de [decisions/0062](<../decisions/0062-reescrita-de-historico-reconhecida-so-no-pedaco-git-do-comando.md>) a [decisions/0066](<../decisions/0066-projeto-chama-o-modulo-nada-copiado.md>) |
 | 0.6.0 | 31-12-2026 | Investigação nova registrada (lista de suspeitas vinda de uma sessão do projeto de origem: histórico, reprodução, documentação da ferramenta, classificação). | Resolução de [decisions/0081](<../decisions/0081-comando-do-git-e-do-gh-lido-como-eles-leem.md>) a [decisions/0090](<../decisions/0090-o-que-muda-de-verdade-conferido-pelo-efeito.md>) |
+| 0.7.0 | 01-01-2027 | Investigação nova registrada (pesquisa pra peça do fluxograma: cada requisito levado a sistemas que já resolvem o mesmo problema, depois às peças do módulo). | Resolução de [decisions/0091](<../decisions/0091-fluxograma-conduz-a-ia-caixa-a-caixa.md>) |
