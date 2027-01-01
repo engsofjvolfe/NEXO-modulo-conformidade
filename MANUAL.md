@@ -91,12 +91,22 @@ CONFORMIDADE_PROJETO="/caminho/do/projeto" bash /caminho/do/modulo/ganchos/antes
 | Fim da sessão | `fim-da-sessao.sh` |
 | Criar pasta de tarefa (worktree) | `criar-pasta-de-tarefa.sh` |
 | Depois de entrar numa pasta de tarefa | `depois-de-entrar-na-pasta-de-tarefa.sh` |
-| Remover pasta de tarefa | `remover-pasta-de-tarefa.sh` |
+| Remover pasta de tarefa (o gancho remove, sem forçar) | `remover-pasta-de-tarefa.sh` |
 | Linha de status | `linha-de-status.sh` |
 
 Basta ligar os momentos que a ferramenta tiver. Resposta de cada
 gancho: código de saída 2 é ação barrada, com o motivo na saída de
 erro; 0 é seguir.
+
+O momento "a pessoa mandou uma mensagem" só pode receber o que a
+pessoa digita: se a ferramenta o chama também pra mensagem automática
+(tarefa agendada, assistente em segundo plano, outra sessão) sem dizer
+a origem, desligue na ferramenta o que gera essas mensagens -- senão
+uma delas libera trava como se fosse da pessoa. Os momentos "depois de
+cada ação" e "fim de cada resposta" são onde o módulo confere o que mudou
+de verdade; com eles e os vigias do git ligados, as travas valem pra
+qualquer forma da ação: ver
+[COMO-USAR.md, Pra valer sem brecha](<COMO-USAR.md#pra-valer-sem-brecha-o-que-o-projeto-faz>).
 
 Pros julgamentos (perguntas que só uma IA responde, peça 13), ligue
 também, se a ferramenta permitir, um verificador de IA nos momentos de
@@ -125,7 +135,8 @@ O resto o gancho barra, sem exceção, e o motivo diz o que ele pode
 fazer. Pra isso, o bloco `chamada` (peça 12) declara `campo:
 assistente-nome` (o nome do assistente do módulo que age, o arquivo
 dele em `assistentes/` sem `.md`), `acao: listar` (listar arquivos por
-nome) e, se um assistente chama outro, `acao: chamar` e `campo:
+nome; ferramenta sem essa ação: os assistentes listam por
+`git ls-files`) e, se um assistente chama outro, `acao: chamar` e `campo:
 assistente-chamado`. Se a ferramenta não entrega o nome de quem age, o
 assistente é reconhecido ao pedir as próprias instruções pela consulta
 (precisa do `campo: assistente`). O juiz chamado pelo vigia do git é

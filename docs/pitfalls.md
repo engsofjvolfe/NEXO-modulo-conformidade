@@ -4,8 +4,8 @@
 |---|---|
 | Módulo | Conformidade |
 | Documento | Pitfalls |
-| Versão | 0.10.0 |
-| Data | 28-12-2026 |
+| Versão | 0.11.0 |
+| Data | 31-12-2026 |
 | Licença | Todos os direitos reservados — ver [LICENSE](../LICENSE) |
 
 > Comportamento não óbvio de ferramenta/mecanismo usado só neste módulo
@@ -368,6 +368,112 @@ do repositório, que podem rodar programa.
 `--no-optional-locks`, `--no-filters` e nenhum `-w`, e tira as somas uma
 por uma se faltar alguma ([decisions/0079](<../decisions/0079-pasta-de-tarefa-pelo-lugar-do-arquivo-e-pelo-efeito.md>)).
 
+### 2026-12-31-momento-mensagem-da-pessoa-dispara-sem-a-pessoa
+
+*Em resumo:* na ferramenta de IA usada no projeto de origem, o momento "a pessoa
+mandou uma mensagem" dispara também quando quem manda não é a pessoa,
+e a entrada não diz de onde a mensagem veio.
+
+*Em detalhe técnico:* pela documentação oficial da ferramenta (seção do momento de mensagem
+enviada), ele dispara também numa tarefa agendada da sessão, num
+assistente em segundo plano avisando que terminou e numa mensagem que
+outra sessão manda; a entrada traz só o texto e os dados comuns. O
+registro local da conversa marca a origem de cada mensagem, num formato
+interno, sem documentação. Ver
+[findings.md](<findings.md#2026-12-31-mensagem-que-nao-e-da-pessoa-contava-como-da-pessoa>).
+
+### 2026-12-31-git-aceita-opcao-abreviada-e-apelido
+
+*Em resumo:* o git aceita qualquer começo de uma opção longa que só ela tenha
+(`--no-verif` é `--no-verify`), e troca um apelido pelo comando que ele
+define -- conferir o comando pelo texto exato deixa passar os dois.
+
+*Em detalhe técnico:* conferido no git 2.47.3: `git commit --no-verif` pula o `pre-commit`;
+`--no-ver` o git recusa (também é começo de `--no-verbose`);
+`--config-env` aceita o valor junto (`=`) ou na palavra seguinte;
+`-c alias.<nome>=<valor>` vale só naquele comando; apelido com nome de
+comando do próprio git nunca é usado; `--exec-path` sozinho mostra a
+pasta e para. Ver
+[decisions/0081](<../decisions/0081-comando-do-git-e-do-gh-lido-como-eles-leem.md>).
+
+### 2026-12-31-gh-pr-new-e-sinonimo-de-gh-pr-create
+
+*Em resumo:* `gh pr new` abre PR, igual a `gh pr create`.
+
+*Em detalhe técnico:* `gh pr create --help` (gh 2.107.0) lista `gh pr new` em ALIASES. Ver
+[decisions/0081](<../decisions/0081-comando-do-git-e-do-gh-lido-como-eles-leem.md>).
+
+### 2026-12-31-gh-api-f-manda-sempre-texto
+
+*Em resumo:* no `gh api`, `-f` manda o valor sempre como texto; `-F` converte `null`,
+`true`, `false` e número no tipo de JSON certo.
+
+*Em detalhe técnico:* conferido com o gh 2.107.0 montando o pedido contra uma porta local
+fechada (`GH_DEBUG=api`, `GH_HOST=127.0.0.1:9`): `-f
+required_status_checks=null` sai como `"null"` e `-f ...=0` como `"0"`.
+Ver [findings.md](<findings.md#2026-12-31-protecao-de-branch-no-github-com-nomes-fixos-e-valores-como-texto>).
+
+### 2026-12-31-remocao-de-pasta-de-tarefa-por-gancho-fica-com-o-gancho
+
+*Em resumo:* na ferramenta de IA usada no projeto de origem, com o gancho de remover
+pasta de tarefa ligado, a ferramenta não remove a pasta: o gancho é que
+remove.
+
+*Em detalhe técnico:* pela documentação oficial da ferramenta: o momento de remover só
+dispara pra pasta criada pelo gancho de criar; com o gancho terminando
+com sucesso e a pasta ainda lá, a ferramenta não recorre ao git; com
+código de erro e a pasta ainda lá, a remoção falha e a pasta fica; a
+branch nunca é apagada pela ferramenta. Ver
+[decisions/0085](<../decisions/0085-remover-pasta-de-tarefa-remove-a-worktree.md>).
+
+### 2026-12-31-ferramenta-sem-acao-propria-de-listar-arquivos
+
+*Em resumo:* a ferramenta de IA usada no projeto de origem, em alguns sistemas, não
+tem a ação própria de listar arquivos por nome: lista pelo terminal.
+
+*Em detalhe técnico:* pela documentação oficial da ferramenta: em macOS, Linux e WSL, as
+ações de listar arquivos e de buscar texto ficam fora do conjunto
+padrão, e a busca roda como comando de terminal; um assistente só as
+recebe de volta listando-as e deixando o terminal de fora. Ver
+[decisions/0088](<../decisions/0088-assistentes-listam-arquivos-pelo-git.md>).
+
+### 2026-12-31-git-poe-aspas-em-nome-com-acento
+
+*Em resumo:* `git diff --name-only` (e parecidos) devolve o nome com acento entre
+aspas e com o acento em código; com `-z`, cada nome sai como é,
+separado por NUL.
+
+*Em detalhe técnico:* é a configuração `core.quotePath`, ligada por padrão: `decisões.txt`
+sai `"decis\303\265es.txt"`. Partir a lista em espaços quebra também o
+nome com espaço. Ver
+[decisions/0082](<../decisions/0082-caminho-vale-pelo-lugar-que-indica.md>).
+
+### 2026-12-31-jq-devolve-o-que-leu-antes-do-erro
+
+*Em resumo:* o `jq` devolve os valores que conseguiu ler antes de um erro de leitura,
+mesmo terminando com erro.
+
+*Em detalhe técnico:* conferido no jq 1.7: `printf '"a": 1' | jq .` devolve `"a"` e só depois
+falha. Pra saber se um texto inteiro é um JSON só, lê-se com `-s` e
+confere-se que veio um valor. Ver
+[decisions/0084](<../decisions/0084-resposta-do-juiz-lida-no-fim-sem-cerca.md>).
+
+### 2026-12-31-registro-de-referencias-diz-se-a-copia-do-remoto-veio-de-envio
+
+*Em resumo:* o git anota, a cada mudança de uma cópia de remoto
+(`refs/remotes/...`), se ela veio de um envio ou de uma busca; e o mesmo
+commit reaplicado por rebase ou cherry-pick sem conflito tem o mesmo
+`git patch-id`.
+
+*Em detalhe técnico:* conferido no git 2.47.3: com o registro de
+referências ligado (o padrão numa pasta de trabalho), a última entrada de
+`git reflog show <cópia do remoto>` começa com `update by push` depois de
+um envio, e com o comando da busca (`fetch ...`, `pull ...`) depois de uma
+busca.
+`git patch-id --stable` da mudança contra o primeiro pai não muda quando a
+mesma mudança é reaplicada em outra base sem conflito. Ver
+[decisions/0090](<../decisions/0090-o-que-muda-de-verdade-conferido-pelo-efeito.md>).
+
 ## Controle de versão
 
 | Versão | Data | Alteração | Origem da alteração |
@@ -383,3 +489,4 @@ por uma se faltar alguma ([decisions/0079](<../decisions/0079-pasta-de-tarefa-pe
 | 0.8.0 | 19-12-2026 | Armadilha nova registrada (divisão por `/` em bash descarta o campo vazio antes da primeira barra, quebrando `resolve_path_string` em caminho absoluto estilo Unix). | Implementação das sete peças genéricas de convenção de projeto |
 | 0.9.0 | 19-12-2026 | Armadilha nova registrada (gancho `agent` trava sozinho quando o transcript fica maior que o limite de uma chamada de Read, somado ao limite já conhecido de acesso a ferramenta no modo automático). | Resolução de [decisions/0057](<../decisions/0057-ganchos-de-julgamento-restantes-chamam-subagente-real.md>) |
 | 0.10.0 | 28-12-2026 | Oito armadilhas novas do git: caractere de comentário automático só decidido dentro do commit; linha de comentário gravada em commit sem editor; operações que gravam commit sem `pre-commit`; `MERGE_HEAD` em toda mesclagem que cria commit; código 2 do `ls-remote`; índice do commit em `GIT_INDEX_FILE`; mensagem e índice relidos depois do `commit-msg`; `git status` regravando o índice de outra pasta. | Resolução de [decisions/0076](<../decisions/0076-vigia-da-mensagem-de-commit-usa-a-biblioteca.md>) a [decisions/0080](<../decisions/0080-vigia-do-git-julga-o-commit-pelo-comando-do-juiz.md>) |
+| 0.11.0 | 31-12-2026 | Nove armadilhas novas: momento de mensagem da pessoa disparando sem a pessoa; opção abreviada e apelido do git; `gh pr new`; `gh api -f` mandando texto; remoção de pasta de tarefa por gancho ficando com o gancho; ferramenta sem ação própria de listar arquivos; aspas do git em nome com acento; `jq` devolvendo o que leu antes do erro; registro de referências dizendo se a cópia do remoto veio de envio, e o mesmo `patch-id` pro commit reaplicado. | Resolução de [decisions/0081](<../decisions/0081-comando-do-git-e-do-gh-lido-como-eles-leem.md>) a [decisions/0090](<../decisions/0090-o-que-muda-de-verdade-conferido-pelo-efeito.md>) |

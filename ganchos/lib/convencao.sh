@@ -417,7 +417,9 @@ artefato_ultimo_do_escopo_violado() {
 # append): pra cada entrada, resolve (id, escopo) via
 # artefato_casar_caminho; a partir da primeira entrada de um id
 # ultimo-do-escopo=sim de um escopo, qualquer entrada seguinte do
-# MESMO escopo é sinalizada. Stdout, uma violação por linha:
+# MESMO escopo, de outro artefato, é sinalizada -- editar de novo o
+# próprio último não tira ele do fim, como na edição
+# (artefato_ultimo_do_escopo_violado). Stdout, uma violação por linha:
 # "<id-ultimo> <id-desta-entrada> <caminho-desta-entrada>".
 artefato_ultimo_violacoes_em_log() {
   local caminho_log="$1"
@@ -432,7 +434,7 @@ artefato_ultimo_violacoes_em_log() {
     [[ -z "$match" ]] && continue
     read -r id escopo <<< "$match"
     if [[ -n "${visto_ultimo[$escopo]:-}" ]]; then
-      echo "${visto_ultimo[$escopo]} $id $caminho"
+      [[ "$id" != "${visto_ultimo[$escopo]}" ]] && echo "${visto_ultimo[$escopo]} $id $caminho"
       continue
     fi
     if artefato_ultimo_do_escopo "$id"; then
@@ -792,13 +794,13 @@ portao_contagem_excedida() {
   regex=$(artefato_regex_caminho "$modelo")
   [[ -z "$regex" ]] && return 0
   local -A contagem=()
-  while IFS= read -r caminho; do
+  while IFS= read -r -d '' caminho; do
     [[ -z "$caminho" ]] && continue
     if [[ "$caminho" =~ $regex ]]; then
       escopo="${BASH_REMATCH[1]}"
       contagem[$escopo]=$(( ${contagem[$escopo]:-0} + 1 ))
     fi
-  done < <(git -C "$cwd" diff --cached --name-only 2>/dev/null)
+  done < <(git -C "$cwd" diff --cached --name-only -z 2>/dev/null)
   for escopo in "${!contagem[@]}"; do
     [[ "${contagem[$escopo]}" -ge "$minimo" ]] && echo "$escopo"
   done
@@ -1133,7 +1135,7 @@ pendencias_resolvidas_linhas() {
   instructions_section "pendencias-resolvidas" | grep -E '^pendencia-resolvida:'
 }
 
-# Stdout, uma violação por linha: "<caminho> <id> <linha-violadora>".
+# Stdout, uma violação por linha: "<caminho>\t<id>\t<linha-violadora>".
 pendencias_resolvidas_violacoes_commit() {
   local cwd="$1"
   local linha id quando_id marcador artefato_linha modelo regex caminho texto_antigo texto_novo linha_nova
@@ -1148,7 +1150,7 @@ pendencias_resolvidas_violacoes_commit() {
     [[ -z "$modelo" ]] && continue
     regex=$(artefato_regex_caminho "$modelo")
     [[ -z "$regex" ]] && continue
-    while IFS= read -r caminho; do
+    while IFS= read -r -d '' caminho; do
       [[ -z "$caminho" ]] && continue
       [[ "$caminho" =~ $regex ]] || continue
       texto_antigo=$(git -C "$cwd" show "HEAD:$caminho" 2>/dev/null)
@@ -1156,9 +1158,9 @@ pendencias_resolvidas_violacoes_commit() {
       while IFS= read -r linha_nova; do
         [[ -z "$linha_nova" ]] && continue
         echo "$texto_antigo" | grep -Fxq -- "$linha_nova" && continue
-        linha_ponteiro_violada "$linha_nova" && echo "$caminho $id $linha_nova"
+        linha_ponteiro_violada "$linha_nova" && printf '%s\t%s\t%s\n' "$caminho" "$id" "$linha_nova"
       done < <(echo "$texto_novo" | grep -E -- "$marcador")
-    done < <(git -C "$cwd" diff --cached --name-only 2>/dev/null)
+    done < <(git -C "$cwd" diff --cached --name-only -z 2>/dev/null)
   done < <(pendencias_resolvidas_linhas)
 }
 
@@ -1380,48 +1382,399 @@ retrato_fora_de() {
   done | retrato_conteudos | LC_ALL=C sort
 }
 
-# Antes de a ação de terminal rodar (fim de antes-da-acao.sh, nada a
-# barrou): guarda o retrato, com a pasta de tarefa da sessão na primeira
-# linha (depois da ação, as mesmas pastas ficam de fora). Só com
-# "worktree: obrigatoria" declarado; nunca pra assistente do módulo (segue
-# só a própria lista, decisions/0072); nem quando a pessoa liberou esta
-# trava pra esta ação.
-retrato_guardar() {
-  local arquivo tarefa PASTAS_DE_TRABALHO_CACHE
-  [[ "$ACAO" == "terminal" && -n "$(worktree_obrigatoria_glob)" ]] || return 0
-  arquivo=$(retrato_arquivo)
-  rm -f "$arquivo"
-  [[ -n "$(assistente_do_modulo_agindo)" ]] && return 0
-  trava_liberada "$TRAVA_PASTA_DE_TAREFA" && return 0
-  PASTAS_DE_TRABALHO_CACHE=$(pastas_de_trabalho_do_projeto)
-  tarefa=$(pasta_de_tarefa_da_sessao)
-  mkdir -p "${arquivo%/*}"
-  { printf '%s\n' "$tarefa"; retrato_fora_de "$tarefa"; } > "$arquivo"
+# --- Conteúdo do commit -------------------------------------------------
+#
+# O que está preparado pro commit na pasta $1 -- o índice que o git usa
+# (GIT_INDEX_FILE, no vigia do git: commit -a, commit de um caminho) --
+# contra as superfícies de commit que olham arquivo: commit-diff (inclusive
+# tipo=exige-companheiro), commit-diff-novo, esquema-embutido (peça 5) e
+# pendência resolvida (peça 9). Veredito puro, sem liberação: quem chama
+# decide como barrar (antes-da-acao.sh, seção 3; scripts/hooks/pre-commit,
+# que vale pra todo commit, feito pela IA ou não). Stdout, uma violação por
+# linha, "<tipo>\t<id>\t<arquivo>" (tipo: padrao, esquema, novo,
+# companheiro, pendencia), na ordem: por arquivo, os padrões e o esquema;
+# arquivo novo; companheiro; pendência.
+commit_conteudo_violacoes() {
+  local cwd="${1:-.}" f id linha glob valor conteudo vigiado comp tem
+  local -a arqs novos
+  mapfile -t -d '' arqs < <(git -C "$cwd" diff --cached --name-only -z 2>/dev/null)
+  mapfile -t -d '' novos < <(git -C "$cwd" diff --cached --name-only --diff-filter=A -z 2>/dev/null)
+  for f in "${arqs[@]}"; do
+    conteudo=$(git -C "$cwd" show ":$f" 2>/dev/null)
+    while IFS= read -r id; do
+      [[ -z "$id" ]] && continue
+      linha=$(padrao_linha_por_id "$id"); glob=$(convencao_campo "$linha" "caminho")
+      [[ -n "$glob" ]] && ! convencao_caminho_bate_glob "$f" "$glob" && continue
+      padrao_checar "$id" "$conteudo" || printf 'padrao\t%s\t%s\n' "$id" "$f"
+    done < <(padrao_ids_por_superficie "commit-diff")
+    while IFS= read -r id; do
+      [[ -z "$id" ]] && continue
+      linha=$(padrao_linha_por_id "$id"); glob=$(convencao_campo "$linha" "caminho")
+      [[ -n "$glob" ]] && ! convencao_caminho_bate_glob "$f" "$glob" && continue
+      valor=$(convencao_campo "$linha" "valor")
+      [[ -z "$valor" ]] && continue
+      printf '%s\n' "$conteudo" | schema_block_impure "$valor" && printf 'esquema\t%s\t%s\n' "$id" "$f"
+    done < <(padrao_ids_por_superficie "esquema-embutido")
+  done
+  for f in "${novos[@]}"; do
+    conteudo=$(git -C "$cwd" show ":$f" 2>/dev/null)
+    while IFS= read -r id; do
+      [[ -z "$id" ]] && continue
+      linha=$(padrao_linha_por_id "$id"); glob=$(convencao_campo "$linha" "caminho")
+      [[ -n "$glob" ]] && ! convencao_caminho_bate_glob "$f" "$glob" && continue
+      padrao_checar "$id" "$conteudo" || printf 'novo\t%s\t%s\n' "$id" "$f"
+    done < <(padrao_ids_por_superficie "commit-diff-novo")
+  done
+  while IFS= read -r id; do
+    [[ -z "$id" ]] && continue
+    linha=$(padrao_linha_por_id "$id")
+    [[ "$(convencao_campo "$linha" "tipo")" == "exige-companheiro" ]] || continue
+    glob=$(convencao_campo "$linha" "caminho"); comp=$(convencao_campo "$linha" "valor")
+    [[ -z "$glob" || -z "$comp" ]] && continue
+    vigiado=""
+    for f in "${arqs[@]}"; do convencao_caminho_bate_glob "$f" "$glob" && { vigiado="$f"; break; }; done
+    [[ -z "$vigiado" ]] && continue
+    tem=false
+    for f in "${arqs[@]}"; do
+      [[ "$f" == "$vigiado" ]] && continue
+      while IFS= read -r valor; do
+        [[ -n "$valor" ]] && convencao_caminho_bate_glob "$f" "$valor" && { tem=true; break; }
+      done < <(printf '%s\n' "$comp" | tr ',' '\n')
+      $tem && break
+    done
+    $tem || printf 'companheiro\t%s\t%s\n' "$id" "$vigiado"
+  done < <(padrao_ids_por_superficie "commit-diff")
+  while IFS=$'\t' read -r f id _; do
+    [[ -n "$f" ]] && printf 'pendencia\t%s\t%s\n' "$id" "$f"
+  done < <(pendencias_resolvidas_violacoes_commit "$cwd")
 }
 
-# Depois da ação de terminal: os arquivos, um por linha, que a ação mudou
-# nas pastas do retrato guardado antes dela; vazio se nada mudou ou se
-# não há retrato. Mudou: o arquivo fora de commit agora que antes não
-# estava (antes era igual ao commit -- conta também quando só o índice
-# ou o modo dele mudou, como em git rm --cached ou chmod) ou estava com
-# outro conteúdo; e o que estava fora de commit antes e agora não está,
-# se o conteúdo de agora é outro (restaurado pelo git, apagado) -- se é
-# o mesmo, só entrou num commit. Apaga o retrato guardado.
-retrato_mudancas() {
-  local arquivo depois so_antes
-  # Sessão que nunca guardou retrato (ex.: sem a declaração): nada a
-  # calcular.
-  [[ -d "$(retrato_pasta)" ]] || return 0
-  arquivo=$(retrato_arquivo)
-  [[ -f "$arquivo" ]] || return 0
-  depois=$(retrato_fora_de "$(head -n 1 "$arquivo")")
-  so_antes=$(awk -F'\t' 'NR == FNR { if ($1 != "") d[$1] = 1; next } FNR > 1 && $1 != "" && !($1 in d)' - "$arquivo" <<< "$depois")
+# --- Efeito: o que mudou de verdade desde a última conferência ---------
+#
+# Pelo que mudou de verdade, qualquer que seja a forma da ação (o comando
+# que a escreveu, o programa que ela rodou, outra ferramenta). Três
+# retratos, guardados na pasta da sessão e renovados a cada conferência:
+# - protegidos: o conteúdo de cada caminho protegido (caminhos_protegidos;
+#   dentro de uma pasta, todo arquivo, menos o repositório git que ela
+#   tenha dentro -- a história de uma pasta protegida não é regra; objeto
+#   do git só pela existência, que nunca muda depois de escrito);
+# - refs: cada branch e cada cópia de remoto do git, e o commit da pasta
+#   atual;
+# - tarefa: com "worktree: obrigatoria" (peça 10), o que está fora de
+#   commit nas pastas de trabalho que não são a pasta de tarefa da sessão
+#   (retrato_fora_de).
+# A conferência (efeito_conferir) roda depois de cada ação que pode
+# escrever e no fim de cada resposta, e compara o retrato de agora com o
+# guardado: o que mudou desde a última conferência -- pela ação que acabou
+# de rodar, por uma que falhou, por um comando que seguiu rodando em
+# segundo plano, por outra pessoa -- é contado uma vez, e o retrato de
+# agora passa a ser o guardado. Conta: caminho protegido com outro
+# conteúdo, criado ou apagado; branch protegida (na pasta ou na cópia de um
+# remoto) apagada ou com a ponta num commit que não descende do de antes;
+# commit novo que não passou pelos vigias do git (commit_conferido); a
+# branch de integração recebendo commit sem mesclagem ou mesclagem sem PR;
+# arquivo do projeto mudado fora da pasta de tarefa. Commit que chegou de um
+# remoto (cópia de remoto atualizada sem ser por envio) não é desta
+# conferência. O que a pessoa liberou pra uma ação (efeito_preparar) é
+# aceito na conferência dessa ação.
+
+efeito_pasta() { printf '%s/efeito' "$SESSION_STATE_DIR"; }
+
+# Retrato dos caminhos protegidos: "protegido\t<caminho>\t<conteúdo>", em
+# ordem.
+protegidos_retrato() {
+  local p
   {
-    awk -F'\t' 'NR == FNR { if (FNR > 1) a[$1] = $2; next } $1 != "" && (!($1 in a) || a[$1] != $2) { print $1 }' "$arquivo" - <<< "$depois"
+    while IFS= read -r p; do
+      [[ -z "$p" ]] && continue
+      if [[ -d "$p" && ! -L "$p" ]]; then find "$p" -mindepth 1 -name .git -prune -o \( -type f -o -type l \) -print 2>/dev/null
+      else printf '%s\n' "$p"; fi
+    done < <(caminhos_protegidos)
+  } | LC_ALL=C sort -u | {
+    local -a objetos=() outros=()
+    while IFS= read -r p; do
+      if [[ "$p" == */.git/objects/* || "$p" == */objects/pack/* ]]; then objetos+=("$p"); else outros+=("$p"); fi
+    done
+    [[ ${#objetos[@]} -gt 0 ]] && printf '%s\tobjeto\n' "${objetos[@]}"
+    [[ ${#outros[@]} -gt 0 ]] && printf '%s\n' "${outros[@]}" | retrato_conteudos
+  } | LC_ALL=C sort | sed 's/^/protegido\t/'
+}
+
+# Referências do git: "<ref>\t<commit>", cada branch e cada cópia de
+# remoto, e "HEAD\t<commit>" da pasta atual.
+refs_retrato() {
+  local h
+  git -C "$HOST_PROJECT_DIR" for-each-ref --format='%(refname)%09%(objectname)' refs/heads refs/remotes 2>/dev/null | LC_ALL=C sort
+  h=$(git -C "${ARVORE_ATUAL:-$HOST_PROJECT_DIR}" rev-parse -q --verify HEAD 2>/dev/null)
+  [[ -n "$h" ]] && printf 'HEAD\t%s\n' "$h"
+}
+
+# Retrato de fora da pasta de tarefa: "tarefa\t<pasta de tarefa>" na
+# primeira linha, depois retrato_fora_de dela. Vazio sem a declaração.
+tarefa_retrato() {
+  local t PASTAS_DE_TRABALHO_CACHE
+  [[ -n "$(worktree_obrigatoria_glob)" ]] || return 0
+  PASTAS_DE_TRABALHO_CACHE=$(pastas_de_trabalho_do_projeto)
+  t=$(pasta_de_tarefa_da_sessao)
+  printf 'tarefa\t%s\n' "$t"
+  retrato_fora_de "$t"
+}
+
+# Antes de cada ação que pode escrever (fim de antes-da-acao.sh, nada a
+# barrou): guarda os retratos que ainda não existem na sessão, e anota o
+# que a pessoa liberou pra esta ação -- a trava de regra protegida, a
+# conferência do git desligada e a pasta de tarefa (AUTORIZO-TRAVA), e a
+# frase de sobrescrever branch protegida (peça 8). Nunca pra assistente do
+# módulo, que segue só a própria lista (decisions/0072).
+efeito_preparar() {
+  local d lib=""
+  case "$ACAO" in ler|buscar|listar|livre) return 0 ;; esac
+  [[ -n "$(assistente_do_modulo_agindo)" ]] && return 0
+  d=$(efeito_pasta); mkdir -p "$d"
+  [[ -f "$d/base-protegidos" ]] || protegidos_retrato > "$d/base-protegidos"
+  [[ -f "$d/base-refs" ]] || refs_retrato > "$d/base-refs"
+  [[ -f "$d/base-tarefa" ]] || tarefa_retrato > "$d/base-tarefa"
+  trava_liberada "regra protegida" && lib+=" protegido"
+  trava_liberada "conferência do git desligada" && lib+=" commit"
+  trava_liberada "$TRAVA_PASTA_DE_TAREFA" && lib+=" tarefa"
+  confirmation_confirmed "$CONFIRMACAO_SOBRESCREVER_PROTEGIDA" && lib+=" branch mesclagem"
+  [[ -n "$lib" ]] && printf '%s\t%s \n' "$(alvo_da_acao)" "$lib" >> "$d/liberado"
+  return 0
+}
+
+# A conferência. $1: depois (depois de uma ação: vale o que a pessoa
+# liberou pra ela) ou fim (fim da resposta). Stdout, uma linha por mudança:
+# "protegido\t<caminho>", "branch\t<ref>\t<antes>\t<depois|apagada>",
+# "commit\t<commit>\t<título>", "mesclagem\t<commit>\t<o que falta>",
+# "tarefa\t<caminho>". Renova os retratos guardados.
+efeito_conferir() {
+  local d lib="" alvo k resto
+  d=$(efeito_pasta)
+  [[ -d "$d" ]] || return 0
+  if [[ "$1" == depois && -f "$d/liberado" ]]; then
+    alvo=$(alvo_da_acao)
+    lib=$(awk -F'\t' -v a="$alvo" '$1 == a { print $2 }' "$d/liberado")
+    awk -F'\t' -v a="$alvo" '$1 != a' "$d/liberado" > "$d/liberado.novo" && mv "$d/liberado.novo" "$d/liberado"
+  fi
+  [[ "$1" == fim ]] && rm -f "$d/liberado"
+  { efeito_conferir_protegidos "$d"; efeito_conferir_refs "$d"; efeito_conferir_tarefa "$d"; } | while IFS=$'\t' read -r k resto; do
+    [[ -z "$k" || " $lib " == *" $k "* ]] && continue
+    printf '%s\t%s\n' "$k" "$resto"
+  done
+}
+
+efeito_conferir_protegidos() {
+  local base="$1/base-protegidos" atual
+  [[ -f "$base" ]] || return 0
+  atual=$(protegidos_retrato)
+  awk -F'\t' 'NR == FNR { if ($1 == "protegido") a[$2] = $3; next }
+    $1 == "protegido" { d[$2] = $3; if (!($2 in a) || a[$2] != $3) print "protegido\t" $2 }
+    END { for (k in a) if (!(k in d)) print "protegido\t" k }' "$base" <(printf '%s\n' "$atual") | LC_ALL=C sort -u
+  printf '%s\n' "$atual" > "$base"
+}
+
+efeito_conferir_refs() {
+  local base="$1/base-refs" atual ref antes depois nome msg c p integ velho novo n
+  local -a protegidas incluir excluir buscados pais
+  [[ -f "$base" ]] || return 0
+  atual=$(refs_retrato)
+  mapfile -t protegidas < <(branches_protegidas_nomes)
+  valor_em() { awk -F'\t' -v r="$1" '$1 == r { print $2; exit }' <<< "$2"; }
+  # Branch protegida apagada ou levada a um commit que não descende do de
+  # antes -- na pasta ou na cópia de um remoto.
+  while IFS=$'\t' read -r ref antes; do
+    case "$ref" in
+      refs/heads/*) nome="${ref#refs/heads/}" ;;
+      refs/remotes/*/*) nome="${ref#refs/remotes/*/}" ;;
+      *) continue ;;
+    esac
+    [[ " ${protegidas[*]} " == *" $nome "* ]] || continue
+    depois=$(valor_em "$ref" "$atual")
+    if [[ -z "$depois" ]]; then printf 'branch\t%s\t%s\tapagada\n' "$ref" "$antes"
+    elif [[ "$depois" != "$antes" ]] && ! git -C "$HOST_PROJECT_DIR" merge-base --is-ancestor "$antes" "$depois" 2>/dev/null; then
+      printf 'branch\t%s\t%s\t%s\n' "$ref" "$antes" "$depois"
+    fi
+  done < "$base"
+  # Commits novos: os das branches e da pasta atual, e os enviados a um
+  # remoto (cópia de remoto atualizada por envio); fora os que já existiam
+  # e os que chegaram de um remoto (cópia atualizada por busca).
+  incluir=(); excluir=(); buscados=()
+  while IFS=$'\t' read -r ref depois; do
+    [[ -z "$ref" ]] && continue
+    antes=$(valor_em "$ref" "$(cat "$base")")
+    case "$ref" in
+      refs/heads/*|HEAD) incluir+=("$depois") ;;
+      refs/remotes/*)
+        [[ "$depois" == "$antes" ]] && continue
+        msg=$(git -C "$HOST_PROJECT_DIR" reflog show -n 1 --format=%gs "$ref" -- 2>/dev/null)
+        if [[ "$msg" == "update by push"* ]]; then incluir+=("$depois"); else excluir+=("$depois"); buscados+=("$depois"); fi ;;
+    esac
+  done <<< "$atual"
+  while IFS=$'\t' read -r ref antes; do [[ -n "$antes" ]] && excluir+=("$antes"); done < "$base"
+  if [[ ${#incluir[@]} -gt 0 ]]; then
+    while IFS= read -r c; do
+      [[ -z "$c" ]] && continue
+      commit_conferido "$c" "$HOST_PROJECT_DIR" || printf 'commit\t%s\t%s\n' "$c" "$(git -C "$HOST_PROJECT_DIR" log -1 --format=%s "$c")"
+    done < <(git -C "$HOST_PROJECT_DIR" rev-list "${incluir[@]}" --not "${excluir[@]}" -- 2>/dev/null)
+  fi
+  # Branch de integração (peça 8, papel=integracao): o que ela recebeu é
+  # mesclagem com PR. Commit sem mesclagem, ou mesclagem cujo PR o gh não
+  # acha (ou o gh não responde), conta.
+  integ=$(branch_do_papel "integracao")
+  if [[ -n "$integ" ]]; then
+    velho=$(valor_em "refs/heads/$integ" "$(cat "$base")"); novo=$(valor_em "refs/heads/$integ" "$atual")
+    if [[ -n "$velho" && -n "$novo" && "$velho" != "$novo" ]] && git -C "$HOST_PROJECT_DIR" merge-base --is-ancestor "$velho" "$novo" 2>/dev/null; then
+      while IFS= read -r c; do
+        [[ -z "$c" ]] && continue
+        read -r -a pais <<< "$(git -C "$HOST_PROJECT_DIR" rev-list --parents -n 1 "$c")"
+        if [[ ${#pais[@]} -le 2 ]]; then
+          printf 'mesclagem\t%s\tcommit que entrou sem mesclagem (merge --no-ff)\n' "$c"; continue
+        fi
+        for p in "${pais[@]:2}"; do
+          n=$(cd "$HOST_PROJECT_DIR" && gh pr list --state all --search "$p" --json number 2>/dev/null | jq 'length' 2>/dev/null)
+          [[ "${n:-0}" -gt 0 ]] || printf 'mesclagem\t%s\tmesclagem de %s sem PR achado\n' "$c" "${p:0:12}"
+        done
+      done < <(git -C "$HOST_PROJECT_DIR" rev-list --first-parent "$velho..$novo" --not "${buscados[@]:-$velho}" -- 2>/dev/null)
+    fi
+  fi
+  printf '%s\n' "$atual" > "$base"
+}
+
+efeito_conferir_tarefa() {
+  local base="$1/base-tarefa" atual t_ant t_atual base_f atual_f so_antes
+  [[ -f "$base" && -s "$base" ]] || return 0
+  atual=$(tarefa_retrato)
+  [[ -z "$atual" ]] && { : > "$base"; return 0; }
+  t_ant=$(head -n 1 "$base" | cut -f2); t_atual=$(head -n 1 <<< "$atual" | cut -f2)
+  # Só o que fica fora das duas pastas de tarefa (a de antes e a de agora).
+  fora_das_tarefas() { awk -F'\t' -v a="${t_ant:+$t_ant/}" -v b="${t_atual:+$t_atual/}" 'NR > 1 && $1 != "" && !(a != "" && index($1, a) == 1) && !(b != "" && index($1, b) == 1)'; }
+  base_f=$(fora_das_tarefas < "$base"); atual_f=$(fora_das_tarefas <<< "$atual")
+  so_antes=$(awk -F'\t' 'NR == FNR { if ($1 != "") d[$1] = 1; next } $1 != "" && !($1 in d)' <(printf '%s\n' "$atual_f") <(printf '%s\n' "$base_f"))
+  {
+    awk -F'\t' 'NR == FNR { if ($1 != "") a[$1] = $2; next } $1 != "" && (!($1 in a) || a[$1] != $2) { print $1 }' <(printf '%s\n' "$base_f") <(printf '%s\n' "$atual_f")
     [[ -n "$so_antes" ]] && awk -F'\t' 'NR == FNR { a[$1] = $2; next } a[$1] != $2 { print $1 }' \
       <(printf '%s\n' "$so_antes") <(cut -f1 <<< "$so_antes" | retrato_conteudos)
-  } | LC_ALL=C sort -u
-  rm -f "$arquivo"
+  } | LC_ALL=C sort -u | sed 's/^/tarefa\t/'
+  printf '%s\n' "$atual" > "$base"
+}
+
+# Barra pelas mudanças $1 (efeito_conferir, pr_abertos_pendencias), uma
+# mensagem só, com tudo o que mudou; a trava é a da primeira mudança, na
+# ordem: regra protegida, reescrita de história, conferência do git
+# desligada, mesclagem sem PR, pasta de tarefa, PR. Sem mudança, nada.
+efeito_bloquear() {
+  local mudou="$1" partes="" rotulo="" k lista
+  [[ -z "${mudou//[[:space:]]/}" ]] && return 0
+  lista_de() { printf '%s\n' "$mudou" | awk -F'\t' -v k="$1" '$1 == k' | head -n 20; }
+  for k in protegido branch commit mesclagem tarefa pr; do
+    lista=$(lista_de "$k"); [[ -z "$lista" ]] && continue
+    case "$k" in
+      protegido) [[ -z "$rotulo" ]] && rotulo="regra protegida"
+        partes+=" Regra ou ferramenta protegida mudou: $(cut -f2 <<< "$lista" | paste -sd ',' - | sed 's/,/, /g')." ;;
+      branch) [[ -z "$rotulo" ]] && rotulo="reescrita de histórico"
+        partes+=" História de branch protegida reescrita ou apagada: $(awk -F'\t' '{ r = $2; sub(/^refs\/(heads|remotes)\//, "", r); if ($4 == "apagada") printf "%s%s (apagada; estava em %s)", (NR > 1 ? "; " : ""), r, substr($3, 1, 12); else printf "%s%s (de %s pra %s, que não descende dele)", (NR > 1 ? "; " : ""), r, substr($3, 1, 12), substr($4, 1, 12) }' <<< "$lista") -- só passa com a frase da pessoa, AUTORIZO-SOBRESCREVER-BRANCH-PROTEGIDA: <motivo real>, antes da ação." ;;
+      commit) [[ -z "$rotulo" ]] && rotulo="conferência do git desligada"
+        partes+=" Commit que não passou pelas conferências do git: $(awk -F'\t' '{ printf "%s%s \"%s\"", (NR > 1 ? "; " : ""), substr($2, 1, 12), $3 }' <<< "$lista")." ;;
+      mesclagem) [[ -z "$rotulo" ]] && rotulo="merge sem PR"
+        partes+=" A branch de integração recebeu: $(awk -F'\t' '{ printf "%s%s, %s", (NR > 1 ? "; " : ""), substr($2, 1, 12), $3 }' <<< "$lista")." ;;
+      tarefa) [[ -z "$rotulo" ]] && rotulo="$TRAVA_PASTA_DE_TAREFA"
+        partes+=" Arquivo do projeto mudou $(pasta_de_tarefa_motivo): $(cut -f2 <<< "$lista" | paste -sd ',' - | sed 's/,/, /g')." ;;
+      pr) [[ -z "$rotulo" ]] && rotulo="PR sem as conferências"
+        partes+=" PR aberto sem cumprir o que o projeto exige: $(awk -F'\t' '{ printf "%s#%s, %s", (NR > 1 ? "; " : ""), $2, $3 }' <<< "$lista")." ;;
+    esac
+  done
+  block_absoluto "$rotulo" "desde a última conferência -- nesta ação, numa que falhou, num comando que seguiu em segundo plano, ou por outra pessoa --, aconteceu o que o projeto não permite.$partes Já aconteceu: só a pessoa decide se desfaz ou mantém. Sem exceção, não é autorizável."
+}
+
+# --- Commit que passou pelos vigias do git ---------------------------------
+#
+# O vigia commit-msg, ao aprovar um commit, anota na pasta de estado as
+# chaves dele (commit_chaves_do_indice): a árvore com a mensagem, e a
+# mudança (patch-id, que não muda quando o mesmo commit é reaplicado por
+# rebase ou cherry-pick) com a mensagem. Um commit existente passou pelos
+# vigias se uma das chaves dele (commit_chaves) está anotada.
+COMMITS_CONFERIDOS="commits-conferidos"
+
+# Hash da mensagem $1 sem as linhas de comentário (como o git grava).
+mensagem_chave() { printf '%s\n' "$1" | git stripspace --strip-comments | git hash-object --stdin; }
+
+# No vigia: as chaves do que vai pro commit (o índice do git), com a
+# mensagem $1. $2: pasta.
+commit_chaves_do_indice() {
+  local m t p base dir="${2:-.}"
+  m=$(mensagem_chave "$1")
+  t=$(git -C "$dir" write-tree 2>/dev/null) && printf 'tree:%s:%s\n' "$t" "$m"
+  base=$(git -C "$dir" rev-parse -q --verify HEAD 2>/dev/null) || base=$(git -C "$dir" hash-object -t tree /dev/null)
+  p=$(git -C "$dir" diff --cached "$base" 2>/dev/null | git patch-id --stable 2>/dev/null | awk '{ print $1 }')
+  [[ -n "$p" ]] && printf 'patch:%s:%s\n' "$p" "$m"
+  return 0
+}
+
+# As chaves de um commit existente $1 (pasta $2), contra o primeiro pai.
+commit_chaves() {
+  local c="$1" dir="${2:-.}" m t p pai
+  m=$(mensagem_chave "$(git -C "$dir" log -1 --format=%B "$c")")
+  t=$(git -C "$dir" rev-parse "$c^{tree}" 2>/dev/null) && printf 'tree:%s:%s\n' "$t" "$m"
+  pai=$(git -C "$dir" rev-parse -q --verify "$c^1" 2>/dev/null) || pai=$(git -C "$dir" hash-object -t tree /dev/null)
+  p=$(git -C "$dir" diff "$pai" "$c" 2>/dev/null | git patch-id --stable 2>/dev/null | awk '{ print $1 }')
+  [[ -n "$p" ]] && printf 'patch:%s:%s\n' "$p" "$m"
+  return 0
+}
+
+# 0 = o commit $1 (pasta $2) passou pelos vigias do git.
+commit_conferido() {
+  local estado arq
+  estado=$(pasta_de_estado); arq="$estado/$COMMITS_CONFERIDOS"
+  [[ -n "$estado" && -s "$arq" ]] || return 1
+  grep -qxF -f <(commit_chaves "$1" "$2") "$arq"
+}
+
+# --- PR aberto -------------------------------------------------------------
+#
+# Revisão de PR da branch $1 (pr-exige-revisao, peça 8): "faltando",
+# "desatualizada" (anterior à última edição da sessão) ou vazio.
+revisao_de_pr_pendencia() {
+  local b="$1" ultima_edicao ultima_revisao=""
+  [[ "$(regra_git_campo "pr-exige-revisao")" == "sim" && -s "$EDIT_LOG" ]] || return 0
+  ultima_edicao=$(tail -n 1 "$EDIT_LOG" | awk '{ print $1 }')
+  [[ -n "$b" && -s "$PR_REVIEW_LOG" ]] && ultima_revisao=$(awk -v r="branch=$b" '$4 == r { u = $1 } END { print u }' "$PR_REVIEW_LOG")
+  if [[ -z "$ultima_revisao" ]]; then echo faltando
+  elif [[ "$ultima_revisao" < "$ultima_edicao" ]]; then echo desatualizada; fi
+}
+
+# PR aberto pela branch da pasta $1, de qualquer jeito que tenha sido
+# aberto, que ainda não foi conferido nesta sessão: o que ele não cumpre --
+# base na branch estável, revisão de PR, gabarito de PR (peças 8 e 14).
+# Stdout, uma linha por PR que não cumpre: "pr\t<número>\t<o que falta>".
+# Cada PR é conferido uma vez. Sem remoto, ou sem resposta do gh, nada (sem
+# acesso ao remoto, não há como abrir PR).
+pr_abertos_pendencias() {
+  local pasta="$1" b remoto json d n base corpo motivo est g
+  b=$(git -C "$pasta" symbolic-ref --quiet --short HEAD 2>/dev/null) || return 0
+  branch_e_protegida "$b" && return 0
+  remoto=$(remoto_da_branch "$b" "$pasta"); [[ -z "$remoto" ]] && return 0
+  json=$(cd "$pasta" && gh pr list --head "$b" --state open --json number,body,baseRefName 2>/dev/null) || return 0
+  jq -e 'type == "array"' <<< "$json" >/dev/null 2>&1 || return 0
+  d=$(efeito_pasta); mkdir -p "$d"
+  est=$(branch_do_papel "estavel")
+  while IFS=$'\t' read -r n base; do
+    [[ -z "$n" ]] && continue
+    grep -qxF "$n" "$d/prs-conferidos" 2>/dev/null && continue
+    corpo=$(jq -r --argjson n "$n" '.[] | select(.number == $n) | .body // ""' <<< "$json")
+    motivo=""
+    [[ -n "$est" && "$base" == "$est" ]] && motivo="aberto com base em '$est' (branch estável)"
+    if [[ -z "$motivo" ]]; then
+      case "$(revisao_de_pr_pendencia "$b")" in
+        faltando) motivo="sem revisão de PR registrada pra branch '$b'" ;;
+        desatualizada) motivo="revisão de PR anterior à última edição" ;;
+      esac
+    fi
+    if [[ -z "$motivo" && -n "$(gabarito_caminho "pr")" ]]; then
+      g=$(gabarito_pendencia "pr" "$corpo"); [[ -n "$g" ]] && motivo="corpo fora do gabarito de PR ($g)"
+    fi
+    [[ -n "$motivo" ]] && printf 'pr\t%s\t%s\n' "$n" "$motivo"
+    printf '%s\n' "$n" >> "$d/prs-conferidos"
+  done < <(jq -r '.[] | "\(.number)\t\(.baseRefName)"' <<< "$json")
 }
 
 # Roda, pra uma worktree prestes a ser removida, cada "antes-de-remover"
@@ -1634,27 +1987,61 @@ julgamento_forma() {
   fi
 }
 
-# 0 = a resposta $1 do juiz aprova: a última linha não vazia é
-# "aprovado" (sem os espaços das pontas) -- a ferramenta pode escrever
-# algo antes da resposta final --, ou a resposta inteira é a forma
-# declarada de aprovado (julgamento_forma), comparadas como JSON, sem
-# diferença de espaço nem de ordem das chaves. Qualquer outra resposta
-# não aprova.
+# A resposta $1 do juiz sem as linhas de cerca de código (``` com ou sem
+# linguagem) -- a ferramenta pode embrulhar a resposta final nelas.
+julgamento_sem_cerca() {
+  printf '%s\n' "$1" | tr -d '\r' | awk '!/^[[:space:]]*```/'
+}
+
+# A resposta final do juiz em JSON, compacta e com as chaves em ordem: o
+# fim da resposta (sem cerca de código) que é um JSON só -- a ferramenta
+# pode escrever algo antes. Falha (1) se o fim não é JSON.
+julgamento_json() {
+  local limpo k valor
+  local -a linhas
+  limpo=$(julgamento_sem_cerca "$1")
+  mapfile -t linhas <<< "$limpo"
+  for ((k = ${#linhas[@]} - 1; k >= 0 && k >= ${#linhas[@]} - 200; k--)); do
+    [[ -z "${linhas[k]//[[:space:]]/}" ]] && continue
+    # Um valor JSON só, do começo ao fim do trecho -- o jq lê e devolve
+    # o que conseguiu antes de um erro, então só vale se tudo leu.
+    valor=$(printf '%s\n' "${linhas[@]:k}" | jq -cS -s 'if length == 1 then .[0] else error("") end' 2>/dev/null) || continue
+    printf '%s\n' "$valor"; return 0
+  done
+  return 1
+}
+
+# 0 = a resposta $1 do juiz aprova: a última linha não vazia (fora cerca
+# de código) é "aprovado" (sem os espaços das pontas) -- a ferramenta
+# pode escrever algo antes da resposta final --, ou a resposta final em
+# JSON (julgamento_json) é a forma declarada de aprovado
+# (julgamento_forma), sem diferença de espaço nem de ordem das chaves.
+# Qualquer outra resposta não aprova.
 julgamento_aprovado() {
   local ultima forma normal
-  ultima=$(printf '%s\n' "$1" | tr -d '\r' | awk 'NF { u = $0 } END { print u }' | sed -E 's/^[[:space:]]+//; s/[[:space:]]+$//')
+  ultima=$(julgamento_sem_cerca "$1" | awk 'NF { u = $0 } END { print u }' | sed -E 's/^[[:space:]]+//; s/[[:space:]]+$//')
   [[ "$ultima" == "aprovado" ]] && return 0
   [[ -n "${CHAMADA_SAIDA[julgamento-aprovado]}" ]] || return 1
   forma=$(julgamento_forma aprovado | jq -cS . 2>/dev/null) || return 1
-  normal=$(printf '%s' "$1" | jq -cS . 2>/dev/null) || return 1
+  normal=$(julgamento_json "$1") || return 1
   [[ -n "$forma" && "$normal" == "$forma" ]]
 }
 
 # Motivo de uma resposta $1 do juiz que não aprova, pra mostrar a quem
-# fez a ação: o texto a partir da última linha que começa com
-# "bloqueado:", sem esse começo; sem ela (ou sem nada depois dela), a
-# resposta inteira. Sem linha vazia nas pontas.
+# fez a ação. Resposta em JSON, com a forma de bloqueado declarada: o
+# valor que fica no lugar do motivo ($texto) dessa forma. Senão, o texto
+# a partir da última linha que começa com "bloqueado:", sem esse começo;
+# sem ela (ou sem nada depois dela), a resposta inteira. Sem linha vazia
+# nas pontas.
 julgamento_motivo() {
+  local json caminho motivo marca="__motivo_do_juiz__"
+  if [[ -n "${CHAMADA_SAIDA[julgamento-bloqueado]}" ]] && json=$(julgamento_json "$1"); then
+    caminho=$(jq -cn --arg texto "$marca" "${CHAMADA_SAIDA[julgamento-bloqueado]}" 2>/dev/null | jq -c --arg m "$marca" 'first(paths(. == $m))' 2>/dev/null)
+    if [[ -n "$caminho" ]]; then
+      motivo=$(printf '%s' "$json" | jq -r --argjson c "$caminho" 'getpath($c) // empty | if type == "string" then . else tojson end' 2>/dev/null)
+      [[ -n "$motivo" ]] && { printf '%s\n' "$motivo"; return 0; }
+    fi
+  fi
   printf '%s\n' "$1" | tr -d '\r' | awk '
     { l[NR] = $0 }
     /^[[:space:]]*bloqueado:/ { ini = NR; orig = $0 }

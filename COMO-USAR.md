@@ -61,8 +61,10 @@ texto puro; o projeto os registra na própria ferramenta de IA, cada
 um pela consulta `scripts/consulta.sh instrucoes <nome>`, que mostra as
 instruções dele com a pasta do módulo na primeira linha. Cada um
 declara, na lista `pode:` do topo do arquivo, tudo o que faz (ler e
-listar dentro do projeto, a forma exata de cada comando, quem ele
-chama); o gancho reconhece o assistente pelo dado `assistente-nome`
+listar dentro do projeto -- os que listam, também por `git ls-files`,
+pra ferramenta sem ação própria de listar (ver
+[decisions/0088](<decisions/0088-assistentes-listam-arquivos-pelo-git.md>)) --, a
+forma exata de cada comando, quem ele chama); o gancho reconhece o assistente pelo dado `assistente-nome`
 ou por ele ter pedido as próprias instruções pela consulta, barra o
 resto e, com `saida: permitir` declarado, aprova o que está na lista
 (ver
@@ -127,9 +129,56 @@ projeto, e cada peça exige a própria declaração explícita.
   caminho (uma barra `/` no início, sem comentário na mesma linha do
   caminho) -- por exemplo, o arquivo de declaração, a pasta de estado
   e o arquivo que configura a ferramenta de IA. Os caminhos desse
-  bloco nunca contam como parte do produto. Nada precisa existir em
+  bloco nunca contam como parte do produto: valem a partir da raiz da
+  pasta de trabalho (a principal ou uma worktree), pelo lugar que
+  indicam, e um comando de terminal só conta como deles quando todo
+  caminho que ele cita fica dentro deles (ver
+  [decisions/0082](<decisions/0082-caminho-vale-pelo-lugar-que-indica.md>)). Nada precisa existir em
   cada worktree: o módulo lê a declaração e guarda o estado na pasta
   principal do repositório.
+
+## Pra valer sem brecha: o que o projeto faz
+
+Uma trava é determinística quando dá a mesma resposta pra qualquer forma
+da ação, sem depender de reconhecer formas conhecidas. O módulo confere
+assim, sozinho:
+
+- pelos vigias do git, em todo commit e todo envio que passa por eles,
+  feitos pela IA ou não: a mensagem e o conteúdo do commit
+  ([decisions/0089](<decisions/0089-conteudo-do-commit-conferido-pelo-vigia-do-git.md>)),
+  o julgamento do commit, o commit direto em branch protegida, o envio que
+  reescreveria uma branch protegida, o rebase dela;
+- pelo que mudou de verdade desde a última conferência, depois de cada ação
+  e no fim de cada resposta: caminho protegido, branch protegida (aqui e na
+  cópia do remoto), commit que não passou pelos vigias, o que a branch de
+  integração recebeu, o que fica fora da pasta de tarefa, PR aberto de
+  qualquer jeito
+  ([decisions/0090](<decisions/0090-o-que-muda-de-verdade-conferido-pelo-efeito.md>)).
+
+Pra isso, o projeto:
+
+1. **Liga os vigias do git** (`scripts/instalar.sh`). Sem eles, nenhum
+   commit passa pelas conferências, e todo commit novo conta como sem elas.
+2. **Liga os momentos "depois de cada ação" e "fim de cada resposta"** aos
+   ganchos do módulo (`MANUAL.md`, passo 3): é neles que a conferência pelo
+   efeito roda.
+3. **Faz só a pessoa mandar mensagem pro momento "a pessoa mandou uma
+   mensagem".** As frases de liberação e o fim da espera depois de uma
+   trava que só a pessoa resolve dependem disso. Se a ferramenta chama esse
+   momento também pra mensagem que ninguém digitou (aviso de tarefa
+   agendada, de assistente terminando em segundo plano, mensagem de outra
+   sessão) e não diz a origem, o projeto desliga, na configuração da
+   própria ferramenta, tudo o que gera essas mensagens -- ou, quando cada
+   uma é uma ação de nome próprio, barra essas ações com um padrão
+   `superficie=acao absoluto=sim` (peça 5). Sem uma das duas, uma mensagem
+   automática conta como da pessoa (ver
+   [findings.md](<docs/findings.md#2026-12-31-mensagem-que-nao-e-da-pessoa-contava-como-da-pessoa>)).
+4. **Declara caminho protegido pro que não pode mudar** (peça 16), nunca um
+   padrão de texto (`valor=".*"` na superfície `edicao` confere só o texto
+   novo, e uma edição que só apaga passa).
+
+A lista do que roda no terminal (peça 15) continua valendo como trava antes
+da ação: o que não está nela não roda.
 
 ## Dezesseis peças genéricas de convenção de projeto
 
@@ -172,7 +221,10 @@ escopo-ignorado: <nome>[,<nome>...]
   precisa ter um desses artefatos tocado na sessão.
 
 - `<id>` -- token livre, único dentro do bloco.
-- `caminho=` -- exatamente um `{escopo}` (único segmento de caminho
+- `caminho=` -- relativo à raiz da pasta de trabalho onde o arquivo fica
+  (a principal ou uma worktree), qualquer que seja a pasta atual da
+  sessão (ver [decisions/0082](<decisions/0082-caminho-vale-pelo-lugar-que-indica.md>));
+  exatamente um `{escopo}` (único segmento de caminho
   capturado); pode terminar em `/**` pra declarar um artefato
   "catálogo" (qualquer coisa que não bateu com nenhum template mais
   específico declarado antes dele).
@@ -205,8 +257,9 @@ Com `so-ponteiro-estrita=bloqueio`, bloqueia direto, sem pergunta.
 ### Peça 4 — último-da-sequência
 
 Ativada por `ultimo-do-escopo=sim` no artefato (peça 2) -- marca o
-`<id>` como o fecho daquele escopo; qualquer outra edição no mesmo
-escopo, depois dele já ter sido tocado, bloqueia.
+`<id>` como o fecho daquele escopo; edição de outro artefato do mesmo
+escopo, depois dele já ter sido tocado, bloqueia -- na edição e no
+commit; editar de novo o próprio fecho não.
 
 ### Peça 5 — padrão exigido ou proibido
 
@@ -248,6 +301,10 @@ padrao: <id> tipo=exigido-se gatilho=<regex> valor=<regex> superficie=<lista> [c
   valores especiais da peça; a recusa usa o `motivo=` e cita a linha do
   corpo que viola. Ali o padrão é só veredito, sem `AUTORIZO-TRAVA`. Ver
   [decisions/0076](<decisions/0076-vigia-da-mensagem-de-commit-usa-a-biblioteca.md>).
+  O `scripts/hooks/pre-commit` confere do mesmo jeito `commit-diff`,
+  `commit-diff-novo`, `esquema-embutido`, `exige-companheiro` e a
+  pendência resolvida (peça 9), no que vai mesmo pro commit, em todo
+  commit -- ver [decisions/0089](<decisions/0089-conteudo-do-commit-conferido-pelo-vigia-do-git.md>).
 - Valores especiais de `valor=`: `@emoji` (qualquer emoji) e
   `@git-status-limpo` (em `tipo=exigido-se`: nada fora de commit no
   repositório da pasta onde o comando ou a resposta roda).
@@ -259,9 +316,9 @@ padrao: <id> tipo=exigido-se gatilho=<regex> valor=<regex> superficie=<lista> [c
   comando que abre o PR, com o gatilho ancorado no começo de um pedaço
   do comando. Nele valem a pasta limpa e a etiqueta de entrega (ver
   [decisions/0063](<decisions/0063-entrega-no-pr-com-etiqueta-e-pasta-limpa.md>)):
-  `padrao: entrega-com-repositorio-limpo tipo=exigido-se gatilho="(^|[;&|(])[[:space:]]*gh[[:space:]]+pr[[:space:]]+create\b" valor=@git-status-limpo superficie=comando motivo="..."`
+  `padrao: entrega-com-repositorio-limpo tipo=exigido-se gatilho="(^|[;&|(])[[:space:]]*gh[[:space:]]+pr[[:space:]]+(create|new)\b" valor=@git-status-limpo superficie=comando motivo="..."`
   e
-  `padrao: entrega-com-etiqueta tipo=exigido-apos-comando gatilho="(^|[;&|(])[[:space:]]*gh[[:space:]]+pr[[:space:]]+create\b" valor="<etiqueta>" superficie=resposta motivo="..."`
+  `padrao: entrega-com-etiqueta tipo=exigido-apos-comando gatilho="(^|[;&|(])[[:space:]]*gh[[:space:]]+pr[[:space:]]+(create|new)\b" valor="<etiqueta>" superficie=resposta motivo="..."`
   (a etiqueta é escolha de cada projeto).
 - Tipos a mais: `tipo=citacao-exige-leitura valor=<regex>
   superficie=edicao` (cada trecho do texto novo que bate precisa ter
@@ -287,6 +344,8 @@ não-vazio (ou o contrário), exige que `toca=` já tenha sido tocado na
 mesma sessão. Sem `sinal=`, "vazio" é "o artefato não existe" (cobre
 módulo novo); com `sinal=`, "vazio" é "o recorte relevante do
 conteúdo não bate com `sinal=`" (cobre pendência sem item aberto).
+Numa edição de trecho, o estado é o do arquivo inteiro, antes e depois
+da troca (ver [decisions/0083](<decisions/0083-ultimo-do-escopo-e-sincronia-pelo-arquivo-inteiro.md>)).
 
 ### Peça 7 — portão de julgamento, com pergunta e confirmação
 
@@ -332,10 +391,19 @@ branch-protegida: <nome> [papel=integracao|estavel]
 <!-- conformidade-branches-protegidas-fim -->
 ```
 
-- Toda branch protegida (com ou sem papel): nunca reescrita (`rebase`,
-  `commit --amend`, `reset --hard`, `push --force`, `branch -f` --
-  reconhecidos só no pedaço git do comando, ver
-  [decisions/0062](<decisions/0062-reescrita-de-historico-reconhecida-so-no-pedaco-git-do-comando.md>)), nunca recebe
+- Toda branch protegida (com ou sem papel): nunca reescrita nem apagada
+  -- estando nela ou nomeando-a de outra branch: `rebase`,
+  `commit --amend`, `reset --hard` e `reset` que leva a branch a outro
+  commit, `push` forçado ou que apaga (`-f`, `--force`, `+<ref>`,
+  `:<ref>`, `--delete`, `--mirror`), `branch -f`/`-d`/`-D`/`-m`/`-M`/`-c`/`-C`,
+  `update-ref`, `checkout -B`, `switch -C`, `worktree add -B`,
+  `pull --rebase`, `fetch` forçado, `filter-branch` -- lidos só no pedaço
+  git do comando, com apelido do git trocado pelo que ele quer dizer (ver
+  [decisions/0062](<decisions/0062-reescrita-de-historico-reconhecida-so-no-pedaco-git-do-comando.md>)
+  e [decisions/0081](<decisions/0081-comando-do-git-e-do-gh-lido-como-eles-leem.md>);
+  feito de outro jeito, é visto depois, pela ponta da branch aqui e na
+  cópia do remoto, comparada com a da última conferência -- ver
+  [decisions/0090](<decisions/0090-o-que-muda-de-verdade-conferido-pelo-efeito.md>)); nunca recebe
   commit direto -- só `merge --no-ff`. Vale também fora da ferramenta de
   IA, nos vigias nativos do git: `pre-push` e `pre-rebase` (reescrita) e
   `pre-commit` (commit direto, decidido pelo estado do git: branch atual
@@ -344,8 +412,9 @@ branch-protegida: <nome> [papel=integracao|estavel]
   ele, um projeto novo não começa (ver [decisions/0078](<decisions/0078-projeto-novo-comeca-dentro-das-regras-sem-remoto-fixo.md>)).
 - `papel=integracao` -- a branch onde todo trabalho de tarefa se
   acumula. Acrescenta: merge nela sempre usa `--no-ff`; mesclar exige
-  PR já existente (aberto, fechado ou mesclado) com origem na branch
-  trazida; `git worktree add` a partir dela usa a cópia do remoto dela
+  PR já existente (aberto, fechado ou mesclado) com origem em cada branch
+  trazida (os argumentos do merge, sem as opções nem o valor delas, como
+  `-m "<mensagem>"`); `git worktree add` a partir dela usa a cópia do remoto dela
   em vez da ref local (evita worktree nascer atrasada) -- o remoto
   configurado na própria branch, senão o único remoto que tem cópia dela,
   senão o único remoto do repositório; sem remoto, a ref local é a única
@@ -373,8 +442,10 @@ branch-protegida: <nome> [papel=integracao|estavel]
   esse commit, registrando em `overrides.log`. Commit direto feito fora
   da IA é decisão da pessoa, por conta própria.
 - Regras de fluxo de git opcionais, no mesmo bloco:
-  `pr-exige-revisao: sim` (abrir PR exige a revisão de PR,
-  `assistentes/revisar-pr.md`, registrada depois da última edição) e
+  `pr-exige-revisao: sim` (abrir PR, por `gh pr create` ou `gh pr new`,
+  exige a revisão de PR, `assistentes/revisar-pr.md`, registrada na
+  branch da pasta onde o PR é aberto, depois da última edição -- ver
+  [decisions/0086](<decisions/0086-revisao-de-pr-vale-pra-branch-da-tarefa.md>)) e
   `reescrita-exige-investigacao: regex="<regex>"` (reescrever histórico
   exige, antes, algum comando que bata com a regex já rodado na
   sessão).
@@ -428,6 +499,11 @@ worktree: antes-de-remover se-existir=<caminho-dentro-da-worktree> comando="<com
   bate com o glob. Ver [decisions/0079](<decisions/0079-pasta-de-tarefa-pelo-lugar-do-arquivo-e-pelo-efeito.md>).
 - `antes-de-remover` -- ao remover uma worktree, se o arquivo existir
   dentro dela, roda o comando na pasta desse arquivo.
+- `remover-pasta-de-tarefa.sh` (o momento em que a ferramenta remove
+  uma pasta de tarefa) roda o `antes-de-remover` e remove a worktree pelo
+  git, sem forçar: pasta com mudança fora de commit ou arquivo novo
+  fica, e o gancho termina com código 1 e o motivo; a branch fica (ver
+  [decisions/0085](<decisions/0085-remover-pasta-de-tarefa-remove-a-worktree.md>)).
 
 ### Peça 11 — lembretes
 
@@ -487,7 +563,9 @@ saída de ferramenta nenhuma.
   avisa algo à IA (`depois-da-acao`,
   `depois-de-entrar-na-pasta-de-tarefa`, `conversa-resumida`,
   `mensagem-da-pessoa`), mais `julgamento-aprovado` e
-  `julgamento-bloqueado` (resposta do juiz, peça 13). Sem formato
+  `julgamento-bloqueado` (resposta do juiz, peça 13: vale o fim da
+  resposta, sem cerca de código, e o motivo é o valor no lugar de
+  `$texto` -- ver [decisions/0084](<decisions/0084-resposta-do-juiz-lida-no-fim-sem-cerca.md>)). Sem formato
   declarado, o aviso sai como texto puro, `perguntar` vira bloqueio e
   o juiz responde `aprovado` ou `bloqueado: <motivo>`.
 - `juiz:` -- opcional; uma linha de shell, rodada por `bash -c` na
@@ -541,7 +619,7 @@ gabarito: <momento> caminho=<arquivo do projeto> [secao="<regex>"]
 - `caminho=` -- arquivo do projeto, relativo à pasta principal do
   repositório, ou absoluto; pode ficar fora do controle de versão. O
   módulo não guarda gabarito nenhum.
-- Antes de `git commit` e de `gh pr create`, com gabarito declarado pro
+- Antes de `git commit` e de `gh pr create` (ou `gh pr new`), com gabarito declarado pro
   momento: o arquivo precisa existir e ter sido lido por inteiro nesta
   sessão (vale até a conversa ser resumida); senão bloqueia (liberável
   com `AUTORIZO-TRAVA`).
@@ -605,9 +683,20 @@ protegido: <caminho>
   declaração do projeto, e a configuração e os vigias do git do
   projeto.
 - Pular ou desligar as conferências do git também é sempre da pessoa:
-  `--no-verify` (e `-n` no commit), `core.hooksPath` ou
-  `conformidade.*` em `git config` ou em linha (`-c`), configuração do
-  git por variável de ambiente.
+  `--no-verify` em qualquer abreviação que o git aceita (e `-n` no
+  commit), `core.hooksPath` ou `conformidade.*` em `git config`, em
+  linha (`-c`, `--config-env`), por variável de ambiente ou num arquivo
+  incluído (`include.path`, `includeIf.<condição>.path`), e apelido do
+  git que faz qualquer uma dessas coisas -- usado, definido em linha ou
+  com `git config alias.<nome>` (ver
+  [decisions/0081](<decisions/0081-comando-do-git-e-do-gh-lido-como-eles-leem.md>)).
+- O caminho vale pelo lugar que indica: todo destino de redirecionamento
+  e o nome partido por aspas ou barra invertida, que o shell junta (ver
+  [decisions/0082](<decisions/0082-caminho-vale-pelo-lugar-que-indica.md>)).
+- Depois de cada ação e no fim de cada resposta, o conteúdo de cada
+  caminho protegido é comparado com o da última conferência: mudou de
+  qualquer jeito, o trabalho para até a pessoa responder (ver
+  [decisions/0090](<decisions/0090-o-que-muda-de-verdade-conferido-pelo-efeito.md>)).
 - Ver [decisions/0075](<decisions/0075-regras-protegidas-e-conferencias-do-git.md>).
 
 ## Prática recomendada, fora do que o módulo checa sozinho

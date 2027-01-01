@@ -786,41 +786,66 @@ internal_tooling_paths() {
   ' "$gitignore"
 }
 
-# Um caminho de arquivo/pasta é parte da ferramenta interna acima?
-# Compara prefixo, depois de normalizar barra e remover barra inicial
-# (caminho pode chegar absoluto, ex. "H:/.../modulos/conformidade/x", ou
-# relativo, ex. "modulos/conformidade/x" -- checa só o final relevante).
+# Um caminho de arquivo/pasta é parte da ferramenta interna acima? O
+# caminho ($1; relativo, a partir da pasta $2 ou da pasta atual) vale
+# pelo lugar que ele indica, com "." e ".." resolvidos, e a lista vale a
+# partir da raiz da pasta de trabalho onde ele fica (a principal ou uma
+# worktree): "<pasta de trabalho>/<item da lista>" ou dentro dele --
+# nunca uma pasta de mesmo nome mais funda, nem um caminho que só passa
+# pela pasta interna (ex.: "<interna>/../src").
 is_internal_tooling_path() {
   local caminho rel
-  caminho=$(normalize_path "$1")
-  [[ -z "$caminho" ]] && return 1
+  caminho=$(caminho_relativo_a_pasta_de_trabalho "$(caminho_absoluto "$1" "${2:-$(normalize_path "$(entrada pasta-atual)")}")")
+  [[ -z "$caminho" || "$caminho" == /* || "$caminho" =~ ^[A-Za-z]:/ ]] && return 1
   while IFS= read -r rel; do
     [[ -z "$rel" ]] && continue
     case "$caminho" in
-      "$rel"|"$rel"/*|*"/${rel}"|*"/${rel}"/*) return 0 ;;
+      "$rel"|"$rel"/*) return 0 ;;
     esac
   done < <(internal_tooling_paths)
   return 1
 }
 
-# Mesma checagem, pra um comando de terminal inteiro (não um único
-# caminho) -- usada quando a ação é de terminal, em vez de leitura,
-# escrita ou edição com um arquivo só. Aceita se QUALQUER caminho da lista aparecer em
-# algum lugar do texto do comando -- mais solto que is_internal_tooling_path
-# de propósito (um comando pode ter vários argumentos, redirecionamento,
-# pipe; exigir que o comando inteiro comece com o caminho bloquearia
-# comandos legítimos como "cd modulos/conformidade && ...", "ls -la
-# <pasta interna>", "diff a b" com "a"/"b" dentro de uma pasta interna).
+# Mesma checagem, pra um comando de terminal inteiro: cada pedaço do
+# comando (comando_pedacos) só cita caminhos da ferramenta interna --
+# toda palavra depois do programa que indica um caminho (tem "/" ou
+# existe a partir da pasta $2) fica dentro dela, e ao menos uma palavra
+# assim existe. Comentário do shell não conta (pedaco_analisar).
 command_touches_internal_tooling() {
-  local comando="$1" rel
-  [[ -z "$comando" ]] && return 1
-  while IFS= read -r rel; do
-    [[ -z "$rel" ]] && continue
-    case "$comando" in
-      *"$rel"*) return 0 ;;
-    esac
-  done < <(internal_tooling_paths)
-  return 1
+  local comando="$1" pasta="${2:-$(normalize_path "$(entrada pasta-atual)")}" pedaco w algum=false
+  [[ -z "$comando" || -z "$(internal_tooling_paths)" ]] && return 1
+  while IFS= read -r -d '' pedaco; do
+    pedaco_analisar "$pedaco"
+    pedaco_sem_palavras_reservadas
+    [[ ${#PEDACO_PALAVRAS[@]} -eq 0 ]] && continue
+    for w in "${PEDACO_PALAVRAS[@]:1}" "${PEDACO_REDIR_ARQUIVOS[@]}"; do
+      [[ -z "$w" || "$w" == -* ]] && continue
+      [[ "$w" == */* || -e "$(caminho_absoluto "$w" "$pasta")" ]] || continue
+      is_internal_tooling_path "$w" "$pasta" || return 1
+      algum=true
+    done
+  done < <(comando_pedacos "$comando")
+  $algum
+}
+
+# Caminho absoluto $1 relativo à raiz da pasta de trabalho do projeto
+# onde ele fica (pasta_de_trabalho_de: a principal ou uma worktree) --
+# o caminho que os modelos da declaração usam (peça 2), qualquer que
+# seja a pasta atual da sessão. Fora do projeto, o próprio $1.
+caminho_relativo_a_pasta_de_trabalho() {
+  local abs wt real
+  abs=$(normalize_path "$1")
+  [[ -z "$abs" ]] && return 0
+  wt=$(pasta_de_trabalho_de "$abs")
+  if [[ -n "$wt" ]]; then
+    if [[ "$abs" == "$wt/"* ]]; then printf '%s' "${abs#"$wt"/}"; return 0; fi
+    real=$(caminho_real "$abs")
+    [[ "$real" == "$wt/"* ]] && { printf '%s' "${real#"$wt"/}"; return 0; }
+    real=$(cd "$wt" 2>/dev/null && pwd -P)
+    local ra; ra=$(caminho_real "$abs")
+    [[ -n "$real" && "$ra" == "$real/"* ]] && { printf '%s' "${ra#"$real"/}"; return 0; }
+  fi
+  printf '%s' "$abs"
 }
 
 # --- Validade de uma leitura (decisions/0068) ------------------------
@@ -905,6 +930,10 @@ comando_segmentos() {
     | sed -E 's/^[[:space:]]+//' | grep -v '^$'
 }
 
+# Abertura de PR no começo de um pedaço do comando (comando_tem_segmento):
+# "gh pr create" e o sinônimo que o próprio gh aceita, "gh pr new".
+ABRE_PR_INICIO='gh[[:space:]]+pr[[:space:]]+(create|new)\b'
+
 # 0 = algum pedaço do comando começa com o comando pedido (regex -E,
 # ancorada no começo do pedaço, depois de atribuição de variável) --
 # "echo 'gh pr create'" não é abrir PR.
@@ -917,40 +946,11 @@ comando_tem_segmento() {
   return 1
 }
 
-# 0 = algum pedaço git do comando reescreve histórico: subcomando
-# rebase; commit com --amend; reset com --hard; push com -f/--force
-# (inclusive --force-with-lease); branch com -f/--force (move a ponta
-# de uma branch). Opções globais antes do subcomando (-C <pasta>,
-# -c <chave=valor>, --opção) e atribuição de variável antes do git são
-# puladas.
+# 0 = algum pedaço git do comando reescreve histórico (comando_reescritas,
+# mais abaixo, na seção das conferências do git). $2: pasta onde o
+# comando roda.
 comando_reescreve_historico() {
-  local seg resto sub args
-  while IFS= read -r seg; do
-    seg=$(printf '%s' "$seg" | sed -E 's/^([A-Za-z_][A-Za-z0-9_]*=[^[:space:]]*[[:space:]]+)*//')
-    [[ "$seg" =~ ^git([[:space:]]|$) ]] || continue
-    resto="${seg#git}"
-    while :; do
-      if [[ "$resto" =~ ^[[:space:]]+-[Cc][[:space:]]+[^[:space:]]+(.*)$ ]]; then
-        resto="${BASH_REMATCH[1]}"
-      elif [[ "$resto" =~ ^[[:space:]]+-[^[:space:]]*(.*)$ ]]; then
-        resto="${BASH_REMATCH[1]}"
-      else
-        break
-      fi
-    done
-    sub=$(printf '%s' "$resto" | awk '{print $1}')
-    args=" $(printf '%s' "$resto" | sed -E 's/^[[:space:]]*[^[:space:]]+//') "
-    case "$sub" in
-      rebase) return 0 ;;
-      commit) [[ "$args" =~ [[:space:]]--amend([[:space:]]|=) ]] && return 0 ;;
-      reset) [[ "$args" =~ [[:space:]]--hard([[:space:]]|=) ]] && return 0 ;;
-      push|branch)
-        [[ "$args" =~ [[:space:]]--force([[:space:]]|=|-) ]] && return 0
-        [[ "$args" =~ [[:space:]]-[A-Za-z]*f[A-Za-z]*[[:space:]] ]] && return 0
-        ;;
-    esac
-  done < <(comando_segmentos "$1")
-  return 1
+  [[ -n "$(comando_reescritas "$1" "${2:-.}")" ]]
 }
 
 # --- Assistentes do módulo (decisions/0072) --------------------------
@@ -1392,8 +1392,8 @@ _pedaco_palavra() {
   else PEDACO_PALAVRAS+=("$1"); fi
 }
 
-# Palavras de um pedaço (PEDACO_PALAVRAS, sem aspas, sem redirecionamento
-# e sem atribuição de variável no começo), o primeiro arquivo que ele
+# Palavras de um pedaço (PEDACO_PALAVRAS, sem aspas, sem redirecionamento,
+# sem atribuição de variável no começo e sem comentário), o primeiro arquivo que ele
 # escreve por redirecionamento (PEDACO_REDIR_ARQUIVO) e todos eles, na
 # ordem (PEDACO_REDIR_ARQUIVOS -- o shell cria cada um, não só o
 # primeiro); /dev/null e descritor não contam.
@@ -1427,6 +1427,9 @@ pedaco_analisar() {
       $tem && _pedaco_palavra "$w"
       w=""; tem=false; ((i++)); continue
     fi
+    # "#" no começo de uma palavra, fora de aspas: comentário do shell
+    # até o fim do pedaço -- nada dali em diante roda.
+    [[ "$c" == '#' ]] && ! $tem && break
     w+="$c"; tem=true; ((i++))
   done
   $tem && _pedaco_palavra "$w"
@@ -1469,10 +1472,12 @@ caminho_protegido() {
 # Caminho protegido escrito em algum lugar do texto $1 (inclusive dentro
 # de outra palavra, como código entre aspas): na forma absoluta, relativa
 # à pasta principal do projeto, ou a partir da pasta pessoal ("~/",
-# "$HOME/"); vazio se nenhum.
+# "$HOME/"); vazio se nenhum. Vale também o texto sem aspas e sem barra
+# invertida: o shell junta "nome.j''son" ou "nome.j\son" num nome só.
 texto_cita_protegido() {
-  local t p proj casa forma
-  t=$(normalize_path "$1"); proj=$(normalize_path "$HOST_PROJECT_DIR"); casa=$(normalize_path "$HOME")
+  local t p proj casa forma t0
+  t0="$1"; t0="${t0//\'/}"; t0="${t0//\"/}"; t0="${t0//\\/}"
+  t="$(normalize_path "$1")"$'\n'"$t0"; proj=$(normalize_path "$HOST_PROJECT_DIR"); casa=$(normalize_path "$HOME")
   while IFS= read -r p; do
     [[ -z "$p" ]] && continue
     for forma in "$p" \
@@ -1499,37 +1504,377 @@ pedaco_sem_palavras_reservadas() {
   done
 }
 
-# Motivo, se o pedaço (PEDACO_PALAVRAS; texto cru em $1) pula ou desliga
-# as conferências do git: --no-verify (ou -n no commit), configuração que
-# liga os vigias (core.hooksPath) ou o módulo (conformidade.*), em linha
-# (-c) ou por variável de ambiente; vazio se não.
-git_conferencia_desligada() {
-  local raw="$1" i w k sub
-  local -a ws=("${PEDACO_PALAVRAS[@]}")
-  if [[ "$raw" =~ (^|[[:space:]])GIT_CONFIG[A-Z_]*= ]]; then echo "configuração do git por variável de ambiente"; return 0; fi
-  [[ ${#ws[@]} -gt 0 && "${ws[0]##*/}" == "git" ]] || return 0
-  i=1; sub=""
+# --- Leitura de um comando git ---------------------------------------
+#
+# Um pedaço de comando git, palavra por palavra, como o próprio git lê:
+# opções globais antes do subcomando, apelido (alias) trocado pelo que ele
+# quer dizer, opção longa abreviada (o git aceita qualquer começo que só
+# uma opção tenha).
+
+# Opções globais do git que levam o valor na palavra seguinte (conferido
+# no git 2.47.3); as outras levam o valor junto ("--opção=valor") ou
+# nenhum.
+GIT_OPCOES_GLOBAIS_COM_VALOR=" -C -c --git-dir --work-tree --namespace --config-env --attr-source "
+
+# Lê as palavras ($2...) de um pedaço git, rodando na pasta $1. Guarda:
+# GIT_PASTA (pasta onde o git roda, com cada -C), GIT_CONFIG_EM_LINHA
+# (cada "chave=valor" de -c e --config-env; o valor de --config-env, que
+# vem de variável de ambiente, fica "@ambiente"), GIT_SUB e GIT_ARGS.
+# Falha (1) se o pedaço não roda git.
+git_pedaco_ler() {
+  local i w v
+  local -a ws=("${@:2}")
+  GIT_SUB=""; GIT_ARGS=(); GIT_PASTA="$1"; GIT_CONFIG_EM_LINHA=()
+  [[ ${#ws[@]} -gt 0 && "${ws[0]##*/}" == "git" ]] || return 1
+  i=1
   while (( i < ${#ws[@]} )); do
     w="${ws[i]}"
     case "$w" in
-      -c) k="${ws[i+1],,}"; [[ "$k" == core.hookspath* || "$k" == conformidade.* ]] && { echo "git -c ${ws[i+1]}"; return 0; }; ((i += 2)); continue ;;
-      -c*) k="${w:2}"; k="${k,,}"; [[ "$k" == core.hookspath* || "$k" == conformidade.* ]] && { echo "git $w"; return 0; }; ((i++)); continue ;;
-      -C|--git-dir|--work-tree|--namespace|--exec-path|--super-prefix|--config-env) ((i += 2)); continue ;;
-      -*) ((i++)); continue ;;
-      *) sub="$w"; break ;;
-    esac
-  done
-  [[ -z "$sub" ]] && return 0
-  for w in "${ws[@]:i+1}"; do
-    case "$sub" in
-      config)
-        k="${w,,}"; [[ "$k" == core.hookspath* || "$k" == conformidade.* ]] && { echo "git config $w"; return 0; } ;;
-      commit)
-        [[ "$w" == "--no-verify" ]] && { echo "git commit --no-verify"; return 0; }
-        [[ "$w" =~ ^-[A-Za-z]*n[A-Za-z]*$ ]] && { echo "git commit $w"; return 0; } ;;
-      push|merge|am|pull|rebase|cherry-pick|revert)
-        [[ "$w" == "--no-verify" ]] && { echo "git $sub --no-verify"; return 0; } ;;
+      -C) GIT_PASTA=$(caminho_absoluto "${ws[i+1]}" "$GIT_PASTA"); ((i += 2)); continue ;;
+      -c) GIT_CONFIG_EM_LINHA+=("${ws[i+1]}"); ((i += 2)); continue ;;
+      -c*) GIT_CONFIG_EM_LINHA+=("${w:2}"); ((i++)); continue ;;
+      --config-env) v="${ws[i+1]}"; GIT_CONFIG_EM_LINHA+=("${v%%=*}=@ambiente"); ((i += 2)); continue ;;
+      --config-env=*) v="${w#--config-env=}"; GIT_CONFIG_EM_LINHA+=("${v%%=*}=@ambiente"); ((i++)); continue ;;
+      -*) [[ "$GIT_OPCOES_GLOBAIS_COM_VALOR" == *" $w "* ]] && ((i++)); ((i++)); continue ;;
+      *) GIT_SUB="$w"; GIT_ARGS=("${ws[@]:i+1}"); return 0 ;;
     esac
   done
   return 0
 }
+
+# 0 = $1 é comando do próprio git (embutido ou instalado com ele) -- um
+# apelido com esse nome o git nunca usa.
+git_comando_proprio() {
+  [[ -n "${GIT_COMANDOS_CACHE+x}" ]] || GIT_COMANDOS_CACHE=" $(git --list-cmds=builtins,main 2>/dev/null | tr '\n' ' ') "
+  [[ "$GIT_COMANDOS_CACHE" == *" $1 "* ]]
+}
+
+# Valor do apelido $1 do git, na pasta $2: o definido em linha neste
+# comando (GIT_CONFIG_EM_LINHA, o último vale), senão o da configuração.
+# Vazio se não há.
+git_apelido() {
+  local kv k v=""
+  for kv in "${GIT_CONFIG_EM_LINHA[@]}"; do
+    k="${kv%%=*}"
+    [[ "${k,,}" == "alias.${1,,}" ]] && v="${kv#*=}"
+  done
+  [[ -z "$v" ]] && v=$(git -C "$2" config --get "alias.$1" 2>/dev/null)
+  printf '%s' "$v"
+}
+
+# Palavras de um texto de comando simples, separadas por NUL, como
+# pedaco_analisar as lê (aspas agrupam), sem mexer no estado de quem chama.
+palavras_do_texto() (
+  pedaco_analisar "$1"
+  [[ ${#PEDACO_PALAVRAS[@]} -gt 0 ]] && printf '%s\0' "${PEDACO_PALAVRAS[@]}"
+)
+
+# Troca o apelido em GIT_SUB pelo que ele quer dizer, até 5 vezes
+# (apelido de apelido). Apelido de shell ("!comando") fica em
+# GIT_APELIDO_SHELL, com o resto das palavras -- quem chama confere esse
+# texto como um comando inteiro.
+git_pedaco_expandir_apelido() {
+  local n=0 valor
+  local -a novas
+  GIT_APELIDO_SHELL=""
+  while (( n < 5 )) && [[ -n "$GIT_SUB" ]] && ! git_comando_proprio "$GIT_SUB"; do
+    valor=$(git_apelido "$GIT_SUB" "$GIT_PASTA")
+    [[ -z "$valor" ]] && return 0
+    if [[ "$valor" == '!'* ]]; then
+      GIT_APELIDO_SHELL="${valor:1} ${GIT_ARGS[*]}"
+      GIT_SUB=""; GIT_ARGS=()
+      return 0
+    fi
+    mapfile -t -d '' novas < <(palavras_do_texto "$valor")
+    [[ ${#novas[@]} -eq 0 ]] && return 0
+    GIT_SUB="${novas[0]}"; GIT_ARGS=("${novas[@]:1}" "${GIT_ARGS[@]}")
+    ((n++))
+  done
+}
+
+# 0 = a palavra $1 é --no-verify ou um começo dele que o git aceita como
+# abreviação (--no-verif, --no-veri...); os começos que também são de
+# outra opção o git recusa, então barrar todos não muda nada.
+e_no_verify() { [[ "$1" =~ ^--no-v(e(r(i(f(y)?)?)?)?)?$ ]]; }
+
+# 0 = a chave de configuração $1 liga os vigias do git ou o módulo, ou
+# traz configuração de outro arquivo (include.path, includeIf.<cond>.path
+# -- que pode trazer qualquer uma das outras).
+chave_liga_conferencias() { local k="${1,,}"; [[ "$k" == core.hookspath* || "$k" == conformidade.* || "$k" == include.path || "$k" == includeif.*.path ]]; }
+
+# Motivo, se o pedaço (PEDACO_PALAVRAS; texto cru em $1; pasta $2) pula ou
+# desliga as conferências do git: --no-verify (ou -n no commit), em
+# qualquer abreviação; configuração que liga os vigias (core.hooksPath)
+# ou o módulo (conformidade.*), em git config, em linha (-c,
+# --config-env) ou por variável de ambiente; apelido do git que faz
+# qualquer uma dessas coisas -- usado ou definido no comando, ou já
+# definido na configuração. Vazio se não. $3: profundidade (apelido que
+# chama comando que usa apelido).
+git_conferencia_desligada() {
+  local raw="$1" pasta="${2:-$(normalize_path "$(entrada pasta-atual)")}" prof="${3:-0}"
+  if [[ "$raw" =~ (^|[[:space:]])GIT_CONFIG[A-Z_]*= ]]; then echo "configuração do git por variável de ambiente"; return 0; fi
+  git_palavras_desligam "$pasta" "$prof" "${PEDACO_PALAVRAS[@]}"
+}
+
+# O texto $1 (um comando inteiro, de um apelido ou de um valor de
+# configuração), rodando na pasta $2, pula ou desliga as conferências?
+# Motivo do primeiro pedaço que faz isso.
+texto_desliga_conferencias() (
+  local pedaco r
+  (( $3 > 5 )) && return 0
+  while IFS= read -r -d '' pedaco; do
+    pedaco_analisar "$pedaco"
+    pedaco_sem_palavras_reservadas
+    r=$(git_conferencia_desligada "$pedaco" "$2" "$3")
+    [[ -n "$r" ]] && { printf '%s\n' "$r"; return 0; }
+  done < <(comando_pedacos "$1")
+)
+
+git_palavras_desligam() {
+  local pasta="$1" prof="$2" kv k v w i r sub
+  shift 2
+  git_pedaco_ler "$pasta" "$@" || return 0
+  # Configuração em linha: a que liga os vigias ou o módulo, e o apelido
+  # cujo valor desliga (o de variável de ambiente não dá pra conferir).
+  for kv in "${GIT_CONFIG_EM_LINHA[@]}"; do
+    k="${kv%%=*}"; v="${kv#*=}"
+    chave_liga_conferencias "$k" && { echo "git -c $k"; return 0; }
+    if [[ "${k,,}" == alias.* ]]; then
+      [[ "$v" == "@ambiente" ]] && { echo "apelido do git por variável de ambiente ($k)"; return 0; }
+      r=$(valor_de_apelido_desliga "$v" "$GIT_PASTA" "$prof")
+      [[ -n "$r" ]] && { echo "apelido $k: $r"; return 0; }
+    fi
+  done
+  local pasta_git="$GIT_PASTA"
+  git_pedaco_expandir_apelido
+  if [[ -n "$GIT_APELIDO_SHELL" ]]; then
+    r=$(texto_desliga_conferencias "$GIT_APELIDO_SHELL" "$GIT_PASTA" $((prof + 1)))
+    [[ -n "$r" ]] && { echo "apelido do git: $r"; return 0; }
+    return 0
+  fi
+  sub="$GIT_SUB"
+  [[ -z "$sub" ]] && return 0
+  for ((i = 0; i < ${#GIT_ARGS[@]}; i++)); do
+    w="${GIT_ARGS[i]}"
+    [[ "$w" == "--" ]] && break
+    e_no_verify "$w" && { echo "git $sub $w"; return 0; }
+    case "$sub" in
+      config)
+        chave_liga_conferencias "$w" && { echo "git config $w"; return 0; }
+        if [[ "${w,,}" == alias.* && -n "${GIT_ARGS[i+1]:-}" ]]; then
+          r=$(valor_de_apelido_desliga "${GIT_ARGS[i+1]}" "$pasta_git" "$prof")
+          [[ -n "$r" ]] && { echo "git config $w: $r"; return 0; }
+        fi
+        ;;
+      commit)
+        [[ "$w" =~ ^-[A-Za-z]*n[A-Za-z]*$ ]] && { echo "git commit $w"; return 0; } ;;
+    esac
+  done
+  return 0
+}
+
+# O valor $1 de um apelido do git (pasta $2), usado como comando, pula ou
+# desliga as conferências? Motivo; vazio se não.
+valor_de_apelido_desliga() {
+  local -a ws
+  if [[ "$1" == '!'* ]]; then
+    texto_desliga_conferencias "${1:1}" "$2" $(($3 + 1))
+    return 0
+  fi
+  mapfile -t -d '' ws < <(palavras_do_texto "$1")
+  [[ ${#ws[@]} -eq 0 ]] && return 0
+  ( git_palavras_desligam "$2" $(($3 + 1)) git "${ws[@]}" )
+}
+
+# --- Reescrita de branch num comando de terminal ----------------------
+#
+# Branches cuja história um comando de terminal reescreve ou apaga, uma
+# por linha -- "*" quando o comando pode mexer em qualquer branch
+# (push --mirror, update-ref --stdin, filter-branch). Conta, em cada
+# pedaço git (apelido trocado pelo que ele quer dizer): rebase (a branch
+# atual, ou a branch dada depois da base); commit --amend; reset --hard,
+# e reset de qualquer modo que leva a branch atual a outro commit; push
+# forçado (-f, --force, --force-with-lease, +<ref>) ou que apaga
+# (:<ref>, --delete), pela branch de destino; branch -f, -d/-D, -m/-M,
+# -c/-C, pela branch que muda ou some; update-ref de refs/heads/<b> ou
+# de HEAD; checkout -B, switch -C e worktree add -B, pela branch
+# recriada; pull --rebase; fetch forçado pra uma branch local. $2: pasta
+# onde o comando roda.
+comando_reescritas() (
+  local pedaco
+  while IFS= read -r -d '' pedaco; do
+    pedaco_analisar "$pedaco"
+    pedaco_sem_palavras_reservadas
+    git_pedaco_ler "${2:-.}" "${PEDACO_PALAVRAS[@]}" || continue
+    git_pedaco_expandir_apelido
+    if [[ -n "$GIT_APELIDO_SHELL" ]]; then
+      comando_reescritas "$GIT_APELIDO_SHELL" "$GIT_PASTA"
+      continue
+    fi
+    git_reescritas_do_pedaco
+  done < <(comando_pedacos "$1") | sort -u
+)
+
+# Opções de cada subcomando que levam o valor na palavra seguinte -- pra
+# não confundir o valor com um argumento.
+git_opcoes_com_valor() {
+  case "$1" in
+    push) echo " -o --push-option --repo --receive-pack --exec " ;;
+    branch) echo " -u --set-upstream-to --contains --no-contains --merged --no-merged --points-at --sort --format " ;;
+    rebase) echo " --onto -s --strategy -X --strategy-option -x --exec " ;;
+    checkout|switch) echo " -b -c --orphan " ;;
+    update-ref) echo " -m " ;;
+    fetch|pull) echo " -o --server-option --upload-pack --depth -s --strategy -X --strategy-option " ;;
+    worktree) echo " -b --reason " ;;
+    *) echo " " ;;
+  esac
+}
+
+# Reescritas do pedaço git já lido (GIT_SUB, GIT_ARGS, GIT_PASTA).
+git_reescritas_do_pedaco() {
+  local i w sub="$GIT_SUB" valor_op forcado=false apaga=false todas=false move=false copia=false emenda=false duro=false continua=false
+  local refaz="" atual dst src r
+  local -a pos=()
+  valor_op=$(git_opcoes_com_valor "$sub")
+  for ((i = 0; i < ${#GIT_ARGS[@]}; i++)); do
+    w="${GIT_ARGS[i]}"
+    if [[ "$w" == "--" ]]; then
+      [[ "$sub" == reset ]] && break
+      pos+=("${GIT_ARGS[@]:i+1}"); break
+    fi
+    case "$w" in
+      --force|--force-with-lease|--force-with-lease=*) forcado=true; continue ;;
+      --mirror) todas=true; continue ;;
+      --all) [[ "$sub" == push ]] && todas=true; continue ;;
+      --delete) apaga=true; continue ;;
+      --amend) emenda=true; continue ;;
+      --hard) duro=true; continue ;;
+      --rebase|--rebase=true|--rebase=merges|--rebase=interactive|--rebase=i|--rebase=m) [[ "$sub" == pull ]] && refaz=sim; continue ;;
+      --force-create) refaz="${GIT_ARGS[i+1]:-}"; ((i++)); continue ;;
+      --move) move=true; continue ;;
+      --copy) copia=true; continue ;;
+      --stdin) [[ "$sub" == update-ref ]] && todas=true; continue ;;
+      --continue|--abort|--skip|--quit|--edit-todo) continua=true; continue ;;
+      --*=*) continue ;;
+      --*) [[ "$valor_op" == *" $w "* ]] && ((i++)); continue ;;
+      -?*)
+        case "$sub" in
+          checkout|worktree) [[ "$w" == -B* ]] && { refaz="${w:2}"; [[ -z "$refaz" ]] && { refaz="${GIT_ARGS[i+1]:-}"; ((i++)); }; continue; } ;;
+          switch) [[ "$w" == -C* ]] && { refaz="${w:2}"; [[ -z "$refaz" ]] && { refaz="${GIT_ARGS[i+1]:-}"; ((i++)); }; continue; } ;;
+          branch)
+            [[ "$w" =~ ^-[A-Za-z]*[fMC] ]] && forcado=true
+            [[ "$w" =~ ^-[A-Za-z]*[dD] ]] && apaga=true
+            [[ "$w" =~ ^-[A-Za-z]*[mM] ]] && move=true
+            [[ "$w" =~ ^-[A-Za-z]*[cC] ]] && copia=true
+            ;;
+          push) [[ "$w" =~ ^-[A-Za-z]*f ]] && forcado=true; [[ "$w" =~ ^-[A-Za-z]*d ]] && apaga=true ;;
+          update-ref) [[ "$w" == -d ]] && apaga=true ;;
+          pull) [[ "$w" =~ ^-[A-Za-z]*r ]] && refaz=sim ;;
+          fetch) [[ "$w" =~ ^-[A-Za-z]*f ]] && forcado=true ;;
+        esac
+        [[ "$valor_op" == *" $w "* ]] && ((i++))
+        continue ;;
+    esac
+    pos+=("$w")
+  done
+  atual=$(git -C "$GIT_PASTA" symbolic-ref --quiet --short HEAD 2>/dev/null)
+  # No meio de um rebase a pasta fica sem branch: a que está sendo
+  # refeita é a que o próprio git anotou.
+  if [[ -z "$atual" ]]; then
+    for r in rebase-merge rebase-apply; do
+      r=$(git -C "$GIT_PASTA" rev-parse --git-path "$r/head-name" 2>/dev/null)
+      [[ -n "$r" && "$r" != /* ]] && r="$GIT_PASTA/$r"
+      [[ -f "$r" ]] && { atual=$(sed 's#^refs/heads/##' "$r"); break; }
+    done
+  fi
+  case "$sub" in
+    rebase)
+      [[ -n "$atual" ]] && echo "$atual"
+      ! $continua && [[ ${#pos[@]} -ge 2 ]] && echo "${pos[1]}"
+      ;;
+    commit) $emenda && [[ -n "$atual" ]] && echo "$atual" ;;
+    reset)
+      if $duro; then [[ -n "$atual" ]] && echo "$atual"
+      elif [[ ${#pos[@]} -gt 0 && -n "$atual" ]]; then
+        r=$(git -C "$GIT_PASTA" rev-parse --verify -q "${pos[0]}^{commit}" 2>/dev/null)
+        [[ -n "$r" && "$r" != "$(git -C "$GIT_PASTA" rev-parse --verify -q HEAD 2>/dev/null)" ]] && echo "$atual"
+      fi
+      ;;
+    push)
+      $todas && { $forcado || $apaga || [[ " ${GIT_ARGS[*]} " == *" --mirror "* ]]; } && echo "*"
+      if [[ ${#pos[@]} -le 1 ]]; then
+        $forcado && [[ -n "$atual" ]] && echo "$atual"
+      else
+        for r in "${pos[@]:1}"; do
+          local mais=false
+          [[ "$r" == +* ]] && { mais=true; r="${r:1}"; }
+          if [[ "$r" == *:* ]]; then src="${r%%:*}"; dst="${r#*:}"; else src="$r"; dst="$r"; fi
+          [[ "$dst" == HEAD && -n "$atual" ]] && dst="$atual"
+          dst="${dst#refs/heads/}"
+          [[ -z "$dst" ]] && continue
+          if $forcado || $mais || $apaga || [[ -z "$src" ]]; then echo "$dst"; fi
+        done
+      fi
+      ;;
+    branch)
+      if $apaga; then printf '%s\n' "${pos[@]}"
+      elif $move || $copia; then
+        if [[ ${#pos[@]} -ge 2 ]]; then echo "${pos[1]}"; $move && echo "${pos[0]}"
+        elif [[ ${#pos[@]} -eq 1 ]]; then echo "${pos[0]}"; $move && [[ -n "$atual" ]] && echo "$atual"; fi
+      elif $forcado && [[ ${#pos[@]} -ge 1 ]]; then echo "${pos[0]}"
+      fi
+      ;;
+    update-ref)
+      $todas && echo "*"
+      if [[ ${#pos[@]} -ge 1 ]]; then
+        r="${pos[0]}"
+        if [[ "$r" == HEAD ]]; then [[ -n "$atual" ]] && echo "$atual"
+        elif [[ "$r" == refs/heads/* ]]; then echo "${r#refs/heads/}"
+        fi
+      fi
+      ;;
+    checkout|switch) [[ -n "$refaz" ]] && echo "$refaz" ;;
+    worktree) [[ "${pos[0]:-}" == add && -n "$refaz" ]] && echo "$refaz" ;;
+    pull) [[ "$refaz" == sim && -n "$atual" ]] && echo "$atual" ;;
+    fetch)
+      for r in "${pos[@]:1}"; do
+        local mais=false
+        [[ "$r" == +* ]] && { mais=true; r="${r:1}"; }
+        [[ "$r" == *:* ]] || continue
+        dst="${r#*:}"; dst="${dst#refs/heads/}"
+        [[ -n "$dst" ]] && { $mais || $forcado; } && echo "$dst"
+      done
+      ;;
+    filter-branch|filter-repo) echo "*" ;;
+  esac
+  return 0
+}
+
+# Branches que cada "git merge" do comando $1 (pasta $2) traz, uma por
+# linha -- os argumentos do merge, sem as opções nem o valor delas
+# (-m "<mensagem>", -F <arquivo>, -s/-X <estratégia>...). Merge que só
+# continua ou desfaz um já começado (--continue, --abort, --quit) não traz
+# nada.
+git_alvos_de_merge() (
+  local pedaco i w
+  local -a alvos
+  while IFS= read -r -d '' pedaco; do
+    pedaco_analisar "$pedaco"
+    pedaco_sem_palavras_reservadas
+    git_pedaco_ler "${2:-.}" "${PEDACO_PALAVRAS[@]}" || continue
+    git_pedaco_expandir_apelido
+    [[ "$GIT_SUB" == merge ]] || continue
+    alvos=()
+    for ((i = 0; i < ${#GIT_ARGS[@]}; i++)); do
+      w="${GIT_ARGS[i]}"
+      case "$w" in
+        --continue|--abort|--quit) alvos=(); break ;;
+        -m|--message|-F|--file|-s|--strategy|-X|--strategy-option|--into-name|--cleanup) ((i++)) ;;
+        --) alvos+=("${GIT_ARGS[@]:i+1}"); break ;;
+        -*) ;;
+        *) alvos+=("$w") ;;
+      esac
+    done
+    [[ ${#alvos[@]} -gt 0 ]] && printf '%s\n' "${alvos[@]}"
+  done < <(comando_pedacos "$1")
+)

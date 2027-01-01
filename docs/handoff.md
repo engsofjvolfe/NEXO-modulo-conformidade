@@ -4,8 +4,8 @@
 |---|---|
 | Módulo | Conformidade |
 | Documento | Handoff |
-| Versão | 0.40.0 |
-| Data | 28-12-2026 |
+| Versão | 0.41.0 |
+| Data | 31-12-2026 |
 | Licença | Todos os direitos reservados — ver [LICENSE](../LICENSE) |
 
 > Resumo curto de "onde este módulo está" e "o que fazer a seguir" nele.
@@ -325,6 +325,26 @@
 - [decisions/0080-vigia-do-git-julga-o-commit-pelo-comando-do-juiz.md](<../decisions/0080-vigia-do-git-julga-o-commit-pelo-comando-do-juiz.md>) —
   o vigia do git julga o commit pelo comando do juiz que o projeto
   declara.
+- [decisions/0081-comando-do-git-e-do-gh-lido-como-eles-leem.md](<../decisions/0081-comando-do-git-e-do-gh-lido-como-eles-leem.md>) —
+  comando do git e do gh lido como eles mesmos leem.
+- [decisions/0082-caminho-vale-pelo-lugar-que-indica.md](<../decisions/0082-caminho-vale-pelo-lugar-que-indica.md>) —
+  caminho vale pelo lugar que indica, a partir da pasta de trabalho.
+- [decisions/0083-ultimo-do-escopo-e-sincronia-pelo-arquivo-inteiro.md](<../decisions/0083-ultimo-do-escopo-e-sincronia-pelo-arquivo-inteiro.md>) —
+  último do escopo e sincronia conferidos pelo arquivo inteiro.
+- [decisions/0084-resposta-do-juiz-lida-no-fim-sem-cerca.md](<../decisions/0084-resposta-do-juiz-lida-no-fim-sem-cerca.md>) —
+  resposta do juiz lida no fim, sem cerca de código.
+- [decisions/0085-remover-pasta-de-tarefa-remove-a-worktree.md](<../decisions/0085-remover-pasta-de-tarefa-remove-a-worktree.md>) —
+  o gancho de remover pasta de tarefa remove a worktree.
+- [decisions/0086-revisao-de-pr-vale-pra-branch-da-tarefa.md](<../decisions/0086-revisao-de-pr-vale-pra-branch-da-tarefa.md>) —
+  a revisão de PR vale pra branch da tarefa.
+- [decisions/0087-vigias-do-git-barram-sem-a-biblioteca.md](<../decisions/0087-vigias-do-git-barram-sem-a-biblioteca.md>) —
+  vigias do git barram sem a biblioteca do módulo.
+- [decisions/0088-assistentes-listam-arquivos-pelo-git.md](<../decisions/0088-assistentes-listam-arquivos-pelo-git.md>) —
+  assistentes listam arquivos também pelo git.
+- [decisions/0089-conteudo-do-commit-conferido-pelo-vigia-do-git.md](<../decisions/0089-conteudo-do-commit-conferido-pelo-vigia-do-git.md>) —
+  o conteúdo do commit é conferido pelo vigia do git, em todo commit.
+- [decisions/0090-o-que-muda-de-verdade-conferido-pelo-efeito.md](<../decisions/0090-o-que-muda-de-verdade-conferido-pelo-efeito.md>) —
+  o que muda de verdade é conferido pelo efeito, desde a última conferência.
 - [MANUAL.md](<../MANUAL.md>) — passo a passo curto pra ligar o
   módulo a qualquer projeto e qualquer ferramenta de IA.
 - [findings.md](findings.md) — achados confirmados até agora.
@@ -391,3 +411,4 @@ controle de versão; ver
 | 0.38.0 | 21-12-2026 | Acrescentado ponteiro para decisions/0071. | Resolução de [decisions/0071](<../decisions/0071-assistentes-chamam-os-scripts-do-modulo-pelo-caminho.md>) |
 | 0.39.0 | 27-12-2026 | Acrescentados ponteiros para decisions/0072, 0073, 0074 e 0075. | Resolução de [decisions/0072](<../decisions/0072-assistente-do-modulo-so-faz-o-que-declara.md>), [decisions/0073](<../decisions/0073-liberacao-presa-a-trava-e-a-uma-acao.md>), [decisions/0074](<../decisions/0074-bloqueio-sem-resposta-e-comandos-permitidos.md>) e [decisions/0075](<../decisions/0075-regras-protegidas-e-conferencias-do-git.md>) |
 | 0.40.0 | 28-12-2026 | Acrescentados ponteiros para decisions/0076 a 0080; ponteiro de decisions/0049 marcado como substituído. | Resolução de [decisions/0076](<../decisions/0076-vigia-da-mensagem-de-commit-usa-a-biblioteca.md>) a [decisions/0080](<../decisions/0080-vigia-do-git-julga-o-commit-pelo-comando-do-juiz.md>) |
+| 0.41.0 | 31-12-2026 | Acrescentados ponteiros para decisions/0081 a 0090. | Resolução de [decisions/0081](<../decisions/0081-comando-do-git-e-do-gh-lido-como-eles-leem.md>) a [decisions/0090](<../decisions/0090-o-que-muda-de-verdade-conferido-pelo-efeito.md>) |

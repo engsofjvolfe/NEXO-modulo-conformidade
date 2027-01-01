@@ -1,8 +1,9 @@
 #!/bin/bash
 # fim-da-resposta-fatos.sh -- momento: a IA terminou uma resposta.
 #
-# Dois fatos puros (worktree já mesclada e não removida; PR aberto com
-# base na branch estável, peça 8) -- conferidos por script, sem IA
+# Fatos puros (worktree já mesclada e não removida; o que mudou de verdade
+# desde a última conferência; PR aberto que não cumpre o que o projeto
+# exige) -- conferidos por script, sem IA
 # nenhuma: fato mecânico vira script que confere e barra, sem perguntar
 # nada (concept.md, Escopo). Julgamento nunca mora aqui -- fica no
 # julgamento que o projeto liga na própria ferramenta de IA, cada um
@@ -79,20 +80,6 @@ fi
 # nunca por palavra da resposta (decisions/0063).
 LAST_MSG=$(entrada ultima-resposta)
 
-# 3) Base do PR -- fato objetivo (nunca pergunta), só quando a
-# resposta menciona PR. Nome de branch estável/de integração (peça 8)
-# nunca fixo aqui -- sem as duas declaradas, esta checagem não aciona.
-BRANCH_ESTAVEL=$(branch_do_papel "estavel")
-if [[ -n "$BRANCH_ESTAVEL" ]] && echo "$LAST_MSG" | grep -Eiq '\bPR\b|pull request'; then
-  PR_JSON=$(gh pr view --json baseRefName,url 2>/dev/null)
-  if [[ -n "$PR_JSON" ]]; then
-    BASE=$(echo "$PR_JSON" | jq -r '.baseRefName // empty')
-    if [[ "$BASE" == "$BRANCH_ESTAVEL" ]]; then
-      CONTEXT+="FATO: PR aberto com base em '$BRANCH_ESTAVEL' (branch estável)${BRANCH_INTEGRACAO:+ -- nunca permitido, sempre '$BRANCH_INTEGRACAO'}."$'\n'
-    fi
-  fi
-fi
-
 if [[ -n "$CONTEXT" ]]; then
   # Resolver qualquer um dos três fatos acima (commitar, remover
   # worktree, trocar base do PR) é decisão de quem conduz a sessão,
@@ -108,6 +95,17 @@ if [[ -n "$CONTEXT" ]]; then
 Corrija antes de terminar a resposta. Se algum destes itens for engano ou exceção real, use AUTORIZO-TRAVA: <motivo> na próxima mensagem."
   fi
 fi
+
+# O que mudou de verdade desde a última conferência (efeito_conferir,
+# decisions/0090) e PR aberto da branch desta pasta, de qualquer jeito, que
+# não cumpre o que o projeto exige (pr_abertos_pendencias) -- no fim da
+# resposta, quando nenhuma ação está rodando. Já aconteceu: só a pessoa
+# decide, e nenhuma ação passa até a próxima mensagem dela.
+(
+MARCA_BLOQUEIO=sim
+efeito_bloquear "$(efeito_conferir fim; pr_abertos_pendencias "$CWD")"
+)
+EC=$?; [[ $EC -ne 0 ]] && exit $EC
 
 liberacoes_gastar
 exit 0

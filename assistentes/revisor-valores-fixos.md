@@ -4,6 +4,8 @@ description: Revisor de PR (pela revisão de PR, `revisar-pr.md`) -- confere se 
 pode:
   - ler
   - listar
+  - rodar git ls-files
+  - rodar git ls-files <valor>
   - rodar <modulo>/scripts/consulta.sh instrucoes revisor-valores-fixos
   - rodar <modulo>/scripts/consulta.sh branch-de-integracao
   - rodar <modulo>/scripts/consulta.sh arquivos-da-tarefa

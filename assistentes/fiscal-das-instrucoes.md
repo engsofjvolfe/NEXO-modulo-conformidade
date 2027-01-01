@@ -4,6 +4,8 @@ description: Fiscal de meio de tarefa -- chamado quando a pessoa pergunta "como 
 pode:
   - ler
   - listar
+  - rodar git ls-files
+  - rodar git ls-files <valor>
   - rodar <modulo>/scripts/consulta.sh instrucoes fiscal-das-instrucoes
   - rodar <modulo>/scripts/consulta.sh declaracao
   - rodar <modulo>/scripts/consulta.sh estado

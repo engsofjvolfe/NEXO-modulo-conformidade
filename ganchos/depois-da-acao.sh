@@ -17,7 +17,9 @@ if [[ "$ACAO" == "escrever" || "$ACAO" == "editar" ]]; then
 (
 FILE_PATH=$(normalize_path "$(entrada arquivo)")
 CWD=$(normalize_path "$(entrada pasta-atual)")
-FILE_PATH_REL="${FILE_PATH#$CWD/}"
+# Relativo à raiz da pasta de trabalho do arquivo, como antes da ação
+# (antes-da-acao.sh, seção 2), qualquer que seja a pasta atual.
+FILE_PATH_REL=$(caminho_relativo_a_pasta_de_trabalho "$(caminho_absoluto "$FILE_PATH" "${CWD:-$HOST_PROJECT_DIR}")")
 
 if [[ -n "$FILE_PATH" ]]; then
   echo "$(date -u +%FT%TZ) $FILE_PATH_REL" >> "$EDIT_LOG"
@@ -46,7 +48,7 @@ if [[ "$ACAO" == "ler" ]]; then
 e_assistente && exit 0
 FILE_PATH=$(normalize_path "$(entrada arquivo)")
 CWD=$(normalize_path "$(entrada pasta-atual)")
-FILE_PATH_REL="${FILE_PATH#$CWD/}"
+FILE_PATH_REL=$(caminho_relativo_a_pasta_de_trabalho "$(caminho_absoluto "$FILE_PATH" "${CWD:-$HOST_PROJECT_DIR}")")
 OFFSET=$(entrada leitura-inicio)
 LIMIT=$(entrada leitura-limite)
 TRANSCRIPT=$(entrada registro-da-conversa)
@@ -130,25 +132,24 @@ exit 0
 fi
 
 # ===================================================================
-# SECAO 4 -- pasta de tarefa pelo efeito (peça 10, worktree:
-# obrigatoria): arquivo fora de commit cujo conteúdo a ação de terminal
-# mudou, nas pastas de trabalho do projeto fora da pasta de tarefa da
-# sessão (retrato_mudancas, lib/convencao.sh). A ação já rodou: só a pessoa
-# decide se desfaz ou mantém, então nenhuma ação passa até a próxima
-# mensagem dela (MARCA_BLOQUEIO, decisions/0074). Por último, pra os
-# registros acima valerem pra ação que rodou.
+# SECAO 4 -- o que mudou de verdade desde a última conferência
+# (efeito_conferir, lib/convencao.sh -- decisions/0090): caminho
+# protegido, branch protegida reescrita ou apagada, commit que não passou
+# pelos vigias do git, branch de integração recebendo sem mesclagem com PR,
+# arquivo do projeto fora da pasta de tarefa (decisions/0079) -- qualquer
+# que seja a forma da ação. Já aconteceu: só a pessoa decide se desfaz ou
+# mantém, então nenhuma ação passa até a próxima mensagem dela.
 # ===================================================================
-if [[ "$ACAO" == "terminal" ]]; then
+case "$ACAO" in
+  ler|buscar|listar|livre) ;;
+  *)
 (
+[[ -n "$(assistente_do_modulo_agindo)" ]] && exit 0
 MARCA_BLOQUEIO=sim
-MUDOU=$(retrato_mudancas)
-[[ -z "$MUDOU" ]] && exit 0
-TOTAL_MUDOU=$(printf '%s\n' "$MUDOU" | wc -l)
-LISTA_MUDOU=$(printf '%s\n' "$MUDOU" | head -n 20 | awk 'NR > 1 { printf ", " } { printf "%s", $0 }')
-[[ $TOTAL_MUDOU -gt 20 ]] && LISTA_MUDOU="$LISTA_MUDOU e mais $((TOTAL_MUDOU - 20))"
-block_absoluto "$TRAVA_PASTA_DE_TAREFA" "o comando mudou arquivo do projeto $(pasta_de_tarefa_motivo). Arquivos que mudaram: $LISTA_MUDOU. A ação já rodou: só a pessoa decide se desfaz ou mantém essas mudanças. Sem exceção, não é autorizável."
+efeito_bloquear "$(efeito_conferir depois)"
 )
 EC=$?; [[ $EC -ne 0 ]] && exit $EC
-fi
+  ;;
+esac
 
 exit 0

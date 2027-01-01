@@ -4,8 +4,8 @@
 |---|---|
 | Módulo | Conformidade |
 | Documento | Findings |
-| Versão | 0.28.0 |
-| Data | 28-12-2026 |
+| Versão | 0.29.0 |
+| Data | 31-12-2026 |
 | Licença | Todos os direitos reservados — ver [LICENSE](../LICENSE) |
 
 > Achados confirmados (por leitura de código, teste ao vivo, ou os dois)
@@ -1464,6 +1464,255 @@ o juiz então roda e aprova pelo passo "não sendo commit, aprove" de
 `assistentes/juiz.md`. Observado uma vez por uma sessão real de um
 projeto que usa o módulo; a causa é a documentada. Resolvido por [decisions/0080](<../decisions/0080-vigia-do-git-julga-o-commit-pelo-comando-do-juiz.md>).
 
+### 2026-12-31-mensagem-que-nao-e-da-pessoa-contava-como-da-pessoa
+
+**Confirmado por:** leitura de código e teste ao vivo.
+
+*Em resumo:* uma mensagem que não foi a pessoa quem escreveu -- o aviso de uma tarefa
+agendada, o relatório de um assistente rodando em segundo plano, a
+mensagem de outra sessão -- passa pelo mesmo gancho da mensagem da
+pessoa, e conta como dela.
+
+*Em detalhe técnico:* a ferramenta de IA usada no projeto de origem chama o momento "a
+pessoa mandou uma mensagem" também nesses casos, sem dado que diga a
+origem ([pitfalls.md](<pitfalls.md#2026-12-31-momento-mensagem-da-pessoa-dispara-sem-a-pessoa>)).
+`mensagem-da-pessoa.sh` apaga a marca de bloqueio sem resposta, as
+perguntas pendentes e a liberação de commit direto, e grava a frase
+`AUTORIZO-TRAVA` ou outra frase de liberação que vier no texto. Teste
+num projeto descartável: um aviso de assistente terminado apagou a
+marca, e a ação seguinte passou; um relatório com
+`AUTORIZO-TRAVA: <motivo>` no texto liberou a trava pendente. Limite
+registrado em `concept.md`, Limites reconhecidos; o que o projeto faz pra
+isso não acontecer, em
+[COMO-USAR.md, Pra valer sem brecha](<../COMO-USAR.md#pra-valer-sem-brecha-o-que-o-projeto-faz>);
+o que falta no módulo, em [tasks.md](<tasks.md#em-aberto>).
+
+### 2026-12-31-abertura-de-pr-pelo-sinonimo-gh-pr-new-passava
+
+**Confirmado por:** leitura de código e teste ao vivo.
+
+*Em resumo:* `gh pr new`, sinônimo de `gh pr create` no próprio gh, abria PR sem a
+revisão, o gabarito e a base conferidos.
+
+*Em detalhe técnico:* as seções 3b e 3c de `antes-da-acao.sh` reconheciam só `gh pr create`;
+`gh pr create --help` lista `gh pr new` como sinônimo. Resolvido por [decisions/0081](<../decisions/0081-comando-do-git-e-do-gh-lido-como-eles-leem.md>) e
+[decisions/0090](<../decisions/0090-o-que-muda-de-verdade-conferido-pelo-efeito.md>).
+
+### 2026-12-31-conferencias-do-git-puladas-por-abreviacao-config-env-ou-apelido
+
+**Confirmado por:** leitura de código e teste ao vivo.
+
+*Em resumo:* a IA conseguia pular os vigias do git com `--no-verify` abreviado, com
+`--config-env` ou com um apelido do git.
+
+*Em detalhe técnico:* `git_conferencia_desligada` comparava `--no-verify` inteiro e pulava
+`--config-env` sem olhar a chave; o subcomando era a primeira palavra,
+sem trocar apelido. No git 2.47.3, `git commit --no-verif`,
+`git --config-env=core.hooksPath=V commit` (e com espaço) e
+`git -c alias.ci='commit --no-verify' ci` gravaram o commit sem rodar o
+vigia; `--no-ver` o git recusa por ser ambíguo. `-c include.path=<arquivo>`
+traz qualquer configuração de outro arquivo, inclusive `core.hooksPath`.
+Resolvido por [decisions/0081](<../decisions/0081-comando-do-git-e-do-gh-lido-como-eles-leem.md>) e [decisions/0090](<../decisions/0090-o-que-muda-de-verdade-conferido-pelo-efeito.md>).
+
+### 2026-12-31-reescrita-de-branch-protegida-passava-por-reset-ou-pelo-nome
+
+**Confirmado por:** leitura de código e teste ao vivo.
+
+*Em resumo:* reescrever ou apagar uma branch protegida passava sem a frase de
+segurança quando o comando era um `reset` sem `--hard` ou quando ele
+nomeava a branch estando noutra.
+
+*Em detalhe técnico:* `comando_reescreve_historico` só contava `reset --hard`, e a seção 3b
+só olhava a branch atual: `git reset --soft HEAD~1`, `reset` sem modo,
+`--mixed` e `--keep` na branch protegida, e `git branch -f`,
+`update-ref refs/heads/<protegida>`, `checkout -B` e `push origin
++<protegida>` rodados de outra branch passavam. Resolvido por [decisions/0081](<../decisions/0081-comando-do-git-e-do-gh-lido-como-eles-leem.md>) e
+[decisions/0090](<../decisions/0090-o-que-muda-de-verdade-conferido-pelo-efeito.md>).
+
+### 2026-12-31-merge-com-mensagem-lia-a-mensagem-como-branch
+
+**Confirmado por:** leitura de código e teste ao vivo.
+
+*Em resumo:* `git merge --no-ff -m "<mensagem>" <branch>` na branch de integração era
+barrado como mesclagem sem PR, procurando PR de uma branch chamada como
+a mensagem.
+
+*Em detalhe técnico:* a seção 3b tomava a primeira palavra sem `-` depois de `merge` como a
+branch -- `"Mescla` no exemplo --, e o bloqueio é dos que só a pessoa
+resolve. Resolvido por [decisions/0081](<../decisions/0081-comando-do-git-e-do-gh-lido-como-eles-leem.md>) e [decisions/0090](<../decisions/0090-o-que-muda-de-verdade-conferido-pelo-efeito.md>).
+
+### 2026-12-31-pasta-atual-numa-subpasta-desligava-as-regras-de-documento
+
+**Confirmado por:** leitura de código e teste ao vivo.
+
+*Em resumo:* com a conversa numa subpasta do projeto, as regras de ordem entre
+documentos, de último do escopo, de sincronia e de portão deixavam de
+valer.
+
+*Em detalhe técnico:* `antes-da-acao.sh` (seção 2) e `depois-da-acao.sh` tiravam a pasta
+atual do começo do caminho do arquivo pra casar com os modelos da
+declaração; numa subpasta, o caminho ficava absoluto e não casava com
+nenhum. Teste: editar um documento que depende de outro, sem ler o
+outro, barrou com a pasta atual na raiz e passou com ela numa subpasta.
+Resolvido por [decisions/0082](<../decisions/0082-caminho-vale-pelo-lugar-que-indica.md>).
+
+### 2026-12-31-ferramenta-interna-valia-por-pedaco-de-texto
+
+**Confirmado por:** leitura de código e teste ao vivo.
+
+*Em resumo:* caminho ou comando que só mencionava uma pasta da ferramenta interna do
+projeto escapava da leitura obrigatória e da pasta de tarefa.
+
+*Em detalhe técnico:* `is_internal_tooling_path` aceitava o nome da pasta em qualquer ponto do
+caminho (`src/<interna>/x`, `<interna>/../src/x`), e
+`command_touches_internal_tooling` aceitava o nome em qualquer ponto do
+comando, inclusive num comentário. Resolvido por [decisions/0082](<../decisions/0082-caminho-vale-pelo-lugar-que-indica.md>).
+
+### 2026-12-31-caminho-protegido-escapava-no-segundo-redirecionamento-e-partido-por-aspas
+
+**Confirmado por:** leitura de código e teste ao vivo.
+
+*Em resumo:* um caminho protegido escapava da trava do terminal quando era o segundo
+destino de um redirecionamento, ou quando vinha partido por aspas dentro
+de código.
+
+*Em detalhe técnico:* a seção 0p conferia só o primeiro destino de redirecionamento de cada
+pedaço, e `texto_cita_protegido` procurava o nome literal, que
+`"nome.j''son"` ou `"nome.j""son"` não contém; e nome montado por um
+programa ou relativo a uma pasta trocada por `cd` no mesmo comando não
+aparece no texto. Resolvido por [decisions/0082](<../decisions/0082-caminho-vale-pelo-lugar-que-indica.md>) e [decisions/0090](<../decisions/0090-o-que-muda-de-verdade-conferido-pelo-efeito.md>).
+
+### 2026-12-31-nome-com-espaco-ou-acento-escapava-da-conferencia-do-commit
+
+**Confirmado por:** leitura de código e teste ao vivo.
+
+*Em resumo:* arquivo com espaço ou acento no nome entrava no commit sem as
+conferências de conteúdo.
+
+*Em detalhe técnico:* a seção 3 percorria a lista do `git diff --cached --name-only` partida
+em espaços, e o git põe entre aspas o nome com acento
+([pitfalls.md](<pitfalls.md#2026-12-31-git-poe-aspas-em-nome-com-acento>));
+`git show ":<pedaço>"` não achava nada, e o padrão não via o conteúdo.
+Resolvido por [decisions/0082](<../decisions/0082-caminho-vale-pelo-lugar-que-indica.md>).
+
+### 2026-12-31-conteudo-do-commit-so-conferido-no-comando-que-a-ia-escreve
+
+**Confirmado por:** leitura de código e teste ao vivo.
+
+*Em resumo:* as regras de conteúdo do commit (emoji, esquema puro, padrão em arquivo)
+só valem quando a IA escreve `git commit` de um jeito reconhecido, e só
+para o que já estava preparado antes do comando.
+
+*Em detalhe técnico:* a seção 3 confere o índice no momento em que o comando chega, pelo
+texto `git commit`: `git -C <pasta> commit`, `git add x && git commit`,
+`git commit -a` e `git commit <arquivo>` passam sem a conferência do
+conteúdo que vai mesmo pro commit; e os vigias do git só conferem a
+mensagem ([decisions/0076](<../decisions/0076-vigia-da-mensagem-de-commit-usa-a-biblioteca.md>)),
+então commit feito fora da IA não passa por elas. Resolvido por [decisions/0089](<../decisions/0089-conteudo-do-commit-conferido-pelo-vigia-do-git.md>).
+
+### 2026-12-31-ultimo-do-escopo-contava-a-si-mesmo-no-commit
+
+**Confirmado por:** leitura de código e teste ao vivo.
+
+*Em resumo:* editar duas vezes o documento que fecha um escopo travava o commit,
+embora a edição tivesse passado.
+
+*Em detalhe técnico:* `artefato_ultimo_violacoes_em_log` marcava qualquer entrada do mesmo
+escopo depois do último, inclusive a do próprio último. Resolvido por [decisions/0083](<../decisions/0083-ultimo-do-escopo-e-sincronia-pelo-arquivo-inteiro.md>).
+
+### 2026-12-31-sincronia-comparava-so-o-trecho-editado
+
+**Confirmado por:** leitura de código e teste ao vivo.
+
+*Em resumo:* marcar como feito um item de uma lista que continuava com itens abertos
+pedia pra tocar o arquivo de sincronia, como se o estado tivesse mudado.
+
+*Em detalhe técnico:* na edição, a seção 2 passava à sincronia só o trecho antigo e o novo;
+o estado mudava no trecho sem mudar no arquivo. Resolvido por [decisions/0083](<../decisions/0083-ultimo-do-escopo-e-sincronia-pelo-arquivo-inteiro.md>).
+
+### 2026-12-31-resposta-do-juiz-com-texto-ou-cerca-barrava
+
+**Confirmado por:** leitura de código e teste ao vivo.
+
+*Em resumo:* com a resposta do juiz declarada em JSON, uma aprovação com uma frase
+antes ou dentro de cerca de código barrava o commit; e o motivo de um
+bloqueio aparecia como o JSON inteiro.
+
+*Em detalhe técnico:* `julgamento_aprovado` comparava a resposta inteira com a forma; e
+`julgamento_motivo` só tirava "bloqueado:" da forma de texto. Resolvido
+por [decisions/0084](<../decisions/0084-resposta-do-juiz-lida-no-fim-sem-cerca.md>).
+
+### 2026-12-31-remover-pasta-de-tarefa-nao-removia
+
+**Confirmado por:** leitura de código.
+
+*Em resumo:* o gancho de remover pasta de tarefa não removia a pasta.
+
+*Em detalhe técnico:* `remover-pasta-de-tarefa.sh` só rodava o "antes de remover" declarado.
+Na ferramenta usada no projeto de origem, com o gancho ligado, a
+remoção fica toda com ele ([pitfalls.md](<pitfalls.md#2026-12-31-remocao-de-pasta-de-tarefa-por-gancho-fica-com-o-gancho>)):
+a pasta, o registro dela no git e a branch ficavam. Resolvido por [decisions/0085](<../decisions/0085-remover-pasta-de-tarefa-remove-a-worktree.md>).
+
+### 2026-12-31-revisao-de-pr-valia-de-qualquer-tarefa
+
+**Confirmado por:** leitura de código e teste ao vivo.
+
+*Em resumo:* uma revisão de PR feita pra uma tarefa liberava abrir o PR de outra.
+
+*Em detalhe técnico:* a seção 3c olhava só a última linha de `pr-review-log.txt`, diário
+único do projeto, sem saber de que tarefa ela era. Resolvido por [decisions/0086](<../decisions/0086-revisao-de-pr-vale-pra-branch-da-tarefa.md>).
+
+### 2026-12-31-vigias-do-git-deixavam-passar-sem-a-biblioteca
+
+**Confirmado por:** leitura de código e teste ao vivo.
+
+*Em resumo:* sem a biblioteca do módulo, os vigias do git deixavam passar commit
+direto em branch protegida e mensagem fora das regras.
+
+*Em detalhe técnico:* `commit-msg` saía com sucesso, e `pre-commit`, `pre-push` e `pre-rebase`
+pulavam a conferência de branch protegida. Teste com só a pasta
+`scripts/hooks/` copiada: commit direto em `main` e título com emoji
+passaram. Resolvido por [decisions/0087](<../decisions/0087-vigias-do-git-barram-sem-a-biblioteca.md>).
+
+### 2026-12-31-comentario-do-vigia-de-rebase-dizia-que-nao-ha-no-verify
+
+**Confirmado por:** leitura de código e teste ao vivo.
+
+*Em resumo:* o comentário do vigia de rebase dizia que `git rebase` não tem
+`--no-verify`.
+
+*Em detalhe técnico:* no git 2.47.3, `git rebase --no-verify` pula o `pre-rebase`; o lado da
+IA já barrava essa forma ([decisions/0075](<../decisions/0075-regras-protegidas-e-conferencias-do-git.md>)).
+Comentários de `pre-rebase` e `pre-push` corrigidos junto com [decisions/0087](<../decisions/0087-vigias-do-git-barram-sem-a-biblioteca.md>).
+
+### 2026-12-31-protecao-de-branch-no-github-com-nomes-fixos-e-valores-como-texto
+
+**Confirmado por:** leitura de código e teste ao vivo.
+
+*Em resumo:* o script de proteção de branch no GitHub tinha os nomes de duas branches
+escritos no código e mandava dois valores como texto.
+
+*Em detalhe técnico:* `configurar-protecao-branch.sh` percorria `develop main`, contra
+[decisions/0061](<../decisions/0061-nenhuma-regra-de-projeto-no-codigo-do-modulo.md>), e usava `-f` (valor sempre texto) em
+`required_status_checks=null` e na contagem de aprovações; o corpo
+montado pelo próprio gh, apontado pra uma porta local fechada, tinha
+`"required_status_checks": "null"` e `"required_approving_review_count":
+"0"` ([pitfalls.md](<pitfalls.md#2026-12-31-gh-api-f-manda-sempre-texto>)).
+Resolvido aplicando [decisions/0061](<../decisions/0061-nenhuma-regra-de-projeto-no-codigo-do-modulo.md>): as branches vêm da declaração (peça 8), com
+`-F`. Não rodado contra o GitHub.
+
+### 2026-12-31-assistentes-sem-como-listar-arquivos-sem-a-acao-de-listar
+
+**Confirmado por:** leitura de código e da documentação da ferramenta.
+
+*Em resumo:* numa ferramenta sem ação própria de listar arquivos, os assistentes do
+módulo ficavam sem como listar.
+
+*Em detalhe técnico:* a lista `pode:` só tinha `listar`; a ferramenta usada no projeto de
+origem lista pelo terminal em alguns sistemas
+([pitfalls.md](<pitfalls.md#2026-12-31-ferramenta-sem-acao-propria-de-listar-arquivos>)),
+e todo comando fora da lista é barrado. Resolvido por [decisions/0088](<../decisions/0088-assistentes-listam-arquivos-pelo-git.md>).
+
 ## Controle de versão
 
 | Versão | Data | Alteração | Origem da alteração |
@@ -1492,3 +1741,4 @@ projeto que usa o módulo; a causa é a documentada. Resolvido por [decisions/00
 | 0.26.0 | 21-12-2026 | Achado novo: juiz sem a consulta do módulo numa sessão em modo automático, por autorização na forma `bash <script> *`. | Resolução de [decisions/0071](<../decisions/0071-assistentes-chamam-os-scripts-do-modulo-pelo-caminho.md>) |
 | 0.27.0 | 27-12-2026 | Doze achados novos: juiz barrado ao abrir as próprias instruções por comando de terminal; juiz recebendo a regra do projeto antes da própria lista; juiz sem nome e sem aprovação no modo automático; juiz tomando a própria instrução como vinda dos dados; caminho com `*` ou `?` expandindo contra a pasta atual; `AUTORIZO-TRAVA` liberando tudo até a mensagem seguinte; `fluxo=sim` só saindo pela liberação geral; "conte e pare" sem trava depois; proibir pelo nome do comando deixando outro comando; citação de nome com espaço nunca se resolvendo; IA podendo pular ou desligar as conferências do git; IA podendo mexer nas próprias regras. | Resolução de [decisions/0072](<../decisions/0072-assistente-do-modulo-so-faz-o-que-declara.md>), [decisions/0073](<../decisions/0073-liberacao-presa-a-trava-e-a-uma-acao.md>), [decisions/0074](<../decisions/0074-bloqueio-sem-resposta-e-comandos-permitidos.md>) e [decisions/0075](<../decisions/0075-regras-protegidas-e-conferencias-do-git.md>) |
 | 0.28.0 | 28-12-2026 | Oito achados novos: emoji na mensagem de commit passando pelo vigia do git; segunda linha da mensagem fora da forma do corpo; terminal escrevendo fora da pasta de tarefa; commit feito fora da IA nunca julgado; trava da pasta de tarefa olhando a pasta da sessão; commit direto em branch protegida passando pelo git; projeto novo sem commit sem começo dentro das regras; juiz do commit rodando em comando que não era commit. | Resolução de [decisions/0076](<../decisions/0076-vigia-da-mensagem-de-commit-usa-a-biblioteca.md>) a [decisions/0080](<../decisions/0080-vigia-do-git-julga-o-commit-pelo-comando-do-juiz.md>) |
+| 0.29.0 | 31-12-2026 | Dezenove achados novos: mensagem que não é da pessoa contando como dela; `gh pr new` passando; conferências do git puladas por abreviação, `--config-env` ou apelido; reescrita de branch protegida por `reset` ou pelo nome; merge com mensagem lido como branch; pasta atual numa subpasta desligando as regras de documento; ferramenta interna valendo por pedaço de texto; caminho protegido escapando no segundo redirecionamento e partido por aspas; nome com espaço ou acento escapando do commit; conteúdo do commit só conferido no comando que a IA escreve; último do escopo contando a si mesmo; sincronia pelo trecho; resposta do juiz com texto ou cerca; remoção de pasta de tarefa que não removia; revisão de PR de qualquer tarefa; vigias do git sem a biblioteca; comentário do vigia de rebase; proteção de branch no GitHub com nomes fixos; assistentes sem como listar. | Resolução de [decisions/0081](<../decisions/0081-comando-do-git-e-do-gh-lido-como-eles-leem.md>) a [decisions/0090](<../decisions/0090-o-que-muda-de-verdade-conferido-pelo-efeito.md>) |
