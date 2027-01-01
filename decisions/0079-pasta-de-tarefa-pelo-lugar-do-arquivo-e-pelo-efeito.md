@@ -82,3 +82,9 @@ Alternativas reais:
 - Na bateria do grupo, 2154 casos, 880 deles gerados e 410 iguais à versão anterior; 43 versões quebradas de propósito, todas pegas. Bateria final, rodada depois de juntar todos os itens, num projeto de teste descartável com uma ferramenta inventada: 251 casos (15 de reprodução, 59 de comportamento, 7 de controle, 156 gerados com o esperado calculado pela construção de cada caso e 14 iguais à versão anterior), todos certos; a versão anterior falha em 123, só nos casos dos itens. 39 de 39 versões do código quebradas de propósito foram pegas.
 - Confirmação ao vivo num projeto hospedeiro pendente -- ver
   [tasks.md](../docs/tasks.md).
+
+## Nota de acompanhamento, 31-12-2026
+
+*Em resumo:* o que fica fora da pasta de tarefa passa a ser comparado com a última conferência, depois de cada ação e no fim de cada resposta, e não só com o instante antes de cada ação.
+
+*Em detalhe técnico:* ver [decisions/0090](<0090-o-que-muda-de-verdade-conferido-pelo-efeito.md>).

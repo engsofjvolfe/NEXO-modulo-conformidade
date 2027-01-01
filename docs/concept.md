@@ -4,8 +4,8 @@
 |---|---|
 | Módulo | Conformidade |
 | Documento | Concept |
-| Versão | 0.15.0 |
-| Data | 28-12-2026 |
+| Versão | 0.16.0 |
+| Data | 31-12-2026 |
 | Licença | Todos os direitos reservados — ver [LICENSE](../LICENSE) |
 
 > Descreve o desenho pretendido do módulo — o que ele deve ser e como
@@ -175,12 +175,14 @@ arquivo de instruções pra bater com o que o gancho já faz.
 
 ## Limites reconhecidos
 
-*Em resumo:* três pontos ficam sem garantia técnica plena, cada um por
+*Em resumo:* cinco pontos ficam sem garantia técnica plena, cada um por
 um motivo específico — dois sem solução possível (provar entendimento
 genuíno; confirmar que um teste manual, o preview isolado, funcionou
 de verdade), um terceiro que depende de entender semântica de código
 (se uma escolha real entre alternativas aconteceu), nunca só fato
-mecânico. Assistente (chamado pela IA principal, ou verificador de
+mecânico; e dois que dependem do que a ferramenta entrega e do momento
+em que a conferência roda (de quem é cada mensagem; o que um comando de
+terminal faz, visto só depois de feito). Assistente (chamado pela IA principal, ou verificador de
 julgamento) que só lê passa pelas travas de leitura, e a leitura dele
 nunca conta como da sessão principal -- ver
 [decisions/0067](<../decisions/0067-assistente-so-lendo-passa-pelas-travas-de-leitura.md>);
@@ -223,6 +225,37 @@ aparece quando código muda, mesmo sem documento tocado junto (ver
 humano; o mecanismo nunca decide sozinho se a escolha foi real. Motivo
 completo: [decisions/0054](<../decisions/0054-mitigacao-da-lacuna-entre-portao-de-codigo-e-escolha-real.md>).
 
+**Saber se uma mensagem é mesmo da pessoa.** Toda frase de liberação
+(`AUTORIZO-TRAVA`, a de branch protegida, a de cada portão) e o fim da
+espera depois de uma trava que só a pessoa resolve dependem de a
+mensagem que chega ao momento "a pessoa mandou uma mensagem" ser mesmo
+dela. O módulo só sabe o que a ferramenta entrega nesse momento: se a
+ferramenta o chama também pra mensagem que ninguém digitou -- aviso de
+tarefa agendada, de assistente terminando em segundo plano, mensagem de
+outra sessão -- e não diz a origem, o módulo trata essa mensagem como da
+pessoa (ver [findings.md](<findings.md#2026-12-31-mensagem-que-nao-e-da-pessoa-contava-como-da-pessoa>)).
+Garantia determinística só do lado do projeto: a ferramenta não gerar
+mensagem automática na sessão, ou entregar a origem de cada mensagem --
+ver `COMO-USAR.md`, [Pra valer sem brecha](<../COMO-USAR.md#pra-valer-sem-brecha-o-que-o-projeto-faz>).
+
+**Saber o que um comando de terminal faz pelo texto dele.** Reconhecer no
+texto de um comando, antes de ele rodar, o que ele vai fazer é ler formas:
+o módulo segue a gramática do shell, do git e do gh (aspas, opção
+abreviada, apelido, opção que leva valor), mas uma forma que esconde o
+programa (outro programa que o roda, texto montado por um código, nome numa
+variável, pasta trocada antes) não aparece no texto. Por isso a trava pelo
+texto é só o aviso mais cedo, e a garantia é o que mudou de verdade: o
+próprio git confere a mensagem e o conteúdo de cada commit e o envio que
+reescreveria uma branch protegida, nos vigias dele
+([decisions/0089](<../decisions/0089-conteudo-do-commit-conferido-pelo-vigia-do-git.md>));
+e, depois de cada ação e no fim de cada resposta, o módulo compara o estado
+de agora com o da última conferência -- caminho protegido, branch
+protegida, commit que não passou pelos vigias, o que a branch de integração
+recebeu, o que fica fora da pasta de tarefa, PR aberto
+([decisions/0090](<../decisions/0090-o-que-muda-de-verdade-conferido-pelo-efeito.md>)).
+O que a garantia não evita é que a coisa aconteça: ela é vista depois, e só
+a pessoa decide se desfaz ou mantém.
+
 ## Controle de versão
 
 | Versão | Data | Alteração | Origem da alteração |
@@ -242,3 +275,4 @@ completo: [decisions/0054](<../decisions/0054-mitigacao-da-lacuna-entre-portao-d
 | 0.13.0 | 21-12-2026 | Escopo: catorze peças -- gabaritos de texto (mensagem de commit, corpo de PR) guardados e declarados pelo projeto, sem nenhum gabarito nem caminho de gabarito dentro do módulo. | Resolução de [decisions/0070](<../decisions/0070-gabaritos-de-commit-e-de-pr-declarados-pelo-projeto.md>) |
 | 0.14.0 | 27-12-2026 | Limites reconhecidos: assistente do módulo só faz o que a lista `pode:` do arquivo dele declara; escopo: bloqueio que só a pessoa resolve para o trabalho até a mensagem seguinte, dezesseis peças com a lista de comandos permitidos no terminal e os caminhos protegidos; a IA nunca mexe nas próprias regras. | Resolução de [decisions/0072](<../decisions/0072-assistente-do-modulo-so-faz-o-que-declara.md>), [decisions/0074](<../decisions/0074-bloqueio-sem-resposta-e-comandos-permitidos.md>) e [decisions/0075](<../decisions/0075-regras-protegidas-e-conferencias-do-git.md>) |
 | 0.15.0 | 28-12-2026 | Escopo: o vigia do git cobre o commit direto em branch protegida e julga o commit pelo comando do juiz que o projeto declara; Limites reconhecidos: o único assistente chamado por script é o juiz do commit, pelo vigia do git. | Resolução de [decisions/0077](<../decisions/0077-commit-direto-barrado-tambem-pelo-vigia-do-git.md>) e [decisions/0080](<../decisions/0080-vigia-do-git-julga-o-commit-pelo-comando-do-juiz.md>) |
+| 0.16.0 | 31-12-2026 | Limites reconhecidos: dois pontos novos -- saber se uma mensagem é mesmo da pessoa, e saber o que um comando de terminal faz pelo texto dele; a garantia vem dos vigias do git e do que mudou de verdade desde a última conferência. | Resolução de [decisions/0081](<../decisions/0081-comando-do-git-e-do-gh-lido-como-eles-leem.md>) a [decisions/0090](<../decisions/0090-o-que-muda-de-verdade-conferido-pelo-efeito.md>) |

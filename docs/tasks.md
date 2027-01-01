@@ -4,8 +4,8 @@
 |---|---|
 | Módulo | Conformidade |
 | Documento | Tasks |
-| Versão | 0.38.0 |
-| Data | 28-12-2026 |
+| Versão | 0.39.0 |
+| Data | 31-12-2026 |
 | Licença | Todos os direitos reservados — ver [LICENSE](../LICENSE) |
 
 > Lista mutável de pendências só deste módulo. Lida depois de
@@ -31,6 +31,78 @@
 - [Controle de versão](#controle-de-versão)
 
 ## Em aberto
+
+- [ ] **Ler a origem de cada mensagem, quando a ferramenta a entregar.**
+
+      *Resumo simples:* em 31-12-2026, o módulo não tem como saber se a mensagem que chega no momento "a pessoa mandou uma mensagem" é mesmo da pessoa.
+
+      *Detalhe técnico:* ver [findings.md](<findings.md#2026-12-31-mensagem-que-nao-e-da-pessoa-contava-como-da-pessoa>) e `concept.md`, Limites reconhecidos. Até a ferramenta entregar a origem, o que torna isso determinístico é do projeto ([COMO-USAR.md, Pra valer sem brecha](<../COMO-USAR.md#pra-valer-sem-brecha-o-que-o-projeto-faz>)). Com a origem na entrada: um dado declarável no bloco `chamada` (peça 12), e mensagem que não é da pessoa não libera nada nem encerra a espera.
+
+- [ ] **Avaliar dois bloqueios vistos de passagem em 31-12-2026.**
+
+      *Resumo simples:* achados fora do que foi corrigido, sem teste próprio.
+
+      *Detalhe técnico:* `git merge --abort` (ou `--continue`) na branch de integração é barrado por "merge sem --no-ff"; a base do PR na branch estável só é vista na forma `--base <nome>` (não `-B` nem `--base=`).
+
+- [ ] **Confirmar ao vivo, numa sessão real, decisions/0081.**
+
+      *Resumo simples:* em 31-12-2026, testado só num projeto de teste.
+
+      *Detalhe técnico:* `git commit --no-verif`, `gh pr new` e `git reset --soft HEAD~1` na branch protegida barrados; `git ci` com apelido da pessoa passa. Ver [decisions/0081](<../decisions/0081-comando-do-git-e-do-gh-lido-como-eles-leem.md>).
+
+- [ ] **Confirmar ao vivo, numa sessão real, decisions/0082.**
+
+      *Resumo simples:* em 31-12-2026, testado só num projeto de teste.
+
+      *Detalhe técnico:* com a conversa numa subpasta, editar documento que depende de outro sem ler o outro barra; commit com arquivo de nome acentuado conferido. Ver [decisions/0082](<../decisions/0082-caminho-vale-pelo-lugar-que-indica.md>).
+
+- [ ] **Confirmar ao vivo, numa sessão real, decisions/0083.**
+
+      *Resumo simples:* em 31-12-2026, testado só num projeto de teste.
+
+      *Detalhe técnico:* editar duas vezes o último do escopo e commitar passa; marcar um item feito numa lista com outros abertos não pede sincronia. Ver [decisions/0083](<../decisions/0083-ultimo-do-escopo-e-sincronia-pelo-arquivo-inteiro.md>).
+
+- [ ] **Confirmar ao vivo, numa sessão real, decisions/0084.**
+
+      *Resumo simples:* em 31-12-2026, testado só num projeto de teste.
+
+      *Detalhe técnico:* com o juiz de verdade e a forma JSON declarada, resposta com texto antes aprova e o motivo do bloqueio aparece sozinho. Ver [decisions/0084](<../decisions/0084-resposta-do-juiz-lida-no-fim-sem-cerca.md>).
+
+- [ ] **Confirmar ao vivo, numa sessão real, decisions/0085.**
+
+      *Resumo simples:* em 31-12-2026, testado só num projeto de teste.
+
+      *Detalhe técnico:* pasta de tarefa criada e removida pela ferramenta some; com arquivo fora de commit, fica e a ferramenta mostra o motivo. Ver [decisions/0085](<../decisions/0085-remover-pasta-de-tarefa-remove-a-worktree.md>).
+
+- [ ] **Confirmar ao vivo, numa sessão real, decisions/0086.**
+
+      *Resumo simples:* em 31-12-2026, testado só num projeto de teste.
+
+      *Detalhe técnico:* revisão rodada na pasta da tarefa libera o PR dela e não o de outra. Ver [decisions/0086](<../decisions/0086-revisao-de-pr-vale-pra-branch-da-tarefa.md>).
+
+- [ ] **Confirmar ao vivo, numa sessão real, decisions/0087.**
+
+      *Resumo simples:* em 31-12-2026, testado só num projeto de teste.
+
+      *Detalhe técnico:* sem a biblioteca, o commit é barrado com a pasta procurada. Ver [decisions/0087](<../decisions/0087-vigias-do-git-barram-sem-a-biblioteca.md>).
+
+- [ ] **Confirmar ao vivo, numa sessão real, decisions/0088.**
+
+      *Resumo simples:* em 31-12-2026, testado só num projeto de teste.
+
+      *Detalhe técnico:* revisor listando por `git ls-files` numa ferramenta sem ação de listar. Ver [decisions/0088](<../decisions/0088-assistentes-listam-arquivos-pelo-git.md>).
+
+- [ ] **Confirmar ao vivo, numa sessão real, decisions/0089.**
+
+      *Resumo simples:* em 31-12-2026, testado só num projeto de teste.
+
+      *Detalhe técnico:* commit feito no terminal, fora da IA, com texto proibido num arquivo é recusado pelo vigia, citando o padrão e o arquivo. Ver [decisions/0089](<../decisions/0089-conteudo-do-commit-conferido-pelo-vigia-do-git.md>).
+
+- [ ] **Confirmar ao vivo, numa sessão real, decisions/0090.**
+
+      *Resumo simples:* em 31-12-2026, testado só num projeto de teste.
+
+      *Detalhe técnico:* um comando que muda um caminho protegido, leva uma branch protegida pra trás, faz commit pulando os vigias ou mescla sem PR, de um jeito que o texto não mostra, para o trabalho até a pessoa responder; PR aberto fora do gabarito é visto no fim da resposta; o tempo a mais por ação num projeto real. Ver [decisions/0090](<../decisions/0090-o-que-muda-de-verdade-conferido-pelo-efeito.md>).
 
 - [ ] **Confirmar ao vivo, numa sessão real, o vigia da mensagem de commit pela biblioteca (decisions/0076).**
 
@@ -877,3 +949,4 @@
 | 0.36.0 | 21-12-2026 | Pendência nova: confirmação ao vivo, em modo automático, do juiz chamando os scripts do módulo pelo caminho. | Resolução de [decisions/0071](<../decisions/0071-assistentes-chamam-os-scripts-do-modulo-pelo-caminho.md>) |
 | 0.37.0 | 27-12-2026 | Quatro pendências novas: confirmação ao vivo de cada assistente do módulo fazendo só o que a lista `pode:` dele declara; confirmação ao vivo da liberação presa à trava e do lembrete de `fluxo=sim`; confirmação ao vivo do bloqueio sem resposta e da lista de comandos permitidos; confirmação ao vivo das regras protegidas e das conferências do git. | Resolução de [decisions/0072](<../decisions/0072-assistente-do-modulo-so-faz-o-que-declara.md>), [decisions/0073](<../decisions/0073-liberacao-presa-a-trava-e-a-uma-acao.md>), [decisions/0074](<../decisions/0074-bloqueio-sem-resposta-e-comandos-permitidos.md>) e [decisions/0075](<../decisions/0075-regras-protegidas-e-conferencias-do-git.md>) |
 | 0.38.0 | 28-12-2026 | Cinco pendências novas de confirmação ao vivo e três de avaliação: operações do git que gravam commit sem vigia; caractere de comentário automático e isenção de mesclagem por título; custo do vigia da mensagem. | Resolução de [decisions/0076](<../decisions/0076-vigia-da-mensagem-de-commit-usa-a-biblioteca.md>) a [decisions/0080](<../decisions/0080-vigia-do-git-julga-o-commit-pelo-comando-do-juiz.md>) |
+| 0.39.0 | 31-12-2026 | Doze pendências novas: ler a origem de cada mensagem quando a ferramenta a entregar; avaliar dois bloqueios vistos de passagem; confirmar ao vivo decisions/0081 a 0090. | Resolução de [decisions/0081](<../decisions/0081-comando-do-git-e-do-gh-lido-como-eles-leem.md>) a [decisions/0090](<../decisions/0090-o-que-muda-de-verdade-conferido-pelo-efeito.md>) |

@@ -1,8 +1,9 @@
 #!/usr/bin/env bash
-# Antes de deixar o commit acontecer, confere duas coisas: que ele não é
+# Antes de deixar o commit acontecer, confere três coisas: que ele não é
 # commit direto numa branch protegida (peça 8 -- ver o trecho logo depois
-# de carregar a biblioteca), e se algum arquivo com campo de versao
-# reconhecido mudou de conteudo sem a versao acompanhar.
+# de carregar a biblioteca), que o conteúdo dele segue os padrões que o
+# projeto declara pros arquivos do commit, e se algum arquivo com campo de
+# versao reconhecido mudou de conteudo sem a versao acompanhar.
 #
 # Dois formatos de versao reconhecidos, cada um checado do jeito certo:
 # - Documento markdown com uma linha "| Versão | X.Y.Z |" na tabela de
@@ -44,12 +45,15 @@ AQUI="$(git rev-parse --show-toplevel)"
 # projeto e arquivo de declaracao, pelo git (iniciar_pelo_git).
 LIB_DIR="$(cd "$(dirname "$0")/../../ganchos/lib" 2>/dev/null && pwd)"
 INICIO_TAREFA=""
-if [[ -f "${LIB_DIR}/common.sh" && -f "${LIB_DIR}/convencao.sh" ]]; then
-    source "${LIB_DIR}/common.sh"
-    source "${LIB_DIR}/convencao.sh"
-    iniciar_pelo_git "$AQUI"
-    INICIO_TAREFA=$(tarefa_inicio "$AQUI")
+# Sem a biblioteca, nada é conferido: barra (falha fechada).
+if [[ ! -f "${LIB_DIR}/common.sh" || ! -f "${LIB_DIR}/convencao.sh" ]]; then
+    echo "Commit rejeitado: a biblioteca do módulo de conformidade não foi achada em ${LIB_DIR:-$(dirname "$0")/../../ganchos/lib} (este vigia mora na pasta do módulo, e o git o chama pela configuração core.hooksPath) -- sem ela, as regras do projeto não são conferidas. Confira a pasta do módulo; exceção só a pessoa que conduz o trabalho decide, nunca a IA." >&2
+    exit 1
 fi
+source "${LIB_DIR}/common.sh"
+source "${LIB_DIR}/convencao.sh"
+iniciar_pelo_git "$AQUI"
+INICIO_TAREFA=$(tarefa_inicio "$AQUI")
 INICIO_TAREFA="${INICIO_TAREFA:-HEAD}"
 
 # Commit direto em branch protegida (peça 8): ela só recebe conteúdo por
@@ -70,18 +74,37 @@ INICIO_TAREFA="${INICIO_TAREFA:-HEAD}"
 # de estado declarada, não há sessão: barra. Fora da IA, a pessoa decide
 # por conta própria; a IA nunca pula as conferências do git
 # (decisions/0075).
-if command -v commit_direto_em_branch_protegida >/dev/null 2>&1; then
-    BRANCH_PROTEGIDA=$(commit_direto_em_branch_protegida "$AQUI")
-    if [[ -n "$BRANCH_PROTEGIDA" ]]; then
-        if FRASE_DA_PESSOA=$(commit_direto_liberado "$BRANCH_PROTEGIDA" "$AQUI"); then
-            OVERRIDES_LOG="$(pasta_de_estado)/overrides.log"
-            log_override "vigia do git:pre-commit" "commit direto em $BRANCH_PROTEGIDA: $FRASE_DA_PESSOA"
-        else
-            echo "Commit rejeitado: commit direto em '$BRANCH_PROTEGIDA' (branch protegida, declarada no arquivo de instruções do projeto). '$BRANCH_PROTEGIDA' só recebe conteúdo por 'git merge --no-ff', vindo de outra branch: faça o commit numa branch de tarefa e traga por merge --no-ff. Exceção só a pessoa que conduz o trabalho decide, nunca a IA -- numa sessão com a IA, escrevendo ela mesma AUTORIZO-SOBRESCREVER-BRANCH-PROTEGIDA: <motivo real>." >&2
-            exit 1
-        fi
+BRANCH_PROTEGIDA=$(commit_direto_em_branch_protegida "$AQUI")
+if [[ -n "$BRANCH_PROTEGIDA" ]]; then
+    if FRASE_DA_PESSOA=$(commit_direto_liberado "$BRANCH_PROTEGIDA" "$AQUI"); then
+        OVERRIDES_LOG="$(pasta_de_estado)/overrides.log"
+        log_override "vigia do git:pre-commit" "commit direto em $BRANCH_PROTEGIDA: $FRASE_DA_PESSOA"
+    else
+        echo "Commit rejeitado: commit direto em '$BRANCH_PROTEGIDA' (branch protegida, declarada no arquivo de instruções do projeto). '$BRANCH_PROTEGIDA' só recebe conteúdo por 'git merge --no-ff', vindo de outra branch: faça o commit numa branch de tarefa e traga por merge --no-ff. Exceção só a pessoa que conduz o trabalho decide, nunca a IA -- numa sessão com a IA, escrevendo ela mesma AUTORIZO-SOBRESCREVER-BRANCH-PROTEGIDA: <motivo real>." >&2
+        exit 1
     fi
 fi
+
+# Conteúdo do commit (peça 5, superfícies commit-diff, commit-diff-novo,
+# esquema-embutido e exige-companheiro; peça 9, pendência resolvida): o que
+# vai mesmo pro commit -- o índice que o git usa --, em todo commit que
+# passa por este vigia, de quem quer que seja (commit_conteudo_violacoes,
+# lib/convencao.sh -- decisions/0089). Veredito puro, sem AUTORIZO-TRAVA:
+# o vigia do git não tem sessão; fora da IA, exceção é decisão da pessoa.
+while IFS=$'\t' read -r TIPO_V ID_V ARQ_V; do
+    [[ -z "$TIPO_V" ]] && continue
+    MOTIVO_V=$(padrao_campo "$(padrao_linha_por_id "$ID_V")" "motivo")
+    case "$TIPO_V" in
+        padrao) TEXTO_V="'$ARQ_V' viola o padrão '$ID_V' (superficie=commit-diff)${MOTIVO_V:+: $MOTIVO_V}" ;;
+        novo) TEXTO_V="'$ARQ_V', arquivo novo, viola o padrão '$ID_V' (superficie=commit-diff-novo)${MOTIVO_V:+: $MOTIVO_V}" ;;
+        esquema) TEXTO_V="'$ARQ_V' tem um bloco de esquema embutido que viola o padrão '$ID_V' -- esquema de dado carrega só dado puro" ;;
+        companheiro) TEXTO_V="'$ARQ_V' mudou sem nenhum arquivo companheiro mudando junto (padrão '$ID_V')${MOTIVO_V:+: $MOTIVO_V}" ;;
+        pendencia) TEXTO_V="'$ARQ_V' marca um item como resolvido com um resumo longo, sem link markdown (regra '$ID_V')" ;;
+        *) continue ;;
+    esac
+    echo "Commit rejeitado: $TEXTO_V. Corrija e refaça o commit; exceção a esta regra só a pessoa que conduz o trabalho decide, nunca a IA." >&2
+    exit 1
+done < <(commit_conteudo_violacoes "$AQUI")
 
 # -z / -d '' (NUL como separador, nao espaco/quebra de linha) -- sem isso,
 # nome de arquivo com espaco (como os cinco documentos de

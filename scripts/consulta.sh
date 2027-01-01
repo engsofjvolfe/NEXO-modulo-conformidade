@@ -25,7 +25,8 @@
 #   campos                 onde cada dado fica na entrada que a ferramenta
 #                          de IA entrega (bloco chamada)
 #   formato-do-julgamento  como o juiz responde aprovado e bloqueado
-#   registrar-revisao      registra que a revisão de PR rodou agora
+#   registrar-revisao      registra que a revisão de PR da tarefa (a branch
+#                          da pasta atual) rodou agora
 
 LIB="$(cd "$(dirname "$0")/../ganchos/lib" && pwd)"
 source "$LIB/common.sh"
@@ -94,7 +95,9 @@ case "$1" in
     ESTADO=$(pasta_de_estado)
     [[ -z "$ESTADO" ]] && { echo "pasta de estado não declarada (bloco chamada, linha estado:)" >&2; exit 1; }
     mkdir -p "$ESTADO"
-    echo "$(date -u +%FT%TZ) revisao-de-pr executada" >> "${ESTADO}/pr-review-log.txt"
+    BRANCH_REVISADA=$(git -C "$AQUI" branch --show-current 2>/dev/null)
+    [[ -z "$BRANCH_REVISADA" ]] && { echo "a pasta $AQUI não está numa branch: rode a revisão da pasta de trabalho da tarefa" >&2; exit 1; }
+    echo "$(date -u +%FT%TZ) revisao-de-pr executada branch=${BRANCH_REVISADA}" >> "${ESTADO}/pr-review-log.txt"
     ;;
-  *) sed -n '2,28p' "$0" | sed 's/^# \{0,1\}//'; exit 1 ;;
+  *) sed -n '2,29p' "$0" | sed 's/^# \{0,1\}//'; exit 1 ;;
 esac

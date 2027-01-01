@@ -23,6 +23,16 @@ Depois de uma trava que só a pessoa resolve, nenhuma ação passa até a
 sua próxima mensagem, com a frase ou sem ela (ver
 [decisions/0074](<decisions/0074-bloqueio-sem-resposta-e-comandos-permitidos.md>)).
 
+**Só vale mensagem que é mesmo da pessoa:** o módulo reconhece a frase
+na mensagem que a ferramenta entrega no momento "a pessoa mandou uma
+mensagem". Se a ferramenta chama esse momento também pra mensagem que
+ninguém digitou (aviso de tarefa agendada, de assistente em segundo
+plano, mensagem de outra sessão) sem dizer a origem, uma frase dentro
+dela libera como se fosse da pessoa, e qualquer uma delas encerra a
+espera depois de uma trava que só a pessoa resolve. O projeto evita isso
+desligando, na ferramenta, o que gera essas mensagens (ver
+[COMO-USAR.md, Pra valer sem brecha](<COMO-USAR.md#pra-valer-sem-brecha-o-que-o-projeto-faz>)).
+
 **Formato exigido:** o texto depois dos dois-pontos (`AUTORIZO-TRAVA:`)
 ou antes da palavra final (`..., confirmado`) precisa ter conteúdo de
 verdade — reticências (`...`), o texto de exemplo `<motivo>` sem nada
@@ -45,7 +55,7 @@ frase própria, listada abaixo, resolve esses dois pontos.
 | Frase | Quando aparece | O que ela libera |
 |---|---|---|
 | `AUTORIZO-TRAVA: <motivo real>` | Depois de qualquer trava liberável barrar uma ação — exceto os pontos de branch protegida e os padrões declarados com `absoluto=sim`. | Só a trava que barrou, só naquela ação, uma vez — o aviso diz qual. Se a mesma ação esbarrar noutra trava, essa pede outra frase. Nunca muda regra nenhuma. |
-| `AUTORIZO-SOBRESCREVER-BRANCH-PROTEGIDA: <motivo real>` | `ganchos/antes-da-acao.sh`, seção 3b — reescrever histórico (`rebase`, `commit --amend`, `reset --hard`, `push --force`) ou `git commit` direto numa branch declarada protegida; e o vigia do git `scripts/hooks/pre-commit`, no commit direto. | Libera só esses dois pontos, só pra essa tentativa — nunca libera o resto do gancho nem qualquer outra trava. No vigia do git, só o commit direto que a IA foi fazer naquela sessão, uma vez; commit direto feito fora da IA continua barrado. |
+| `AUTORIZO-SOBRESCREVER-BRANCH-PROTEGIDA: <motivo real>` | `ganchos/antes-da-acao.sh`, seção 3b — reescrever ou apagar a história de uma branch declarada protegida, estando nela ou nomeando-a (`rebase`, `commit --amend`, `reset` que leva a branch a outro commit, `push` forçado ou que apaga, `branch -f`/`-D`/`-M`, `update-ref`, `checkout -B` -- lista completa na peça 8 de `COMO-USAR.md`), ou `git commit` direto nela; e o vigia do git `scripts/hooks/pre-commit`, no commit direto. | Libera só esses dois pontos, só pra essa tentativa — nunca libera o resto do gancho nem qualquer outra trava. No vigia do git, só o commit direto que a IA foi fazer naquela sessão, uma vez; commit direto feito fora da IA continua barrado. |
 | Frase declarada em `frase-sobrescrever:` (peça 8) | Mesmo ponto da linha acima. | Mesmo efeito da frase acima — sinônimo escolhido pelo projeto. |
 | Frase declarada em `confirmacao=` de cada `portao:` (peça 7) | Quando o portão daquele projeto dispara (pergunta declarada em `pergunta=`). | Confirma só aquele portão, só pra essa mensagem. |
 
@@ -59,3 +69,4 @@ frase própria, listada abaixo, resolve esses dois pontos.
 | 0.4.0 | 21-12-2026 | Frases de confirmação de cada projeto saem da tabela -- passam a ser só as declaradas por ele (`confirmacao=` de cada portão, `frase-sobrescrever:`); ficam as duas frases do próprio módulo; ganchos citados pela pasta `ganchos/`. | Resolução de [decisions/0061](<decisions/0061-nenhuma-regra-de-projeto-no-codigo-do-modulo.md>) |
 | 0.5.0 | 27-12-2026 | `AUTORIZO-TRAVA` libera só a trava que barrou, só naquela ação, uma vez; depois de trava que só a pessoa resolve, nenhuma ação passa até a mensagem seguinte. | Resolução de [decisions/0073](<decisions/0073-liberacao-presa-a-trava-e-a-uma-acao.md>) e [decisions/0074](<decisions/0074-bloqueio-sem-resposta-e-comandos-permitidos.md>) |
 | 0.6.0 | 28-12-2026 | A frase de sobrescrever branch protegida libera também, no vigia do git, o commit direto que a IA foi fazer naquela sessão, uma vez; nenhuma frase vale numa sessão de assistente do módulo. | Resolução de [decisions/0077](<decisions/0077-commit-direto-barrado-tambem-pelo-vigia-do-git.md>) e [decisions/0080](<decisions/0080-vigia-do-git-julga-o-commit-pelo-comando-do-juiz.md>) |
+| 0.7.0 | 31-12-2026 | A frase de sobrescrever branch protegida passa a valer também pras outras formas de reescrever ou apagar a história dela, inclusive nomeando-a de outra branch; toda frase só vale se a mensagem é mesmo da pessoa, e o projeto desliga na ferramenta o que gera mensagem automática. | Resolução de [decisions/0081](<decisions/0081-comando-do-git-e-do-gh-lido-como-eles-leem.md>) |

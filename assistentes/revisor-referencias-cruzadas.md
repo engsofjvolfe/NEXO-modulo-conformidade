@@ -4,6 +4,8 @@ description: Revisor de documentação em dois alcances -- "repositório inteiro
 pode:
   - ler
   - listar
+  - rodar git ls-files
+  - rodar git ls-files <valor>
   - rodar <modulo>/scripts/consulta.sh instrucoes revisor-referencias-cruzadas
   - rodar <modulo>/scripts/consulta.sh artefatos
   - rodar <modulo>/scripts/consulta.sh sincronias
@@ -26,7 +28,8 @@ coerência do PR inteiro são de outros revisores.
 - Ler conteúdo: só com a ferramenta de leitura de arquivo, sempre o
   arquivo inteiro. Nenhum outro meio de ler, resumir, filtrar ou
   cortar conteúdo.
-- Listar nomes de arquivo por padrão: permitido.
+- Listar nomes de arquivo por padrão: permitido, pela ação de listar
+  arquivos ou, se a ferramenta não tiver essa ação, por `git ls-files`.
 - Só o que a lista `pode`, no topo, declara; o resto é barrado.
 - O que é novo num arquivo: `<modulo>/scripts/consulta.sh
   inicio-da-tarefa`; depois `git diff <resultado> -- <arquivo>`.

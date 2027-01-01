@@ -36,7 +36,11 @@
 
 AQUI="$(git rev-parse --show-toplevel)"
 LIB_DIR="$(cd "$(dirname "$0")/../../ganchos/lib" 2>/dev/null && pwd)"
-[[ -f "${LIB_DIR}/common.sh" && -f "${LIB_DIR}/convencao.sh" ]] || exit 0
+# Sem a biblioteca, nada é conferido: barra (falha fechada).
+if [[ ! -f "${LIB_DIR}/common.sh" || ! -f "${LIB_DIR}/convencao.sh" ]]; then
+  echo "Commit rejeitado: a biblioteca do módulo de conformidade não foi achada em ${LIB_DIR:-$(dirname "$0")/../../ganchos/lib} (este vigia mora na pasta do módulo, e o git o chama pela configuração core.hooksPath) -- sem ela, as regras do projeto não são conferidas. Confira a pasta do módulo; exceção só a pessoa que conduz o trabalho decide, nunca a IA." >&2
+  exit 1
+fi
 source "${LIB_DIR}/common.sh"
 source "${LIB_DIR}/convencao.sh"
 iniciar_pelo_git "$AQUI"
@@ -171,6 +175,16 @@ if [[ -n "$JUIZ" && -n "$(julgamentos_para "$MOMENTO_JUIZ")" ]] && ! mesclagem_e
       "Corrija o que o motivo aponta e refaça o commit; exceção só a pessoa que conduz o trabalho decide, nunca a IA." >&2
     exit 1
   fi
+fi
+
+
+# Commit aprovado: as chaves dele ficam anotadas na pasta de estado
+# (commit_chaves_do_indice, lib/convencao.sh) -- é assim que a conferência
+# pelo efeito sabe que um commit passou pelos vigias (decisions/0090).
+ESTADO_COMMITS=$(pasta_de_estado)
+if [[ -n "$ESTADO_COMMITS" ]]; then
+  mkdir -p "$ESTADO_COMMITS"
+  commit_chaves_do_indice "$SEM_COMENTARIO" "$AQUI" >> "$ESTADO_COMMITS/$COMMITS_CONFERIDOS"
 fi
 
 exit 0

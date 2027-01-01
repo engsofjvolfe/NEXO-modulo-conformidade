@@ -4,6 +4,8 @@ description: Revisor de PR (pela revisão de PR, `revisar-pr.md`) -- lê a taref
 pode:
   - ler
   - listar
+  - rodar git ls-files
+  - rodar git ls-files <valor>
   - rodar <modulo>/scripts/consulta.sh instrucoes revisor-visao-de-conjunto
   - rodar <modulo>/scripts/consulta.sh branch-de-integracao
   - rodar <modulo>/scripts/consulta.sh arquivos-da-tarefa

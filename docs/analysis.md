@@ -4,8 +4,8 @@
 |---|---|
 | Módulo | Conformidade |
 | Documento | Analysis |
-| Versão | 0.5.0 |
-| Data | 21-12-2026 |
+| Versão | 0.6.0 |
+| Data | 31-12-2026 |
 | Licença | Todos os direitos reservados — ver [LICENSE](../LICENSE) |
 
 > Registro datado de como uma investigação foi feita neste módulo — o
@@ -362,6 +362,47 @@ ferramentas internas do `.gitignore` dele foi comparado, byte a byte,
 com o arquivo de mesmo nome no módulo, e as pastas de assistentes e de
 comandos foram procuradas no projeto e na configuração do usuário.
 
+### 2026-12-31-lista-de-suspeitas-vinda-de-uma-sessao-do-projeto-de-origem
+
+**Levou a:**
+[findings.md](<findings.md#2026-12-31-mensagem-que-nao-e-da-pessoa-contava-como-da-pessoa>),
+[findings.md](<findings.md#2026-12-31-conferencias-do-git-puladas-por-abreviacao-config-env-ou-apelido>),
+[findings.md](<findings.md#2026-12-31-reescrita-de-branch-protegida-passava-por-reset-ou-pelo-nome>),
+[findings.md](<findings.md#2026-12-31-conteudo-do-commit-so-conferido-no-comando-que-a-ia-escreve>),
+[findings.md](<findings.md#2026-12-31-pasta-atual-numa-subpasta-desligava-as-regras-de-documento>),
+[findings.md](<findings.md#2026-12-31-remover-pasta-de-tarefa-nao-removia>),
+e os outros achados de 31-12-2026 em [findings.md](findings.md).
+
+*Em resumo:* uma sessão do projeto de origem, só lendo o código, levantou
+cinco grupos de suspeitas sobre o módulo; cada uma foi procurada no
+histórico e nas decisões, reproduzida num projeto de teste descartável e
+classificada.
+
+*Em detalhe técnico:* o histórico do git (todas as branches, por texto
+das formas suspeitas) e as decisões mostraram duas já registradas como
+fora de alcance -- `git -C <pasta> commit` do lado da IA
+([decisions/0077](<../decisions/0077-commit-direto-barrado-tambem-pelo-vigia-do-git.md>))
+e `git push origin +<branch>`
+([decisions/0062](<../decisions/0062-reescrita-de-historico-reconhecida-so-no-pedaco-git-do-comando.md>));
+nenhuma das outras tinha sido tratada antes. Cada suspeita virou um
+caso no projeto de teste, com uma ferramenta inventada, comparado a um
+caso de controle; as formas do git que pareciam pular os vigias foram
+rodadas num repositório com um vigia que sempre recusa, pra separar o
+que o git aceita do que ele recusa sozinho (`--no-ver`, ambíguo). O que
+dependia da ferramenta de IA (origem da mensagem, remoção da pasta de
+tarefa, ação de listar) foi conferido na documentação oficial dela, e o
+registro local da conversa mostrou que ela marca a origem de cada
+mensagem, num formato interno. O corpo que o script de proteção de
+branch mandaria ao GitHub foi montado pelo próprio gh contra uma porta
+local fechada. Descartadas: edição que só apaga texto de um documento
+imutável (a superfície `edicao` confere o texto novo, por desenho, e o
+caminho protegido da peça 16 barra também quem só apaga); atribuição de
+variável antes do comando (`VAR=x git ...` já era lida). Pra cada
+conferência, a pergunta foi se ela dá a mesma resposta pra qualquer forma
+da ação: o que deixa marca na máquina foi pro vigia do git ou pro efeito
+da ação; o que não deixa (pular os vigias, abrir PR, mesclar sem PR, a
+origem de uma mensagem) ficou como o que o projeto configura.
+
 ## Controle de versão
 
 | Versão | Data | Alteração | Origem da alteração |
@@ -371,3 +412,4 @@ comandos foram procuradas no projeto e na configuração do usuário.
 | 0.3.0 | 29-08-2026 | Investigação nova registrada (relato de outra sessão sobre falsos bloqueios; reprodução ao vivo do reset indevido da ficha no evento `resume`, com evidência em disco; correção da leitura obrigatória e do `AUTORIZO-TRAVA`; isenção de comandos `git`/`gh`). | Correção de falsos bloqueios reportados de outra sessão + pedido de janela de frescor maior |
 | 0.4.0 | 29-08-2026 | Investigação nova registrada (varredura dos 29 documentos do projeto com tabela "Controle de versão", pra achar quais dependiam do mesmo ponto cego do `pre-commit` achado em `MANUAL.md`). | Resolução de [decisions/0019](<../decisions/0019-deteccao-de-versao-subida-em-documento-so-com-changelog.md>) |
 | 0.5.0 | 21-12-2026 | Investigação nova registrada (dois alarmes falsos vistos ao vivo; trava de versão contra a regra da mesma tarefa; base e alcance dos revisores; cópias do módulo no projeto de origem). | Resolução de [decisions/0062](<../decisions/0062-reescrita-de-historico-reconhecida-so-no-pedaco-git-do-comando.md>) a [decisions/0066](<../decisions/0066-projeto-chama-o-modulo-nada-copiado.md>) |
+| 0.6.0 | 31-12-2026 | Investigação nova registrada (lista de suspeitas vinda de uma sessão do projeto de origem: histórico, reprodução, documentação da ferramenta, classificação). | Resolução de [decisions/0081](<../decisions/0081-comando-do-git-e-do-gh-lido-como-eles-leem.md>) a [decisions/0090](<../decisions/0090-o-que-muda-de-verdade-conferido-pelo-efeito.md>) |

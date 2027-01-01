@@ -1,15 +1,15 @@
 #!/bin/bash
-# scripts-hooks/pre-push -- destino real: scripts/hooks/pre-push
-# (mesma pasta do pre-commit já existente -- ver nota completa em
-# scripts-hooks/commit-msg. Nunca mudar core.hooksPath.)
+# pre-push -- vigia nativo do git (core.hooksPath aponta pra
+# scripts/hooks/ do módulo, ver scripts/instalar.sh).
 #
 # Roda antes de qualquer push sair da máquina, de qualquer ferramenta.
-# Bloqueia force-push em branch protegida (declarada pelo projeto
-# hospedeiro, nunca fixa aqui -- ver lib/convencao.sh, peça 8). Pode
-# ser pulado com git push --no-verify -- a garantia que ninguém pula
-# sozinho é a proteção de branch do GitHub (ver README/guia de
-# instalação, passo de configuração de proteção, e
-# configurar-protecao-branch.sh).
+# Bloqueia push que reescreveria uma branch protegida (declarada pelo
+# projeto hospedeiro, nunca fixa aqui -- ver lib/convencao.sh, peça 8).
+# Pode ser pulado com git push --no-verify: a IA é barrada antes de pular
+# (antes-da-acao.sh, seção 0p -- decisions/0075); fora da IA, quem decide
+# é a pessoa. A garantia que ninguém derruba sozinho, na própria máquina,
+# é a proteção de branch no servidor do repositório
+# (configurar-protecao-branch.sh, pra GitHub).
 
 AQUI="$(git rev-parse --show-toplevel)"
 # A biblioteca mora na pasta do proprio modulo (core.hooksPath aponta
@@ -18,18 +18,21 @@ AQUI="$(git rev-parse --show-toplevel)"
 # arquivo de declaracao vem do git do projeto (iniciar_pelo_git,
 # lib/convencao.sh).
 LIB_DIR="$(cd "$(dirname "$0")/../../ganchos/lib" 2>/dev/null && pwd)"
-if [[ -f "${LIB_DIR}/common.sh" && -f "${LIB_DIR}/convencao.sh" ]]; then
-  source "${LIB_DIR}/common.sh"
-  source "${LIB_DIR}/convencao.sh"
-  iniciar_pelo_git "$AQUI"
+# Sem a biblioteca, nada é conferido: barra (falha fechada).
+if [[ ! -f "${LIB_DIR}/common.sh" || ! -f "${LIB_DIR}/convencao.sh" ]]; then
+  echo "Push rejeitado: a biblioteca do módulo de conformidade não foi achada em ${LIB_DIR:-$(dirname "$0")/../../ganchos/lib} (este vigia mora na pasta do módulo, e o git o chama pela configuração core.hooksPath) -- sem ela, as regras do projeto não são conferidas. Confira a pasta do módulo; exceção só a pessoa que conduz o trabalho decide, nunca a IA." >&2
+  exit 1
 fi
+source "${LIB_DIR}/common.sh"
+source "${LIB_DIR}/convencao.sh"
+iniciar_pelo_git "$AQUI"
 
 remote="$1"
 url="$2"
 
 while read -r local_ref local_sha remote_ref remote_sha; do
   BRANCH=$(echo "$remote_ref" | sed 's#refs/heads/##')
-  if command -v branch_e_protegida >/dev/null 2>&1 && branch_e_protegida "$BRANCH"; then
+  if branch_e_protegida "$BRANCH"; then
     # Push normal (fast-forward) sempre passa; só barra quando o
     # histórico remoto não é ancestral do que está sendo enviado,
     # ou seja, quando seria necessário sobrescrever.

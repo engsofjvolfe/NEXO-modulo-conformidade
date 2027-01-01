@@ -15,6 +15,17 @@ declarado (`juiz:`, peça 12), as perguntas de julgamento do commit (peça
 `consulta.sh chamada-do-juiz <momento>` mostra o texto que chama o juiz
 do módulo, pra ligar o verificador da ferramenta de IA.
 
+Os vigias acham a biblioteca do módulo (`ganchos/lib/`) pela própria
+pasta; sem ela, barram o commit, o envio ou o rebase, dizendo onde
+procuraram (ver
+[decisions/0087](<../decisions/0087-vigias-do-git-barram-sem-a-biblioteca.md>)).
+`hooks/pre-commit` confere também o conteúdo de todo commit pelos padrões
+que o projeto declara pros arquivos
+([decisions/0089](<../decisions/0089-conteudo-do-commit-conferido-pelo-vigia-do-git.md>)),
+e `hooks/commit-msg`, ao aprovar um commit, anota as chaves dele na pasta de
+estado, pra a conferência pelo efeito saber que ele passou pelos vigias
+([decisions/0090](<../decisions/0090-o-que-muda-de-verdade-conferido-pelo-efeito.md>)).
+
 ## Verificação de versão
 
 `hooks/pre-commit` avisa, antes de um commit acontecer, quando um

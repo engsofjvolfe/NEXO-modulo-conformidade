@@ -113,7 +113,7 @@ case "$ACAO" in
     SCRIPTS_MODULO=$(scripts_dos_assistentes)
     while IFS= read -r -d '' PEDACO; do
       pedaco_analisar "$PEDACO"
-      MOTIVO_GIT=$(git_conferencia_desligada "$PEDACO")
+      MOTIVO_GIT=$(git_conferencia_desligada "$PEDACO" "$PASTA_P")
       [[ -n "$MOTIVO_GIT" ]] && block "conferência do git desligada" "'$MOTIVO_GIT' pula ou desliga as conferências do git, ou mexe na ligação do módulo -- só a pessoa decide. Se isso for engano, a pessoa usa AUTORIZO-TRAVA: <motivo>."
       pedaco_sem_palavras_reservadas
       # Script de consulta do modulo como programa: so le (decisions/0068).
@@ -124,7 +124,7 @@ case "$ACAO" in
         done <<< "$SCRIPTS_MODULO"
       fi
       $E_CONSULTA && continue
-      for PALAVRA_P in "${PEDACO_PALAVRAS[@]}" "$PEDACO_REDIR_ARQUIVO"; do
+      for PALAVRA_P in "${PEDACO_PALAVRAS[@]}" "${PEDACO_REDIR_ARQUIVOS[@]}"; do
         [[ -z "$PALAVRA_P" ]] && continue
         ALVO_P=$(caminho_absoluto "$PALAVRA_P" "$PASTA_P")
         caminho_protegido "$ALVO_P" && block "regra protegida" "o comando cita '$ALVO_P', que $MOTIVO_PROTEGIDO"
@@ -262,9 +262,21 @@ if e_assistente && [[ "$ACAO" == "terminal" ]]; then
   $SO_CADEIA && exit 0
 fi
 
-ALVO_FERRAMENTA="$(normalize_path "$(entrada arquivo)")$(entrada comando)$(normalize_path "$(entrada busca-pasta)")$(entrada busca-padrao)"
-if command_touches_internal_tooling "$ALVO_FERRAMENTA"; then
-  exit 0
+# Ferramenta interna do projeto (bloco do .gitignore): a ação que só
+# toca nela não depende da leitura obrigatória -- pelo lugar de cada
+# caminho, a partir da raiz da pasta de trabalho (is_internal_tooling_path,
+# command_touches_internal_tooling).
+if [[ "$ACAO" == "terminal" ]]; then
+  command_touches_internal_tooling "$COMMAND" && exit 0
+else
+  for ALVO_INTERNO in "$(entrada arquivo)" "$(entrada busca-pasta)"; do
+    [[ -n "$ALVO_INTERNO" ]] && is_internal_tooling_path "$ALVO_INTERNO" && exit 0
+  done
+  if [[ "$ACAO" == "listar" && -n "$(entrada busca-padrao)" ]]; then
+    BASE_INTERNA=$(caminho_absoluto "$(entrada busca-pasta)" "$(normalize_path "$(entrada pasta-atual)")")
+    [[ -z "$BASE_INTERNA" ]] && BASE_INTERNA=$(normalize_path "$(entrada pasta-atual)")
+    is_internal_tooling_path "$(entrada busca-padrao)" "$BASE_INTERNA" && exit 0
+  fi
 fi
 
 if [[ "$ACAO" == "terminal" ]]; then
@@ -330,7 +342,10 @@ FILE_PATH=$(normalize_path "$(entrada arquivo)")
 CWD=$(normalize_path "$(entrada pasta-atual)")
 TRANSCRIPT=$(entrada registro-da-conversa)
 
-REL_PATH="${FILE_PATH#$CWD/}"
+# Caminho relativo à raiz da pasta de trabalho onde o arquivo fica -- o
+# que os modelos da declaração usam --, qualquer que seja a pasta atual
+# da sessão (uma subpasta, por exemplo).
+REL_PATH=$(caminho_relativo_a_pasta_de_trabalho "$(caminho_absoluto "$FILE_PATH" "${CWD:-$HOST_PROJECT_DIR}")")
 ARTEFATO_ID=""
 ARTEFATO_ESCOPO=""
 if [[ -n "$FILE_PATH" ]]; then
@@ -525,9 +540,20 @@ if [[ -n "$FILE_PATH" ]]; then
   if [[ "$ACAO" == "escrever" ]]; then
     [[ -f "$FILE_PATH" ]] && OLD_TEXT_SYNC=$(cat "$FILE_PATH" 2>/dev/null)
   elif [[ "$ACAO" == "editar" ]]; then
-    OLD_TEXT_SYNC=$(entrada trecho-antigo)
+    # O estado é do arquivo inteiro: o de agora e o que fica depois de
+    # trocar o trecho (toda ocorrência dele). Sem o arquivo, ou sem o
+    # trecho nele, só os dois trechos.
+    TRECHO_ANTIGO_SYNC=$(entrada trecho-antigo)
+    OLD_TEXT_SYNC="$TRECHO_ANTIGO_SYNC"; NEW_TEXT_SYNC="$NEW_CONTENT"
+    if [[ -f "$FILE_PATH" && -n "$TRECHO_ANTIGO_SYNC" ]]; then
+      ATUAL_SYNC=$(cat "$FILE_PATH" 2>/dev/null)
+      if [[ "$ATUAL_SYNC" == *"$TRECHO_ANTIGO_SYNC"* ]]; then
+        OLD_TEXT_SYNC="$ATUAL_SYNC"
+        NEW_TEXT_SYNC="${ATUAL_SYNC//"$TRECHO_ANTIGO_SYNC"/"$NEW_CONTENT"}"
+      fi
+    fi
   fi
-  SINCRONIA_PENDENTE=$(sincronia_pendentes_para_arquivo "$REL_PATH" "$OLD_TEXT_SYNC" "$NEW_CONTENT" | head -n 1)
+  SINCRONIA_PENDENTE=$(sincronia_pendentes_para_arquivo "$REL_PATH" "$OLD_TEXT_SYNC" "${NEW_TEXT_SYNC-$NEW_CONTENT}" | head -n 1)
   if [[ -n "$SINCRONIA_PENDENTE" ]]; then
     block_resolvivel "sincronia" "esta edição muda o estado de $FILE_PATH, mas '$SINCRONIA_PENDENTE' ainda não foi tocado nesta sessão -- precisa acompanhar junto. Se isso for engano, use AUTORIZO-TRAVA: <motivo>."
   fi
@@ -584,7 +610,7 @@ fi
 # resolvido pela pasta atual (fora_da_pasta_de_tarefa,
 # lib/convencao.sh). Escrever arquivo é ação de edição, dentro da pasta
 # de tarefa. O que o comando escrever de outro jeito é conferido pelo
-# efeito (retrato_guardar, no fim deste gancho, e depois-da-acao.sh).
+# efeito (efeito_preparar, no fim deste gancho, e efeito_conferir).
 # Assistente do módulo segue só a própria lista (seção 0a).
 # ===================================================================
 (
@@ -637,38 +663,23 @@ while IFS= read -r PADRAO_ID; do
   fi
 done < <(padrao_ids_por_superficie "commit-mensagem")
 
-STAGED_FILES=$(git -C "$CWD" diff --cached --name-only 2>/dev/null)
-for f in $STAGED_FILES; do
-  CONTENT=$(git -C "$CWD" show ":$f" 2>/dev/null)
-  while IFS= read -r PADRAO_ID; do
-    [[ -z "$PADRAO_ID" ]] && continue
-    PADRAO_LINHA=$(padrao_linha_por_id "$PADRAO_ID")
-    PADRAO_GLOB=$(convencao_campo "$PADRAO_LINHA" "caminho")
-    if [[ -n "$PADRAO_GLOB" ]] && ! convencao_caminho_bate_glob "$f" "$PADRAO_GLOB"; then
-      continue
-    fi
-    if ! padrao_aplicar "$PADRAO_ID" "$CONTENT"; then
+# Conteúdo preparado pro commit (commit_conteudo_violacoes, lib/convencao.sh
+# -- o mesmo que o vigia do git pre-commit confere em todo commit, decisions/0089).
+# Aqui, antes do comando, com as travas da sessão; cada tipo no seu ponto.
+mapfile -t -d '' STAGED_FILES < <(git -C "$CWD" diff --cached --name-only -z 2>/dev/null)
+VIOLACOES_COMMIT=$(commit_conteudo_violacoes "$CWD")
+while IFS=$'\t' read -r TIPO_V PADRAO_ID f; do
+  case "$TIPO_V" in
+    padrao)
       if padrao_absoluto "$PADRAO_ID"; then
         bloquear nao "$(quem_resolve_padrao "$PADRAO_ID")" "padrão '$PADRAO_ID'" "$f viola o padrão '$PADRAO_ID', declarado no arquivo de instruções. Sem exceção, não é autorizável."
       else
         bloquear sim "$(quem_resolve_padrao "$PADRAO_ID")" "padrão '$PADRAO_ID'" "$f viola o padrão '$PADRAO_ID', declarado no arquivo de instruções. Se isso for engano, use AUTORIZO-TRAVA: <motivo>."
-      fi
-    fi
-  done < <(padrao_ids_por_superficie "commit-diff")
-  while IFS= read -r PADRAO_ID; do
-    [[ -z "$PADRAO_ID" ]] && continue
-    PADRAO_LINHA=$(padrao_linha_por_id "$PADRAO_ID")
-    PADRAO_GLOB=$(convencao_campo "$PADRAO_LINHA" "caminho")
-    if [[ -n "$PADRAO_GLOB" ]] && ! convencao_caminho_bate_glob "$f" "$PADRAO_GLOB"; then
-      continue
-    fi
-    PADRAO_VALOR=$(convencao_campo "$PADRAO_LINHA" "valor")
-    [[ -z "$PADRAO_VALOR" ]] && continue
-    if echo "$CONTENT" | schema_block_impure "$PADRAO_VALOR"; then
-      block_absoluto_resolvivel "esquema puro" "$f tem um bloco de esquema embutido (cercado por \`\`\`yaml ou \`\`\`json) que viola o padrão '$PADRAO_ID'. Esquema de dado carrega só dado puro, mesmo embutido num documento. Sem exceção, não é autorizável."
-    fi
-  done < <(padrao_ids_por_superficie "esquema-embutido")
-done
+      fi ;;
+    esquema)
+      block_absoluto_resolvivel "esquema puro" "$f tem um bloco de esquema embutido (cercado por \`\`\`yaml ou \`\`\`json) que viola o padrão '$PADRAO_ID'. Esquema de dado carrega só dado puro, mesmo embutido num documento. Sem exceção, não é autorizável." ;;
+  esac
+done < <(printf '%s\n' "$VIOLACOES_COMMIT" | grep -E '^(padrao|esquema)'$'\t')
 
 
 # Gabarito de commit declarado pelo projeto (peça 14, decisions/0070):
@@ -684,7 +695,7 @@ if ! is_internal_tooling_path "$CWD"; then
   fi
 fi
 
-for f in $STAGED_FILES; do
+for f in "${STAGED_FILES[@]}"; do
   PAI_NAO_FRESCO=$(artefato_pai_nao_fresco "$f")
   if [[ -n "$PAI_NAO_FRESCO" ]]; then
     read -r PAI_ID PAI_CAMINHO <<< "$PAI_NAO_FRESCO"
@@ -699,22 +710,11 @@ done
 
 # Padrao declarado so pra arquivo novo neste commit (peca 5,
 # superficie=commit-diff-novo).
-NEW_FILES=$(git -C "$CWD" diff --cached --name-only --diff-filter=A 2>/dev/null)
-for f in $NEW_FILES; do
-  CONTENT_NOVO=$(git -C "$CWD" show ":$f" 2>/dev/null)
-  while IFS= read -r PADRAO_ID; do
-    [[ -z "$PADRAO_ID" ]] && continue
-    PADRAO_LINHA=$(padrao_linha_por_id "$PADRAO_ID")
-    PADRAO_GLOB=$(convencao_campo "$PADRAO_LINHA" "caminho")
-    if [[ -n "$PADRAO_GLOB" ]] && ! convencao_caminho_bate_glob "$f" "$PADRAO_GLOB"; then
-      continue
-    fi
-    if ! padrao_checar "$PADRAO_ID" "$CONTENT_NOVO"; then
-      PADRAO_MOTIVO=$(padrao_campo "$PADRAO_LINHA" "motivo")
-      bloquear sim "$(quem_resolve_padrao "$PADRAO_ID")" "padrão '$PADRAO_ID'" "${PADRAO_MOTIVO:-$f é arquivo novo e viola o padrão '$PADRAO_ID', declarado no arquivo de instruções.} Se isso for engano, use AUTORIZO-TRAVA: <motivo>."
-    fi
-  done < <(padrao_ids_por_superficie "commit-diff-novo")
-done
+while IFS=$'\t' read -r _ PADRAO_ID f; do
+  [[ -z "$PADRAO_ID" ]] && continue
+  PADRAO_MOTIVO=$(padrao_campo "$(padrao_linha_por_id "$PADRAO_ID")" "motivo")
+  bloquear sim "$(quem_resolve_padrao "$PADRAO_ID")" "padrão '$PADRAO_ID'" "${PADRAO_MOTIVO:-$f é arquivo novo e viola o padrão '$PADRAO_ID', declarado no arquivo de instruções.} Se isso for engano, use AUTORIZO-TRAVA: <motivo>."
+done < <(printf '%s\n' "$VIOLACOES_COMMIT" | grep '^novo'$'\t')
 
 if [[ -f "$EDIT_LOG" ]]; then
   VIOLACAO_ULTIMO=$(artefato_ultimo_violacoes_em_log "$EDIT_LOG" | head -n 1)
@@ -728,32 +728,15 @@ fi
 # junto (peca 5, tipo=exige-companheiro: caminho= e o arquivo vigiado;
 # valor= e a lista, separada por virgula, de globs dos companheiros
 # aceitos). Qual arquivo e vigiado e sempre declaracao do projeto.
-while IFS= read -r PADRAO_ID; do
+while IFS=$'\t' read -r _ PADRAO_ID VIGIADO; do
   [[ -z "$PADRAO_ID" ]] && continue
   PADRAO_LINHA=$(padrao_linha_por_id "$PADRAO_ID")
-  [[ "$(convencao_campo "$PADRAO_LINHA" "tipo")" == "exige-companheiro" ]] || continue
-  VIGIADO_GLOB=$(convencao_campo "$PADRAO_LINHA" "caminho")
   COMPANHEIROS=$(convencao_campo "$PADRAO_LINHA" "valor")
-  [[ -z "$VIGIADO_GLOB" || -z "$COMPANHEIROS" ]] && continue
-  VIGIADO=""
-  for f in $STAGED_FILES; do convencao_caminho_bate_glob "$f" "$VIGIADO_GLOB" && { VIGIADO="$f"; break; }; done
-  [[ -z "$VIGIADO" ]] && continue
-  TEM_COMPANHEIRO=false
-  for f in $STAGED_FILES; do
-    [[ "$f" == "$VIGIADO" ]] && continue
-    while IFS= read -r GLOB_C; do
-      [[ -z "$GLOB_C" ]] && continue
-      convencao_caminho_bate_glob "$f" "$GLOB_C" && { TEM_COMPANHEIRO=true; break; }
-    done < <(echo "$COMPANHEIROS" | tr ',' '\n')
-    $TEM_COMPANHEIRO && break
-  done
-  if ! $TEM_COMPANHEIRO; then
-    PADRAO_MOTIVO=$(padrao_campo "$PADRAO_LINHA" "motivo")
-    bloquear sim "$(quem_resolve_padrao "$PADRAO_ID")" "padrão '$PADRAO_ID'" "${PADRAO_MOTIVO:-$VIGIADO mudou neste commit sem nenhum arquivo companheiro ($COMPANHEIROS) mudando junto, como declarado no arquivo de instruções.} Se já confirmou que não precisa, use AUTORIZO-TRAVA: <motivo>."
-  fi
-done < <(padrao_ids_por_superficie "commit-diff")
+  PADRAO_MOTIVO=$(padrao_campo "$PADRAO_LINHA" "motivo")
+  bloquear sim "$(quem_resolve_padrao "$PADRAO_ID")" "padrão '$PADRAO_ID'" "${PADRAO_MOTIVO:-$VIGIADO mudou neste commit sem nenhum arquivo companheiro ($COMPANHEIROS) mudando junto, como declarado no arquivo de instruções.} Se já confirmou que não precisa, use AUTORIZO-TRAVA: <motivo>."
+done < <(printf '%s\n' "$VIOLACOES_COMMIT" | grep '^companheiro'$'\t')
 
-for f in $STAGED_FILES; do
+for f in "${STAGED_FILES[@]}"; do
   OLD_SYNC=$(git -C "$CWD" show "HEAD:$f" 2>/dev/null)
   NEW_SYNC=$(git -C "$CWD" show ":$f" 2>/dev/null)
   SINCRONIA_PENDENTE=$(sincronia_pendentes_para_arquivo "$f" "$OLD_SYNC" "$NEW_SYNC" | head -n 1)
@@ -776,9 +759,9 @@ while IFS= read -r LINHA_PORTAO; do
   done < <(portao_contagem_excedida "$PORTAO_ID" "$CWD")
 done < <(portoes_linhas)
 
-VIOLACAO_PENDENCIA=$(pendencias_resolvidas_violacoes_commit "$CWD" | head -n 1)
+VIOLACAO_PENDENCIA=$(printf '%s\n' "$VIOLACOES_COMMIT" | grep '^pendencia'$'\t' | head -n 1)
 if [[ -n "$VIOLACAO_PENDENCIA" ]]; then
-  read -r CAMINHO_PEND ID_PEND <<< "$VIOLACAO_PENDENCIA"
+  IFS=$'\t' read -r _ ID_PEND CAMINHO_PEND <<< "$VIOLACAO_PENDENCIA"
   block_resolvivel "pendência resolvida sem ponteiro" "$CAMINHO_PEND marca um item como resolvido (regra '$ID_PEND', declarada no arquivo de instruções) com um resumo longo, sem link markdown, em vez de só apontar pra onde a decisão mora de verdade. Se isso for engano, use AUTORIZO-TRAVA: <motivo>."
 fi
 
@@ -804,14 +787,27 @@ BRANCH=$(git -C "$CWD" branch --show-current 2>/dev/null)
 BRANCH_INTEGRACAO=$(branch_do_papel "integracao")
 BRANCH_ESTAVEL=$(branch_do_papel "estavel")
 
+# Branches que o comando reescreve ou apaga (comando_reescritas,
+# lib/common.sh) -- a atual ou a que o comando nomeia; "*" = qualquer uma.
+REESCRITAS=$(comando_reescritas "$COMMAND" "$CWD")
 IS_REWRITE=false
-comando_reescreve_historico "$COMMAND" && IS_REWRITE=true
+[[ -n "$REESCRITAS" ]] && IS_REWRITE=true
+BRANCH_REESCRITA=""
+while IFS= read -r B_REESCRITA; do
+  [[ -z "$B_REESCRITA" ]] && continue
+  if [[ "$B_REESCRITA" == "*" ]]; then
+    B_REESCRITA=$(branches_protegidas_nomes | head -n 1)
+    [[ -n "$B_REESCRITA" ]] && { BRANCH_REESCRITA="$B_REESCRITA"; break; }
+  elif branch_e_protegida "$B_REESCRITA"; then
+    BRANCH_REESCRITA="$B_REESCRITA"; break
+  fi
+done <<< "$REESCRITAS"
 
-if branch_e_protegida "$BRANCH" && $IS_REWRITE; then
+if [[ -n "$BRANCH_REESCRITA" ]]; then
   if confirmation_confirmed "$CONFIRMACAO_SOBRESCREVER_PROTEGIDA"; then
-    log_override "antes-da-acao:git_rules" "reescrita de histórico em $BRANCH: $(cat "${CONFIRM_DIR}/${CONFIRMACAO_SOBRESCREVER_PROTEGIDA}" 2>/dev/null)"
+    log_override "antes-da-acao:git_rules" "reescrita de histórico em $BRANCH_REESCRITA: $(cat "${CONFIRM_DIR}/${CONFIRMACAO_SOBRESCREVER_PROTEGIDA}" 2>/dev/null)"
   else
-    block_absoluto "reescrita de histórico" "reescrever histórico não é permitido em '$BRANCH' (branch protegida, declarada no arquivo de instruções) -- AUTORIZO-TRAVA não libera isso, de propósito (risco grande demais pra confirmação genérica de rotina). Só libera com a frase específica, escrita por você: AUTORIZO-SOBRESCREVER-BRANCH-PROTEGIDA: <motivo real>."
+    block_absoluto "reescrita de histórico" "o comando reescreve ou apaga a história de '$BRANCH_REESCRITA' (branch protegida, declarada no arquivo de instruções), e isso não é permitido -- AUTORIZO-TRAVA não libera isso, de propósito (risco grande demais pra confirmação genérica de rotina). Só libera com a frase específica, escrita por você: AUTORIZO-SOBRESCREVER-BRANCH-PROTEGIDA: <motivo real>."
   fi
 fi
 
@@ -839,7 +835,7 @@ if [[ -n "$BRANCH_INTEGRACAO" && "$BRANCH" == "$BRANCH_INTEGRACAO" ]] && echo "$
   fi
 fi
 
-if [[ -n "$BRANCH_ESTAVEL" ]] && echo "$COMMAND" | grep -Eq '\bgh[[:space:]]+pr[[:space:]]+create\b'; then
+if [[ -n "$BRANCH_ESTAVEL" ]] && comando_tem_segmento "$ABRE_PR_INICIO" "$COMMAND"; then
   if echo "$COMMAND" | grep -Eq "\\-\\-base[[:space:]]+${BRANCH_ESTAVEL}\\b"; then
     block_resolvivel "PR com base errada" "PR nunca vai direto pra '$BRANCH_ESTAVEL' (branch estável)${BRANCH_INTEGRACAO:+, sempre pra '$BRANCH_INTEGRACAO'}."
   fi
@@ -871,14 +867,16 @@ if [[ -n "$WT_GLOB" ]] && echo "$COMMAND" | grep -Eq '\bgit[[:space:]]+(checkout
   fi
 fi
 
+# Cada branch que o merge traz, sem as opções nem o valor delas
+# (git_alvos_de_merge, lib/common.sh): "-m <mensagem>" não é branch.
 if [[ -n "$BRANCH_INTEGRACAO" && "$BRANCH" == "$BRANCH_INTEGRACAO" ]] && echo "$COMMAND" | grep -Eq '\bgit[[:space:]]+merge\b'; then
-  MERGE_TARGET=$(echo "$COMMAND" | sed -E 's/.*\bmerge\b//' | tr ' ' '\n' | grep -Ev '^-' | grep -v '^$' | head -n 1)
-  if [[ -n "$MERGE_TARGET" ]]; then
+  while IFS= read -r MERGE_TARGET; do
+    [[ -z "$MERGE_TARGET" ]] && continue
     PR_COUNT=$(gh pr list --state all --head "$MERGE_TARGET" --json number 2>/dev/null | jq 'length' 2>/dev/null)
     if [[ "${PR_COUNT:-0}" -eq 0 ]]; then
       block "merge sem PR" "nenhum PR (aberto, fechado ou mesclado) encontrado com origem no branch '$MERGE_TARGET' -- o arquivo de instruções do projeto exige PR sempre antes de mesclar em '$BRANCH_INTEGRACAO', nunca merge direto. Se isso for engano (gh não autenticado, PR criado por outro caminho), use AUTORIZO-TRAVA: <motivo>."
     fi
-  fi
+  done < <(git_alvos_de_merge "$COMMAND" "$CWD")
 fi
 
 # Worktree a partir da ref local da branch de integração: com remoto
@@ -900,21 +898,24 @@ EC=$?; [[ $EC -ne 0 ]] && exit $EC
 # SECAO 3c -- revisao e descricao de PR -- so "gh pr create".
 # -------------------------------------------------------------------
 (
-if ! comando_tem_segmento 'gh[[:space:]]+pr[[:space:]]+create\b' "$COMMAND"; then
+if ! comando_tem_segmento "$ABRE_PR_INICIO" "$COMMAND"; then
   exit 0
 fi
 
 
-if [[ "$(regra_git_campo "pr-exige-revisao")" == "sim" && -s "$EDIT_LOG" ]]; then
-  LAST_EDIT=$(tail -n 1 "$EDIT_LOG" | awk '{print $1}')
-  if [[ ! -s "$PR_REVIEW_LOG" ]]; then
-    block_resolvivel "revisão de PR faltando" "nenhuma revisão de PR (assistentes/revisar-pr.md, na pasta do módulo) registrada nesta sessão -- rode a revisão antes de abrir o PR. Se já revisou de outro jeito, use AUTORIZO-TRAVA: <motivo>."
-  fi
-  LAST_REVIEW=$(tail -n 1 "$PR_REVIEW_LOG" | awk '{print $1}')
-  if [[ "$LAST_REVIEW" < "$LAST_EDIT" ]]; then
+# Revisão de PR da própria tarefa: a registrada (consulta.sh
+# registrar-revisao) na branch da pasta onde o PR é aberto, depois da
+# última edição desta sessão -- a de outra tarefa, ou de outra pasta, não
+# vale.
+BRANCH_PR=$(git -C "$(normalize_path "$(entrada pasta-atual)")" branch --show-current 2>/dev/null)
+case "$(revisao_de_pr_pendencia "$BRANCH_PR")" in
+  faltando)
+    block_resolvivel "revisão de PR faltando" "nenhuma revisão de PR (assistentes/revisar-pr.md, na pasta do módulo) registrada pra esta tarefa (branch '${BRANCH_PR:-?}') -- rode a revisão, da pasta de trabalho da tarefa, antes de abrir o PR. Se já revisou de outro jeito, use AUTORIZO-TRAVA: <motivo>."
+    ;;
+  desatualizada)
     block_resolvivel "revisão de PR desatualizada" "a última revisão de PR (assistentes/revisar-pr.md) é anterior à última edição desta tarefa -- algo mudou depois da revisão. Rode a revisão de novo, ou, se a mudança não afeta o que os revisores checam, use AUTORIZO-TRAVA: <motivo>."
-  fi
-fi
+    ;;
+esac
 
 # Gabarito de PR declarado pelo projeto (peça 14, decisions/0070) --
 # nenhum caminho nem formato de modelo no código. Sem gabarito
@@ -970,8 +971,9 @@ CMD_ID=$(artefato_casar_comando "$COMMAND")
 CMD_PAIS=$(artefato_campo "$(artefato_linha_por_id "$CMD_ID")" "depende-de")
 if [[ -n "$CMD_PAIS" ]]; then
   ESCOPOS_ALTERADOS=$(
-    git -C "$CWD" status --porcelain --untracked-files=all 2>/dev/null | awk '{print $NF}' |
-    while IFS= read -r caminho; do
+    git -C "$CWD" status --porcelain=v1 -z --untracked-files=all --no-renames 2>/dev/null |
+    while IFS= read -r -d '' caminho; do
+      caminho="${caminho:3}"
       [[ -z "$caminho" ]] && continue
       match=$(artefato_casar_caminho "$caminho")
       [[ -z "$match" ]] && continue
@@ -998,12 +1000,12 @@ exit 0
 EC=$?; [[ $EC -ne 0 ]] && exit $EC
 fi
 
-# A ação de terminal vai rodar: retrato do que está fora de commit nas
-# outras pastas de trabalho do projeto (peça 10, worktree: obrigatoria),
-# conferido por depois-da-acao.sh (retrato_guardar, lib/convencao.sh).
-# Antes de gastar as liberações: liberada a trava da pasta de tarefa pra
-# esta ação, a ação inteira está liberada, inclusive pelo efeito.
-retrato_guardar
+# A ação vai rodar: os retratos do que é conferido pelo efeito (caminhos
+# protegidos, referências do git, o que fica fora da pasta de tarefa) e o
+# que a pessoa liberou pra ela, conferidos depois da ação e no fim da
+# resposta (efeito_preparar, lib/convencao.sh -- decisions/0090). Antes de
+# gastar as liberações.
+efeito_preparar
 
 # A acao passa: as liberacoes dela (AUTORIZO-TRAVA) foram usadas e se
 # gastam aqui (decisions/0073).
