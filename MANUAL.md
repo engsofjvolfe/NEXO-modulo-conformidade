@@ -185,7 +185,8 @@ Algumas travas não aceitam liberação. Trava que só a pessoa resolve
 para o trabalho até a próxima mensagem dela; a que a IA resolve (ler
 antes, rodar a revisão) só pede que ela faça isso -- num padrão do
 projeto, declare `resolve=ia` pra ele ser desses. O fluxograma tem as
-frases dele: `AUTORIZO-FLUXO` libera uma ação que ele barrou, e
+frases dele, cada uma no começo de uma linha da mensagem:
+`AUTORIZO-FLUXO` libera uma ação que ele barrou, e
 `AUTORIZO-PULAR-CAIXA: <caixa>` pula uma caixa atual. A IA nunca mexe nas
 próprias regras (a pasta do módulo, o arquivo de regras, a ligação no
 git e o que o projeto declarar protegido, peça 16) nem pula as

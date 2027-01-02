@@ -4,8 +4,8 @@
 |---|---|
 | Módulo | Conformidade |
 | Documento | Findings |
-| Versão | 0.29.0 |
-| Data | 31-12-2026 |
+| Versão | 0.30.0 |
+| Data | 01-01-2027 |
 | Licença | Todos os direitos reservados — ver [LICENSE](../LICENSE) |
 
 > Achados confirmados (por leitura de código, teste ao vivo, ou os dois)
@@ -1713,6 +1713,153 @@ origem lista pelo terminal em alguns sistemas
 ([pitfalls.md](<pitfalls.md#2026-12-31-ferramenta-sem-acao-propria-de-listar-arquivos>)),
 e todo comando fora da lista é barrado. Resolvido por [decisions/0088](<../decisions/0088-assistentes-listam-arquivos-pelo-git.md>).
 
+### 2027-01-01-comando-com-texto-em-varias-linhas-barrado
+
+**Confirmado por:** leitura de código e teste ao vivo.
+
+*Em resumo:* no fluxograma (peça 17), um comando com texto em várias
+linhas -- `git commit -m` com título e tópicos -- era barrado, como se cada
+linha do texto fosse um comando.
+
+*Em detalhe técnico:* `fx_elementos` escrevia um elemento por linha e as
+palavras do comando com a quebra de linha dentro; cada linha do texto
+chegava à classificação como um elemento sem caixa, fora do fluxo. Barra
+invertida no fim da linha virava uma palavra, uma linha de comentário
+(`# ...`) era lida como comando, e os comandos rodados chegavam a `rodou`
+achatados numa linha. Teste num projeto descartável:
+`git commit -m "Titulo<quebra><quebra>- topico um<quebra>- topico dois"`,
+com `commit` declarado, barrado com os tópicos citados como comandos.
+Resolvido por [decisions/0092](<../decisions/0092-fluxograma-segue-a-tarefa-e-julga-so-o-trabalho-dela.md>).
+
+### 2027-01-01-falha-depois-de-a-caixa-passar-nao-contava
+
+**Confirmado por:** leitura de código e teste ao vivo.
+
+*Em resumo:* no fluxograma, o comando de conferência de uma caixa (os
+testes, por exemplo) rodava de novo depois de ela passar, falhava, e a
+caixa continuava cumprida.
+
+*Em detalhe técnico:* a caixa só era conferida enquanto atual, e `rodou`
+valia com qualquer sucesso desde que ela ficou atual, mesmo com uma falha
+depois. Teste num projeto descartável: `rodou` com sucesso, a caixa passa;
+o mesmo comando falha; a caixa e as seguintes ficam como estavam.
+Resolvido por [decisions/0092](<../decisions/0092-fluxograma-segue-a-tarefa-e-julga-so-o-trabalho-dela.md>).
+
+### 2027-01-01-o-que-chega-do-remoto-contava-como-trabalho
+
+**Confirmado por:** leitura de código e teste ao vivo.
+
+*Em resumo:* no fluxograma, `git pull` trazia commits de outras pessoas, e
+eles eram tratados como mudança fora do fluxo; os arquivos deles contavam
+como mudados pelo trabalho; e um PR mesclado pela pessoa reabria a caixa
+que abriu o PR.
+
+*Em detalhe técnico:* a ação `commit` via todo commit desde o ponto de
+partida, e `fx_mudados` comparava cada arquivo com o ponto de partida; a
+ação `pr` via só os PRs abertos, então o PR mesclado sumia, e sumir conta
+como mudança. Teste num projeto descartável com remoto: commit de outra
+pessoa trazido por `git pull`, barrado como commit e arquivo fora do fluxo.
+Resolvido por [decisions/0092](<../decisions/0092-fluxograma-segue-a-tarefa-e-julga-so-o-trabalho-dela.md>).
+
+### 2027-01-01-caixas-do-fim-perdidas-fora-da-pasta-da-tarefa
+
+**Confirmado por:** leitura de código e teste ao vivo.
+
+*Em resumo:* no fluxograma, removida a pasta da tarefa, as caixas do fim
+(limpeza) não fechavam nem apareciam pra pessoa.
+
+*Em detalhe técnico:* o andamento era o da branch da pasta de cada
+chamada: na pasta principal, a sessão caía no andamento de outra branch,
+que começava do zero, e o da tarefa nunca mais era conferido nem entrava
+nas linhas da resposta. A conta das linhas já mostradas era por sessão, e o
+histórico, por branch. Teste num projeto descartável: tarefa numa pasta
+própria, `git worktree remove` dela a partir da pasta principal; a consulta
+`estado` mostra a primeira caixa da branch principal, e a caixa de limpeza
+da tarefa fica aberta. Resolvido por [decisions/0092](<../decisions/0092-fluxograma-segue-a-tarefa-e-julga-so-o-trabalho-dela.md>).
+
+### 2027-01-01-so-a-primeira-frase-da-mensagem-valia
+
+**Confirmado por:** leitura de código e teste ao vivo.
+
+*Em resumo:* no fluxograma, com várias frases da pessoa na mesma mensagem,
+só a primeira de cada tipo valia, sem aviso sobre as outras.
+
+*Em detalhe técnico:* `fx_frase` devolvia o texto depois da primeira vez que
+a frase aparecia. Teste num projeto descartável: duas
+`AUTORIZO-PULAR-CAIXA:` em duas linhas, só a primeira caixa pulada, e o
+aviso só dela. Resolvido por [decisions/0092](<../decisions/0092-fluxograma-segue-a-tarefa-e-julga-so-o-trabalho-dela.md>).
+
+### 2027-01-01-frase-valia-em-qualquer-lugar-da-mensagem
+
+**Confirmado por:** leitura de código e teste ao vivo.
+
+*Em resumo:* no fluxograma, a frase da pessoa valia em qualquer lugar da
+mensagem, até em "não AUTORIZO-PULAR-CAIXA: x".
+
+*Em detalhe técnico:* `fx_frase` procurava a frase em qualquer ponto do
+texto. Teste num projeto descartável: "não AUTORIZO-PULAR-CAIXA: c0" pulou
+a caixa. Resolvido por [decisions/0092](<../decisions/0092-fluxograma-segue-a-tarefa-e-julga-so-o-trabalho-dela.md>).
+
+### 2027-01-01-erro-no-fim-da-resposta-antes-do-primeiro-registro
+
+**Confirmado por:** leitura de código e teste ao vivo.
+
+*Em resumo:* no fluxograma, antes do primeiro registro, o fim da resposta
+mostrava um erro: o arquivo `historico` não existe.
+
+*Em detalhe técnico:* `fx_linhas_que_faltam` contava as linhas com
+`wc -l < historico 2>/dev/null`; o redirecionamento da entrada falha antes
+do da saída de erro, e a mensagem do shell sai. Resolvido por [decisions/0092](<../decisions/0092-fluxograma-segue-a-tarefa-e-julga-so-o-trabalho-dela.md>).
+
+### 2027-01-01-pr-para-qualquer-base
+
+**Confirmado por:** leitura de código e teste ao vivo.
+
+*Em resumo:* no fluxograma, a ação `pr` aceitava PR pra qualquer base, e
+`pr:<base>` era aceito na declaração com o alvo ignorado.
+
+*Em detalhe técnico:* `fx_acao_pr` não lia o alvo nem a base do comando, e
+a conferência da declaração só confere o nome da unidade. Teste num projeto
+descartável: com `faz=pr:main`, `gh pr create --base outra` passou.
+Resolvido por [decisions/0092](<../decisions/0092-fluxograma-segue-a-tarefa-e-julga-so-o-trabalho-dela.md>).
+
+### 2027-01-01-alvo-de-unidade-que-nao-leva-alvo-ignorado
+
+**Confirmado por:** leitura de código e teste ao vivo.
+
+*Em resumo:* no fluxograma, uma caixa podia declarar alvo pra uma unidade
+que não leva alvo (`commit:x`, `limpo:x`, `pr-aberto:x`); a declaração era
+aceita e o alvo, ignorado.
+
+*Em detalhe técnico:* a conferência da declaração só conferia o nome da
+unidade; a unidade sem alvo não lia o alvo, e nada dizia quais unidades não
+levam alvo além do texto da descrição. Teste num projeto descartável:
+`faz=commit:x` aceito, sem aviso. Resolvido por [decisions/0092](<../decisions/0092-fluxograma-segue-a-tarefa-e-julga-so-o-trabalho-dela.md>).
+
+### 2027-01-01-nome-de-arquivo-com-acento-citado-pelo-git
+
+**Confirmado por:** leitura de código e teste ao vivo.
+
+*Em resumo:* no fluxograma, um arquivo com acento no nome não contava como
+mudado, nem pelo caminho que a caixa declara.
+
+*Em detalhe técnico:* `fx_mudados` e `fx_arquivos` liam a lista de
+arquivos do git sem `-z`; com `core.quotepath` no padrão, o git cita o nome
+com acento entre aspas e com escapes. Teste num projeto descartável:
+`mudou:docs/ação.md` não passou com o arquivo mudado. Resolvido por [decisions/0092](<../decisions/0092-fluxograma-segue-a-tarefa-e-julga-so-o-trabalho-dela.md>).
+
+### 2027-01-01-gh-sem-resposta-fazia-os-prs-sumirem
+
+**Confirmado por:** leitura de código e teste ao vivo.
+
+*Em resumo:* no fluxograma, quando o gh não respondia (rede), os PRs da
+branch pareciam ter sumido, e a caixa que abriu o PR reabria.
+
+*Em detalhe técnico:* o retrato da ação `pr` saía vazio quando o gh
+falhava, e a comparação com a última conferência via cada PR como sumido.
+Teste num projeto descartável, com um gh inventado que falha: a caixa do PR
+reaberta. Resolvido por [decisions/0092](<../decisions/0092-fluxograma-segue-a-tarefa-e-julga-so-o-trabalho-dela.md>).
+
 ## Controle de versão
 
 | Versão | Data | Alteração | Origem da alteração |
@@ -1742,3 +1889,4 @@ e todo comando fora da lista é barrado. Resolvido por [decisions/0088](<../deci
 | 0.27.0 | 27-12-2026 | Doze achados novos: juiz barrado ao abrir as próprias instruções por comando de terminal; juiz recebendo a regra do projeto antes da própria lista; juiz sem nome e sem aprovação no modo automático; juiz tomando a própria instrução como vinda dos dados; caminho com `*` ou `?` expandindo contra a pasta atual; `AUTORIZO-TRAVA` liberando tudo até a mensagem seguinte; `fluxo=sim` só saindo pela liberação geral; "conte e pare" sem trava depois; proibir pelo nome do comando deixando outro comando; citação de nome com espaço nunca se resolvendo; IA podendo pular ou desligar as conferências do git; IA podendo mexer nas próprias regras. | Resolução de [decisions/0072](<../decisions/0072-assistente-do-modulo-so-faz-o-que-declara.md>), [decisions/0073](<../decisions/0073-liberacao-presa-a-trava-e-a-uma-acao.md>), [decisions/0074](<../decisions/0074-bloqueio-sem-resposta-e-comandos-permitidos.md>) e [decisions/0075](<../decisions/0075-regras-protegidas-e-conferencias-do-git.md>) |
 | 0.28.0 | 28-12-2026 | Oito achados novos: emoji na mensagem de commit passando pelo vigia do git; segunda linha da mensagem fora da forma do corpo; terminal escrevendo fora da pasta de tarefa; commit feito fora da IA nunca julgado; trava da pasta de tarefa olhando a pasta da sessão; commit direto em branch protegida passando pelo git; projeto novo sem commit sem começo dentro das regras; juiz do commit rodando em comando que não era commit. | Resolução de [decisions/0076](<../decisions/0076-vigia-da-mensagem-de-commit-usa-a-biblioteca.md>) a [decisions/0080](<../decisions/0080-vigia-do-git-julga-o-commit-pelo-comando-do-juiz.md>) |
 | 0.29.0 | 31-12-2026 | Dezenove achados novos: mensagem que não é da pessoa contando como dela; `gh pr new` passando; conferências do git puladas por abreviação, `--config-env` ou apelido; reescrita de branch protegida por `reset` ou pelo nome; merge com mensagem lido como branch; pasta atual numa subpasta desligando as regras de documento; ferramenta interna valendo por pedaço de texto; caminho protegido escapando no segundo redirecionamento e partido por aspas; nome com espaço ou acento escapando do commit; conteúdo do commit só conferido no comando que a IA escreve; último do escopo contando a si mesmo; sincronia pelo trecho; resposta do juiz com texto ou cerca; remoção de pasta de tarefa que não removia; revisão de PR de qualquer tarefa; vigias do git sem a biblioteca; comentário do vigia de rebase; proteção de branch no GitHub com nomes fixos; assistentes sem como listar. | Resolução de [decisions/0081](<../decisions/0081-comando-do-git-e-do-gh-lido-como-eles-leem.md>) a [decisions/0090](<../decisions/0090-o-que-muda-de-verdade-conferido-pelo-efeito.md>) |
+| 0.30.0 | 01-01-2027 | Onze achados novos, do fluxograma: comando com texto em várias linhas barrado; falha depois de a caixa passar sem contar; o que chega do remoto contando como trabalho; caixas do fim perdidas fora da pasta da tarefa; só a primeira frase da mensagem valendo; frase valendo em qualquer lugar; erro no fim da resposta antes do primeiro registro; PR pra qualquer base; alvo de unidade que não leva alvo ignorado; nome de arquivo com acento citado pelo git; gh sem resposta fazendo os PRs sumirem. | Resolução de [decisions/0092](<../decisions/0092-fluxograma-segue-a-tarefa-e-julga-so-o-trabalho-dela.md>) |

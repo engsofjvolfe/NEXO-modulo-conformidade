@@ -169,3 +169,9 @@ de cada etapa. Pesquisa:
   revisão pela pessoa): a ação fora do fluxo barrada antes de rodar e a
   espera pela pessoa; cada caixa passando pelo fato, na ordem; a
   confirmação da pessoa; e as linhas de cada portão na resposta da IA.
+
+## Nota de acompanhamento, 01-01-2027
+
+*Em resumo:* o fluxograma segue a tarefa da sessão até a última caixa, mesmo fora da pasta dela; lê o comando como o shell lê; conta a última vez que um comando de conferência rodou, também depois de a caixa passar; não toma por trabalho o que chega do remoto; aceita cada frase no começo de uma linha, todas as da mensagem; a ação `pr` aceita a base permitida como alvo; e a caixa que declara alvo pra uma unidade que não leva alvo é recusada.
+
+*Em detalhe técnico:* ver [decisions/0092](<0092-fluxograma-segue-a-tarefa-e-julga-so-o-trabalho-dela.md>).

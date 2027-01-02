@@ -770,19 +770,27 @@ caixa: <id> [faz=<ação>[:<alvo>][,...]] [cumprida=<verificação>[:<alvo>][,..
   caixas que dependem da mesma formam ramos; uma caixa que depende das
   duas junta os ramos.
 - **Alvos** -- caminho relativo à raiz da pasta de trabalho, com `*` (um
-  nível) e `**` (qualquer profundidade); comando entre aspas, numa forma
-  palavra por palavra, com `*` valendo uma palavra e `...` no fim valendo
-  qualquer resto.
+  nível) e `**` (qualquer profundidade); nome de branch, do mesmo jeito;
+  comando entre aspas, numa forma palavra por palavra, com `*` valendo uma
+  palavra e `...` no fim valendo qualquer resto.
 - **Vocabulário** -- cada ação e cada verificação é uma unidade da peça,
   descrita no próprio comentário; a lista, sempre atual, sai de
   `fluxograma.sh vocabulario`. Uma unidade nova entra como um arquivo a
   mais: a ação diz o que julga antes de rodar e o que observa depois
-  (arquivos, commits, PRs), e a verificação, se vale.
-- `faz=` -- o que a IA pode fazer nesta caixa e nas que dependem dela. Num
-  comando composto, cada pedaço precisa estar declarado; comando com
-  substituição de comando, subshell, here-document, variável antes do
-  programa, palavra reservada do shell no começo ou programa escrito com
-  expansão conta como não reconhecido. Antes de cada ação:
+  (arquivos, commits, PRs), e a verificação, se vale e se continua
+  conferida depois de a caixa passar; a unidade que não leva alvo diz isso
+  (a consulta mostra "Não leva alvo."), e a caixa que declara alvo pra ela
+  é erro de configuração.
+- `faz=` -- o que a IA pode fazer nesta caixa e nas que dependem dela. O
+  comando é lido como o shell lê: texto entre aspas é uma palavra só, com
+  as quebras de linha dele (a mensagem de commit com título e tópicos, por
+  exemplo); barra invertida no fim da linha junta as linhas; quebra de
+  linha fora de aspas separa comandos; comentário (de `#` no começo de uma
+  palavra até o fim da linha) fica de fora. Num comando composto, cada pedaço
+  precisa estar declarado; comando com substituição de comando, subshell,
+  here-document, variável antes do programa, palavra reservada do shell no
+  começo ou programa escrito com expansão conta como não reconhecido.
+  Antes de cada ação:
   - declarada numa caixa já alcançada: passa;
   - declarada só numa caixa ainda não alcançada: barrada, com as caixas
     atuais e o que falta em cada uma; a IA faz o que falta, ou, se acha
@@ -799,9 +807,21 @@ caixa: <id> [faz=<ação>[:<alvo>][,...]] [cumprida=<verificação>[:<alvo>][,..
   projeto com o da última conferência: mudança que nenhuma caixa já
   alcançada permite (um arquivo escrito por um programa que rodou, um
   commit, um PR) para o trabalho até a pessoa responder, contada uma vez.
+  Os fatos vêm da pasta de trabalho onde a IA está e da branch dela (o
+  lugar); quando o lugar muda, o de antes é comparado com ele mesmo, se a
+  pasta dele ainda existe na mesma branch, e o novo começa do zero.
+- **O que chega do remoto** -- não é trabalho da tarefa: o commit que, na
+  primeira vez que a peça o vê, já está numa referência do remoto e foi
+  feito antes da última vez que ela olhou o lugar (um `git pull`, por
+  exemplo) não conta como commit feito, e o arquivo que ele mudou se
+  compara com a versão dele. Commit feito e enviado na mesma ação é do
+  trabalho. Fechar ou mesclar um PR não é abrir.
 - `cumprida=` -- verificações, todas valendo. Cada verificação recebe o
   alvo e o momento em que a caixa ficou atual; a de algo que acontece (um
-  comando que rodou) conta o que aconteceu enquanto a caixa é atual.
+  comando que rodou) conta a última vez que aconteceu desde então. A
+  verificação que continua conferida depois de a caixa passar (a do
+  comando que rodou) reabre a caixa, e as que dependem dela, quando deixa
+  de valer: os testes rodam de novo e falham, por exemplo.
 - `pergunta=` -- a caixa pede a confirmação da pessoa, com
   `CONFIRMO-CAIXA:`, enquanto ela é atual; o texto é o que a IA pergunta à
   pessoa.
@@ -815,19 +835,29 @@ caixa: <id> [faz=<ação>[:<alvo>][,...]] [cumprida=<verificação>[:<alvo>][,..
   que nenhuma outra da lista depende) e todas as que dependem dela voltam a
   abertas: o que continua valendo passa de novo sozinho, e o resto --
   comando, confirmação, pulo -- é pedido de novo. Leitura nunca reabre.
-- **Progresso** -- pela branch da pasta de trabalho; continua depois de um
-  resumo da conversa e numa sessão nova. O ponto de partida é o commit em
+- **Andamento** -- o progresso das caixas, por branch; continua depois de
+  um resumo da conversa e numa sessão nova. A sessão segue o andamento em
+  que está até ele terminar, mesmo numa pasta de outra branch ou depois de
+  a pasta da tarefa ser removida: as caixas do fim (limpeza, atualizar a
+  branch de integração) fecham ali e aparecem na resposta. Terminado, a
+  sessão passa, na mensagem seguinte da pessoa, a seguir o andamento da
+  branch da pasta; sessão nova começa nele. O ponto de partida é o commit em
   que o fluxograma viu a branch pela primeira vez; com a história da branch
-  reescrita sem esse commit, ou com outras caixas ou outra ordem
-  declaradas, o fluxograma recomeça.
-- **Frases da pessoa**, na mensagem do momento `mensagem-da-pessoa`:
+  reescrita sem esse commit (conferida na pasta da própria branch), ou com
+  outras caixas ou outra ordem declaradas, o fluxograma recomeça.
+- **Frases da pessoa**, na mensagem do momento `mensagem-da-pessoa`, cada
+  uma no começo de uma linha (espaços antes não contam):
   `AUTORIZO-PULAR-CAIXA: <caixa>` pula uma caixa atual;
   `CONFIRMO-CAIXA: <caixa>` confirma uma caixa atual;
   `AUTORIZO-FLUXO: <motivo>` libera a última ação que a peça barrou -- a
   mesma ação: o mesmo nome de ação, arquivo e comando --, uma vez, e as
   caixas ficam como estão; o motivo precisa ter conteúdo de verdade (não
-  vazio, não reticências, não o texto de exemplo `<motivo>`). Frase pra
-  uma caixa que não é atual vira aviso pra IA contar à pessoa.
+  vazio, não reticências, não o texto de exemplo `<motivo>`). Todas as
+  linhas com frase valem, na ordem da mensagem, cada uma contra as caixas
+  como ficaram depois da anterior, e cada uma dá um aviso pra IA: o que fez
+  ou por que não valeu (caixa que não é atual, motivo sem conteúdo). Frase
+  em outro lugar da linha ("não AUTORIZO-PULAR-CAIXA: x") não vale, e o
+  aviso diz isso.
 - **O que a pessoa vê** -- toda resposta em que uma caixa mudou de estado,
   ou uma ação foi barrada, traz as linhas que a peça dá, literais:
   `Fluxograma -- <caixa>: <resultado> (<prova ou o que falta>)`, com
@@ -835,8 +865,9 @@ caixa: <id> [faz=<ação>[:<alvo>][,...]] [cumprida=<verificação>[:<alvo>][,..
   `Fluxograma -- fora do fluxo: <ação> (barrou)`. Sem elas, a resposta é
   barrada no fim, e a IA as escreve; a linha que já apareceu numa resposta
   barrada desta vez conta como mostrada. `fluxograma.sh estado`
-  mostra o fluxograma inteiro; `fluxograma.sh linha-de-status`, as caixas
-  atuais.
+  mostra o fluxograma inteiro e, uma linha cada, os andamentos de outras
+  branches que uma sessão segue e ainda têm caixa aberta;
+  `fluxograma.sh linha-de-status`, as caixas atuais.
 - **O que a IA recebe** -- aviso das caixas atuais, do que falta em cada
   uma e do que elas podem fazer, a cada mensagem da pessoa, depois do resumo da conversa e
   depois de cada ação que mudou a posição.

@@ -28,10 +28,10 @@ fx_momento_antes_da_acao() {
   if fx_e_a_acao liberada; then
     cp "$FX_SDIR/liberada" "$FX_SDIR/em-uso"
     : > "$FX_SDIR/liberada"
-    fx_registrar liberacao "" "$(fx_elementos | head -n 1 | cut -f2)"
+    fx_registrar liberacao "" "$(fx_elementos_texto)"
     exit 0
   fi
-  while IFS=$'\t' read -r tipo valor; do
+  while IFS=$'\t' read -r -d '' tipo valor; do
     [[ -z "$tipo" ]] && continue
     fx_classificar "$tipo" "$valor"
     case "$FX_CLASSE" in
@@ -69,47 +69,64 @@ fx_momento_depois_da_acao() {
   exit $ec
 }
 
+# Cada frase, na ordem da mensagem, vale contra as caixas como ficaram
+# depois da anterior; cada uma dá um aviso pra IA.
 fx_momento_mensagem_da_pessoa() {
-  local msg id motivo aviso="" pendente
+  local msg frase texto
   msg=$(fx_entrada mensagem-da-pessoa)
   [[ -z "$msg" ]] && exit 0
   : > "$FX_SDIR/espera"
+  : > "$FX_SDIR/liberada"
+  fx_sair_do_andamento_terminado
   fx_avancar
-  if id=$(fx_frase "$FX_FRASE_PULAR" "$msg"); then
-    id="${id%% *}"
-    if fx_indice "$id" && fx_disponivel "$FX_INDICE"; then
-      fx_resolver "$FX_INDICE" pulada "pulada pela pessoa"
-      aviso+="Caixa '$id' pulada pela pessoa. "
-    else
-      aviso+="A frase $FX_FRASE_PULAR $id não vale: '$id' não é uma caixa atual. Conte isso à pessoa. "
-    fi
-  fi
-  if id=$(fx_frase "$FX_FRASE_CONFIRMAR" "$msg"); then
-    id="${id%% *}"
-    if fx_indice "$id" && fx_disponivel "$FX_INDICE" && [[ -n "${FX_PERGUNTA[FX_INDICE]}" ]]; then
-      fx_confirmada "$id" || printf '%s\n' "$id" >> "$FX_BDIR/confirmadas"
-      fx_registrar confirmacao "$id" "confirmada pela pessoa"
-      aviso+="Caixa '$id' confirmada pela pessoa. "
-    else
-      aviso+="A frase $FX_FRASE_CONFIRMAR $id não vale: '$id' não é uma caixa atual com pergunta. Conte isso à pessoa. "
-    fi
-  fi
-  if motivo=$(fx_frase "$FX_FRASE_LIBERAR" "$msg") && fx_motivo_real "$motivo"; then
-    pendente=$(cat "$FX_SDIR/pendente" 2>/dev/null)
-    if [[ -n "$pendente" ]]; then
-      cut -f1 <<< "$pendente" > "$FX_SDIR/liberada"
-      : > "$FX_SDIR/pendente"
-      fx_registrar liberacao "" "$(cut -f2 <<< "$pendente") -- $motivo"
-      aviso+="Liberada, uma vez, a ação que o fluxograma barrou: $(cut -f2 <<< "$pendente"). "
-    else
-      aviso+="Nenhuma ação barrada pelo fluxograma pra liberar. "
-    fi
-  else
-    : > "$FX_SDIR/liberada"
-  fi
-  fx_avancar
-  fx_avisar_posicao "$MOMENTO" "$aviso"
+  FX_AVISO=""
+  while IFS=$'\t' read -r frase texto; do
+    case "$frase" in
+      meio) fx_aviso "A frase $texto no meio de uma linha não vale: só no começo de uma linha. Conte isso à pessoa." ;;
+      "$FX_FRASE_PULAR") fx_frase_pular "${texto%% *}" ;;
+      "$FX_FRASE_CONFIRMAR") fx_frase_confirmar "${texto%% *}" ;;
+      "$FX_FRASE_LIBERAR") fx_frase_liberar "$texto" ;;
+    esac
+    fx_avancar
+  done < <(fx_frases_da_mensagem "$msg")
+  fx_avisar_posicao "$MOMENTO" "$FX_AVISO"
   exit 0
+}
+
+fx_aviso() { FX_AVISO+="$1 "; }
+
+fx_frase_pular() {
+  if fx_indice "$1" && fx_disponivel "$FX_INDICE"; then
+    fx_resolver "$FX_INDICE" pulada "pulada pela pessoa"
+    fx_aviso "Caixa '$1' pulada pela pessoa."
+  else
+    fx_aviso "A frase $FX_FRASE_PULAR $1 não vale: '$1' não é uma caixa atual. Conte isso à pessoa."
+  fi
+}
+
+fx_frase_confirmar() {
+  if fx_indice "$1" && fx_disponivel "$FX_INDICE" && [[ -n "${FX_PERGUNTA[FX_INDICE]}" ]]; then
+    fx_confirmada "$1" || printf '%s\n' "$1" >> "$FX_BDIR/confirmadas"
+    fx_registrar confirmacao "$1" "confirmada pela pessoa"
+    fx_aviso "Caixa '$1' confirmada pela pessoa."
+  else
+    fx_aviso "A frase $FX_FRASE_CONFIRMAR $1 não vale: '$1' não é uma caixa atual com pergunta. Conte isso à pessoa."
+  fi
+}
+
+fx_frase_liberar() {
+  local pendente
+  pendente=$(cat "$FX_SDIR/pendente" 2>/dev/null)
+  if ! fx_motivo_real "$1"; then
+    fx_aviso "A frase $FX_FRASE_LIBERAR não vale sem um motivo de verdade. Conte isso à pessoa."
+  elif [[ -z "$pendente" ]]; then
+    fx_aviso "Nenhuma ação barrada pelo fluxograma pra liberar."
+  else
+    cut -f1 <<< "$pendente" > "$FX_SDIR/liberada"
+    : > "$FX_SDIR/pendente"
+    fx_registrar liberacao "" "$(cut -f2 <<< "$pendente") -- $1"
+    fx_aviso "Liberada, uma vez, a ação que o fluxograma barrou: $(cut -f2 <<< "$pendente")."
+  fi
 }
 
 fx_momento_fim_da_resposta() {
@@ -147,6 +164,7 @@ fx_consulta_vocabulario() {
     while IFS= read -r nome; do
       printf '  %s\n' "$nome"
       fx_descricao "$FX_DIR/$pasta/$nome.sh" | sed 's/^/      /'
+      fx_sem_alvo "$pasta" "$nome" && printf '      Não leva alvo.\n'
     done < <(fx_unidades "$pasta")
   done
 }
@@ -158,6 +176,7 @@ fx_consulta_estado() {
   [[ ${#FX_IDS[@]} -eq 0 ]] && { printf 'nenhuma caixa declarada em %s\n' "$FX_REGRAS"; exit 0; }
   if ! fx_carregar ler; then
     printf 'O fluxograma ainda não viu a branch %s (%s).\n' "$FX_BRANCH" "$FX_REGRAS"
+    fx_outros_andamentos
     exit 0
   fi
   printf 'Fluxograma da branch %s (%s)\n' "$FX_BRANCH" "$FX_REGRAS"
@@ -169,7 +188,23 @@ fx_consulta_estado() {
   done
   printf 'Histórico:\n'
   awk -F'\t' '{ printf "  %s %s %s %s\n", $2, $4, $5, $6 }' "$FX_BDIR/historico" 2>/dev/null
+  fx_outros_andamentos
   exit 0
+}
+
+# Andamentos de outras branches que uma sessão segue, com caixa aberta:
+# uma linha cada, com as caixas atuais (a pasta da tarefa pode já nem
+# existir).
+fx_outros_andamentos() {
+  local b
+  while IFS= read -r b; do
+    [[ -z "$b" || "$b" == "$FX_BRANCH" ]] && continue
+    FX_BDIR=$(fx_pasta_do_andamento "$b")
+    [[ -s "$FX_BDIR/caixas" ]] || continue
+    fx_ler_caixas
+    fx_atuais
+    (( ${#FX_ATUAIS[@]} )) && printf 'Andamento da branch %s, seguido por uma sessão: caixa atual %s\n' "$b" "$(fx_posicao_curta)"
+  done < <(cat "$FX_ESTADO"/sessoes/*/andamento 2>/dev/null | sort -u)
 }
 
 # --- Entrada -----------------------------------------------------------

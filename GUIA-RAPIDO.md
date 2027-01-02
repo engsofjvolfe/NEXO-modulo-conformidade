@@ -257,12 +257,16 @@ caixa: commit faz=rodar:"git add ...",commit cumprida=limpo
 
 Na caixa `teste-a-mao`, você confirma escrevendo `CONFIRMO-CAIXA:
 teste-a-mao`. Pra deixar passar uma ação que o fluxograma barrou, uma vez,
-escreva `AUTORIZO-FLUXO: <motivo>`. O que dá pra pôr em `faz=` e em
-`cumprida=`, o script mostra: `fluxograma.sh vocabulario`. E
-`fluxograma.sh estado` mostra o fluxograma inteiro, caixa por caixa.
+escreva `AUTORIZO-FLUXO: <motivo>`. Cada frase vai no começo de uma linha
+da sua mensagem; dá pra escrever várias, uma por linha. O que dá pra pôr
+em `faz=` e em `cumprida=`, o script mostra: `fluxograma.sh vocabulario`.
+E `fluxograma.sh estado` mostra o fluxograma inteiro, caixa por caixa.
 
 A caixa confere um fato: o arquivo mudou, o comando rodou, você
-confirmou.
+confirmou. Se os testes rodam de novo depois e falham, a caixa deles volta
+a valer. O fluxograma acompanha a tarefa até a última caixa, mesmo depois
+de a pasta dela ser removida; e o que chega de outras pessoas pelo remoto
+(um `git pull`) não conta como trabalho da tarefa.
 
 ## E se eu não quiser configurar nada disso?
 
