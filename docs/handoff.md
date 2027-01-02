@@ -4,7 +4,7 @@
 |---|---|
 | Módulo | Conformidade |
 | Documento | Handoff |
-| Versão | 0.42.0 |
+| Versão | 0.43.0 |
 | Data | 01-01-2027 |
 | Licença | Todos os direitos reservados — ver [LICENSE](../LICENSE) |
 
@@ -347,6 +347,8 @@
   o que muda de verdade é conferido pelo efeito, desde a última conferência.
 - [decisions/0091-fluxograma-conduz-a-ia-caixa-a-caixa.md](<../decisions/0091-fluxograma-conduz-a-ia-caixa-a-caixa.md>) —
   o fluxograma do projeto conduz a IA caixa a caixa.
+- [decisions/0092-fluxograma-segue-a-tarefa-e-julga-so-o-trabalho-dela.md](<../decisions/0092-fluxograma-segue-a-tarefa-e-julga-so-o-trabalho-dela.md>) —
+  o fluxograma segue a tarefa até o fim e julga só o trabalho dela.
 - [MANUAL.md](<../MANUAL.md>) — passo a passo curto pra ligar o
   módulo a qualquer projeto e qualquer ferramenta de IA.
 - [findings.md](findings.md) — achados confirmados até agora.
@@ -415,3 +417,4 @@ controle de versão; ver
 | 0.40.0 | 28-12-2026 | Acrescentados ponteiros para decisions/0076 a 0080; ponteiro de decisions/0049 marcado como substituído. | Resolução de [decisions/0076](<../decisions/0076-vigia-da-mensagem-de-commit-usa-a-biblioteca.md>) a [decisions/0080](<../decisions/0080-vigia-do-git-julga-o-commit-pelo-comando-do-juiz.md>) |
 | 0.41.0 | 31-12-2026 | Acrescentados ponteiros para decisions/0081 a 0090. | Resolução de [decisions/0081](<../decisions/0081-comando-do-git-e-do-gh-lido-como-eles-leem.md>) a [decisions/0090](<../decisions/0090-o-que-muda-de-verdade-conferido-pelo-efeito.md>) |
 | 0.42.0 | 01-01-2027 | Acrescentado ponteiro para decisions/0091. | Resolução de [decisions/0091](<../decisions/0091-fluxograma-conduz-a-ia-caixa-a-caixa.md>) |
+| 0.43.0 | 01-01-2027 | Acrescentado ponteiro para decisions/0092. | Resolução de [decisions/0092](<../decisions/0092-fluxograma-segue-a-tarefa-e-julga-so-o-trabalho-dela.md>) |

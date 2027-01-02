@@ -9,6 +9,11 @@
 # depende. Mudança no que é de uma caixa já passada reabre ela e as que
 # dependem dela.
 #
+# Andamento: o progresso das caixas, por branch. A sessão segue o
+# andamento em que está até ele terminar, mesmo numa pasta de outra branch;
+# terminado, ela passa, na mensagem seguinte da pessoa, ao da branch da
+# pasta. Lugar: a pasta de trabalho e a branch dela, de onde saem os fatos.
+#
 # Vocabulário: cada ação (acoes/<nome>.sh) e cada verificação
 # (verificacoes/<nome>.sh) é um arquivo, carregado pela lista da pasta;
 # no nome da função, "-" do nome do arquivo vira "_".
@@ -19,21 +24,29 @@
 #   e, se ela vê o que mudou depois da ação:
 #   FX_EFEITO_<nome>  o tipo do elemento de cada mudança;
 #   fx_acao_<nome>_retrato  linhas "<chave><TAB><marca>" do que ela vê
-#     agora -- mudança é chave nova, que sumiu ou com outra marca;
+#     agora -- mudança é chave nova, que sumiu ou com outra marca; 1 = não
+#     conseguiu olhar agora, e a conferência dela fica pra próxima vez;
 #   FX_RETRATO_NO_FIM_<nome>=sim  ela só olha no fim da resposta;
-#   fx_acao_<nome>_texto <valor>  o texto do elemento, pra pessoa.
+#   fx_acao_<nome>_texto <valor>  o texto do elemento, pra pessoa;
+#   FX_ACAO_SEM_ALVO_<nome>=sim  ela não leva alvo: caixa que declara um é
+#     recusada na configuração.
 # Contrato de uma verificação <nome>:
 #   fx_verificacao_<nome> <alvo> <desde>  fx_sim <prova> ou fx_nao <o que
-#     falta>; <desde> é a hora (ns) em que a caixa ficou atual.
+#     falta>; <desde> é a hora (ns) em que a caixa ficou atual;
+#   FX_CONFERE_DEPOIS_<nome>=sim  ela continua conferida depois de a caixa
+#     passar: se deixa de valer, a caixa reabre;
+#   FX_VERIFICACAO_SEM_ALVO_<nome>=sim  ela não leva alvo.
 # O núcleo oferece às unidades: fx_caminho_bate, fx_forma_bate,
 # fx_palavras_do_elemento (em FX_EL_PALAVRAS), fx_programa, fx_mudados,
-# fx_arquivos, fx_lidos, fx_comandos, fx_primeiro_que_bate, fx_sim,
-# fx_nao, fx_git, FX_ARVORE, FX_BRANCH, FX_PARTIDA.
+# fx_arquivos, fx_commits_do_trabalho, fx_lidos, fx_comandos,
+# fx_primeiro_que_bate, fx_sim, fx_nao, fx_git, FX_ARVORE, FX_BRANCH,
+# FX_PARTIDA.
 #
-# Elemento: "<tipo><TAB><valor>" -- ler (arquivo), procurar (pasta),
-# escrever (arquivo), comando (palavras separadas por FX_US), acao (nome),
-# nao-reconhecido, e o tipo de efeito de cada ação. Caminho é relativo à
-# raiz da pasta de trabalho, ou absoluto fora dela.
+# Elemento: "<tipo><TAB><valor>", terminado em NUL (o valor pode ter
+# quebra de linha) -- ler (arquivo), procurar (pasta), escrever (arquivo),
+# comando (palavras separadas por FX_US), acao (nome), nao-reconhecido, e
+# o tipo de efeito de cada ação. Caminho é relativo à raiz da pasta de
+# trabalho, ou absoluto fora dela.
 
 FX_DIR="$(cd -P "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 FX_SCRIPT="$FX_DIR/fluxograma.sh"
@@ -43,6 +56,7 @@ FX_BLOCO_FIM='<!-- conformidade-fluxograma-fim -->'
 FX_FRASE_PULAR='AUTORIZO-PULAR-CAIXA:'
 FX_FRASE_CONFIRMAR='CONFIRMO-CAIXA:'
 FX_FRASE_LIBERAR='AUTORIZO-FLUXO:'
+FX_FRASES=("$FX_FRASE_PULAR" "$FX_FRASE_CONFIRMAR" "$FX_FRASE_LIBERAR")
 FX_FORA="fora do fluxo"
 FX_LINHA="Fluxograma -- "
 FX_BARRA=2
@@ -73,6 +87,13 @@ fx_carregar_vocabulario() {
 
 # 0 = existe a unidade $2 na pasta $1.
 fx_unidade_existe() { declare -F "${FX_PREFIXO[$1]}$(fx_funcao "$2")" >/dev/null; }
+
+# 0 = a unidade $2 da pasta $1 não leva alvo (FX_ACAO_SEM_ALVO_<nome>=sim,
+# FX_VERIFICACAO_SEM_ALVO_<nome>=sim).
+fx_sem_alvo() {
+  local marca="${FX_PREFIXO[$1]^^}SEM_ALVO_$(fx_funcao "$2")"
+  [[ "${!marca}" == sim ]]
+}
 
 # Descrição de um arquivo: as linhas de comentário do topo.
 fx_descricao() {
@@ -231,11 +252,12 @@ _fx_cortar() {
 }
 
 # Pedaços do comando $1 (FX_PEDACOS), separados por ; & | e quebra de
-# linha fora de aspas. 1 = o comando tem o que a peça não divide com
-# certeza: substituição de comando, subshell, here-document, substituição
-# de processo, aspas sem fechar.
+# linha fora de aspas; comentário (de "#" no começo de uma palavra até o
+# fim da linha) fica de fora, como o shell faz. 1 = o comando tem o que a
+# peça não divide com certeza: substituição de comando, subshell,
+# here-document, substituição de processo, aspas sem fechar.
 fx_pedacos() {
-  local s="$1" i c p q=""
+  local s="$1" i c p q="" inicio=true
   local _fx_pedaco=""
   FX_PEDACOS=()
   for (( i = 0; i < ${#s}; i++ )); do
@@ -243,11 +265,16 @@ fx_pedacos() {
     if [[ "$q" == "'" ]]; then
       _fx_pedaco+="$c"; [[ "$c" == "'" ]] && q=""; continue
     fi
-    if [[ "$c" == '\' ]]; then _fx_pedaco+="$c$p"; (( i++ )); continue; fi
+    if [[ "$c" == '\' ]]; then _fx_pedaco+="$c$p"; (( i++ )); inicio=false; continue; fi
     if [[ "$q" == '"' ]]; then
       [[ "$c" == '`' || ( "$c" == '$' && "$p" == '(' ) ]] && return 1
       _fx_pedaco+="$c"; [[ "$c" == '"' ]] && q=""; continue
     fi
+    if [[ "$c" == '#' ]] && $inicio; then
+      while (( i + 1 < ${#s} )) && [[ "${s:i+1:1}" != $'\n' ]]; do (( i++ )); done
+      continue
+    fi
+    inicio=false
     case "$c" in
       "'"|'"') q="$c"; _fx_pedaco+="$c" ;;
       '`'|'('|')') return 1 ;;
@@ -255,8 +282,9 @@ fx_pedacos() {
       '<') [[ "$p" == '<' || "$p" == '(' ]] && return 1; _fx_pedaco+="$c" ;;
       '>') [[ "$p" == '(' ]] && return 1; _fx_pedaco+="$c" ;;
       '&')
-        if [[ "$p" == '>' ]] || { (( i > 0 )) && [[ "${s:i-1:1}" == '>' ]]; }; then _fx_pedaco+="$c"; else _fx_cortar; fi ;;
-      ';'|'|'|$'\n') _fx_cortar ;;
+        if [[ "$p" == '>' ]] || { (( i > 0 )) && [[ "${s:i-1:1}" == '>' ]]; }; then _fx_pedaco+="$c"; else _fx_cortar; inicio=true; fi ;;
+      ';'|'|'|$'\n') _fx_cortar; inicio=true ;;
+      ' '|$'\t') _fx_pedaco+="$c"; inicio=true ;;
       *) _fx_pedaco+="$c" ;;
     esac
   done
@@ -278,19 +306,26 @@ _fx_guardar_palavra() {
 }
 
 # Palavras de um pedaço (FX_PALAVRAS, sem aspas) e os arquivos que ele
-# escreve por redirecionamento (FX_REDIR). 1 = pedaço que a peça não lê
-# com certeza: variável antes do programa, palavra reservada do shell,
-# programa escrito com expansão, redirecionamento sem alvo.
+# escreve por redirecionamento (FX_REDIR), como o shell lê: barra
+# invertida seguida de quebra de linha junta as linhas; dentro de aspas
+# duplas, a barra só escapa $ ` " \ e a quebra de linha. 1 = pedaço que a
+# peça não lê com certeza: variável antes do programa, palavra reservada
+# do shell, programa escrito com expansão, redirecionamento sem alvo.
 fx_palavras() {
-  local s="$1" i c
+  local s="$1" i c p
   local _fx_palavra="" _fx_tem=false _fx_expande=false _fx_programa_expande=false
   local _fx_entrada=false _fx_saida=false q=""
   FX_PALAVRAS=(); FX_REDIR=()
   for (( i = 0; i < ${#s}; i++ )); do
-    c="${s:i:1}"
+    c="${s:i:1}"; p="${s:i+1:1}"
     if [[ -n "$q" ]]; then
       if [[ "$c" == "$q" ]]; then q=""
-      elif [[ "$q" == '"' && "$c" == '\' ]]; then (( i++ )); _fx_palavra+="${s:i:1}"
+      elif [[ "$q" == '"' && "$c" == '\' ]]; then
+        case "$p" in
+          $'\n') (( i++ )) ;;
+          '$'|'`'|'"'|'\') (( i++ )); _fx_palavra+="$p" ;;
+          *) _fx_palavra+="$c" ;;
+        esac
       else
         [[ "$q" == '"' && "$c" == '$' ]] && _fx_expande=true
         _fx_palavra+="$c"
@@ -299,7 +334,10 @@ fx_palavras() {
     fi
     case "$c" in
       "'"|'"') q="$c"; _fx_tem=true ;;
-      '\') (( i++ )); _fx_palavra+="${s:i:1}"; _fx_tem=true ;;
+      '\')
+        (( i++ ))
+        [[ "$p" == $'\n' ]] && continue
+        _fx_palavra+="$p"; _fx_tem=true ;;
       ' '|$'\t') $_fx_tem && _fx_guardar_palavra ;;
       '>'|'<'|'&')
         if [[ "$c" == '&' && "${s:i+1:1}" != '>' ]]; then _fx_palavra+="$c"; _fx_tem=true; continue; fi
@@ -343,8 +381,9 @@ fx_forma_bate() {
   (( ${#w[@]} == ${#f[@]} ))
 }
 
-# Palavras de um elemento de comando (FX_US entre elas) -> FX_EL_PALAVRAS.
-fx_palavras_do_elemento() { IFS="$FX_US" read -ra FX_EL_PALAVRAS <<< "$1"; }
+# Palavras de um elemento de comando (FX_US entre elas, cada uma com as
+# quebras de linha dela) -> FX_EL_PALAVRAS.
+fx_palavras_do_elemento() { IFS="$FX_US" read -r -d '' -a FX_EL_PALAVRAS < <(printf '%s' "$1") || :; }
 
 # Nome do programa de uma palavra de comando, sem a pasta.
 fx_programa() { printf '%s' "${1##*/}"; }
@@ -399,14 +438,18 @@ fx_configurar() {
   return 0
 }
 
-# Confere que cada item da lista $1 é uma unidade da pasta $2 ($3: o que a
-# unidade é, pra mensagem; $4: a caixa).
+# Confere que cada item da lista $1 é uma unidade da pasta $2, com alvo só
+# se ela leva alvo ($3: o que a unidade é, pra mensagem; $4: a caixa).
 fx_conferir_lista() {
   local item
   fx_dividir "$1" ','
   for item in "${FX_PARTES[@]}"; do
     fx_item "$item"
     fx_unidade_existe "$2" "$FX_ITEM_NOME" || { FX_ERRO="caixa '$4': $3 desconhecida '$FX_ITEM_NOME' (ver fluxograma.sh vocabulario)"; return 1; }
+    if [[ "$item" == *:* ]] && fx_sem_alvo "$2" "$FX_ITEM_NOME"; then
+      FX_ERRO="caixa '$4': $3 '$FX_ITEM_NOME' não leva alvo, e a caixa declara '$item' (ver fluxograma.sh vocabulario)"
+      return 1
+    fi
   done
   return 0
 }
@@ -505,19 +548,42 @@ fx_git() { git -C "$FX_ARVORE" "$@" 2>/dev/null; }
 
 fx_gravar_partida() { printf '%s\n' "$1" > "$FX_BDIR/partida"; FX_PARTIDA="$1"; }
 
-# Pasta de trabalho, branch, estado da branch e da sessão; começa ou
-# recomeça o fluxograma quando preciso; carrega as caixas. Com $1 = ler,
-# só lê (1 = o fluxograma ainda não viu a branch).
-fx_carregar() {
-  FX_ARVORE=$(git -C "$FX_PASTA" rev-parse --show-toplevel 2>/dev/null)
-  [[ -z "$FX_ARVORE" ]] && FX_ARVORE="$FX_PASTA"
+# O lugar da pasta $1: FX_ARVORE (a raiz da pasta de trabalho), FX_HEAD,
+# FX_BRANCH, FX_ESTADO_NA_ARVORE (a pasta de estado relativa à raiz, se
+# fica dentro dela) e FX_LUGAR ("<raiz><TAB><branch>").
+fx_lugar() {
+  FX_ARVORE=$(git -C "$1" rev-parse --show-toplevel 2>/dev/null)
+  [[ -z "$FX_ARVORE" ]] && FX_ARVORE="$1"
   FX_HEAD=$(fx_git rev-parse --verify -q HEAD)
   FX_BRANCH=$(fx_git symbolic-ref --quiet --short HEAD)
   [[ -z "$FX_BRANCH" ]] && FX_BRANCH="sem-branch-${FX_HEAD:0:12}"
-  FX_BDIR="$FX_ESTADO/branches/$(fx_chave "$FX_BRANCH")"
-  FX_SDIR="$FX_ESTADO/sessoes/$(fx_chave "${FX_SESSAO:-$FX_SEM_SESSAO}")"
   FX_ESTADO_NA_ARVORE=""
   fx_dentro "$FX_ARVORE" "$FX_ESTADO" && FX_ESTADO_NA_ARVORE="${FX_ESTADO#"$FX_ARVORE"/}"
+  FX_LUGAR="$FX_ARVORE"$'\t'"$FX_BRANCH"
+}
+
+fx_pasta_do_andamento() { printf '%s/branches/%s' "$FX_ESTADO" "$(fx_chave "$1")"; }
+
+# O andamento que a sessão segue: o que ela seguia, se ele existe; senão,
+# o da branch do lugar.
+fx_andamento_da_sessao() {
+  local seguido
+  seguido=$(head -n 1 "$FX_SDIR/andamento" 2>/dev/null)
+  if [[ -n "$seguido" && -s "$(fx_pasta_do_andamento "$seguido")/caixas" ]]; then printf '%s' "$seguido"
+  else printf '%s' "$FX_BRANCH"; fi
+}
+
+# Lugar, sessão e andamento (FX_ANDAMENTO, a branch dele; FX_BDIR, o
+# estado dele; FX_SADIR, o da sessão nele); começa ou recomeça o
+# andamento quando preciso; carrega as caixas. Com $1 = ler, só lê o
+# andamento da branch do lugar (1 = o fluxograma ainda não viu a branch).
+fx_carregar() {
+  fx_lugar "$FX_PASTA"
+  FX_SDIR="$FX_ESTADO/sessoes/$(fx_chave "${FX_SESSAO:-$FX_SEM_SESSAO}")"
+  FX_SO_LE=false
+  if [[ "$1" == ler ]]; then FX_SO_LE=true; FX_ANDAMENTO="$FX_BRANCH"; else FX_ANDAMENTO=$(fx_andamento_da_sessao); fi
+  FX_BDIR=$(fx_pasta_do_andamento "$FX_ANDAMENTO")
+  FX_SADIR="$FX_SDIR/andamentos/$(fx_chave "$FX_ANDAMENTO")"
   if [[ -s "$FX_BDIR/caixas" ]]; then
     FX_PARTIDA=$(head -n 1 "$FX_BDIR/partida" 2>/dev/null)
     fx_ler_caixas
@@ -525,19 +591,31 @@ fx_carregar() {
     return 1
   fi
   [[ "$1" == ler ]] && return 0
-  mkdir -p "$FX_BDIR" "$FX_SDIR"
+  mkdir -p "$FX_BDIR" "$FX_SADIR"
+  printf '%s\n' "$FX_ANDAMENTO" > "$FX_SDIR/andamento"
   if [[ ! -s "$FX_BDIR/caixas" ]]; then
     fx_gravar_partida "$FX_HEAD"
     fx_zerar_caixas
     fx_gravar_retratos
   elif [[ "$FX_IDS_GRAVADOS" != "$(fx_assinatura)" ]]; then
     fx_recomecar "as caixas declaradas mudaram"
-  elif [[ -n "$FX_PARTIDA" ]] && ! fx_git merge-base --is-ancestor "$FX_PARTIDA" "${FX_HEAD:-$FX_PARTIDA}"; then
+  elif [[ "$FX_BRANCH" == "$FX_ANDAMENTO" && -n "$FX_PARTIDA" ]] && ! fx_git merge-base --is-ancestor "$FX_PARTIDA" "${FX_HEAD:-$FX_PARTIDA}"; then
     fx_gravar_partida "$(fx_git merge-base "$FX_PARTIDA" "$FX_HEAD")"
     [[ -z "$FX_PARTIDA" ]] && fx_gravar_partida "$FX_HEAD"
     fx_recomecar "a história da branch foi reescrita"
   fi
+  fx_classificar_commits
   return 0
+}
+
+# Andamento terminado (todas as caixas resolvidas) que a sessão seguia
+# numa pasta de outra branch: a sessão passa a seguir o da branch da pasta.
+fx_sair_do_andamento_terminado() {
+  [[ "$FX_ANDAMENTO" != "$FX_BRANCH" ]] || return 0
+  fx_atuais
+  (( ${#FX_ATUAIS[@]} == 0 )) || return 0
+  printf '%s\n' "$FX_BRANCH" > "$FX_SDIR/andamento"
+  fx_carregar
 }
 
 # Assinatura das caixas declaradas (nome e de quais depende), pra saber
@@ -620,17 +698,21 @@ fx_depende_de() {
 fx_desde() { awk -F'\t' -v id="$1" '$1 == id { print $2 }' "$FX_BDIR/desde" 2>/dev/null; }
 fx_confirmada() { grep -qxF -- "$1" "$FX_BDIR/confirmadas" 2>/dev/null; }
 
-# A hora em que cada caixa atual ficou atual: a que acabou de ficar ganha
-# a de agora; a que deixou de ser atual perde a hora e a confirmação.
+# A hora em que cada caixa ficou atual, guardada enquanto ela é atual ou
+# resolvida: a que acabou de ficar atual ganha a de agora. A confirmação
+# da pessoa só fica guardada enquanto a caixa é atual.
 fx_marcar_atuais() {
   local i id agora t novo_desde="" novo_conf=""
-  fx_atuais
   agora=$(fx_agora)
-  for i in "${FX_ATUAIS[@]}"; do
+  for i in "${!FX_IDS[@]}"; do
     id="${FX_IDS[i]}"
     t=$(fx_desde "$id")
-    novo_desde+="$id"$'\t'"${t:-$agora}"$'\n'
-    fx_confirmada "$id" && novo_conf+="$id"$'\n'
+    if fx_disponivel "$i"; then
+      novo_desde+="$id"$'\t'"${t:-$agora}"$'\n'
+      fx_confirmada "$id" && novo_conf+="$id"$'\n'
+    elif fx_resolvida "$i" && [[ -n "$t" ]]; then
+      novo_desde+="$id"$'\t'"$t"$'\n'
+    fi
   done
   printf '%s' "$novo_desde" > "$FX_BDIR/desde"
   printf '%s' "$novo_conf" > "$FX_BDIR/confirmadas"
@@ -681,19 +763,106 @@ fx_fora_do_estado() {
   done
 }
 
-# Arquivos diferentes do ponto de partida (em commit ou não, novos e
-# apagados).
+# Caminhos que o git dá separados por NUL ($1: o subcomando; o resto, as
+# opções dele), um por linha, sem aspas nem escape (nome com acento sai
+# como é).
+fx_git_caminhos() { fx_git "$1" -z "${@:2}" | tr '\0' '\n'; }
+
+fx_faixa() { printf '%s' "${FX_PARTIDA:+$FX_PARTIDA..}HEAD"; }
+
+# Classe de cada commit da faixa (do ponto de partida até o HEAD do
+# lugar), em FX_CLASSE_DO_COMMIT, dada na primeira vez que o lugar o vê:
+# "de-fora" -- já estava numa referência do remoto e foi feito antes da
+# última vez que a peça olhou o lugar: chegou de lá -- ou "trabalho". Na
+# primeira vez que a peça olha um lugar, o que já está lá conta como feito
+# antes. A classe e a hora em que a peça olhou ficam guardadas por lugar,
+# no estado do andamento (só lendo, nada é guardado).
+fx_classificar_commits() {
+  local base c r classe hora olhou agora leu_remoto=false
+  local -A remoto=()
+  declare -gA FX_CLASSE_DO_COMMIT=()
+  [[ -n "$FX_HEAD" ]] || return 0
+  base="$FX_BDIR/lugar-$(fx_chave "$FX_LUGAR")"
+  while read -r c classe; do [[ -n "$c" ]] && FX_CLASSE_DO_COMMIT[$c]="$classe"; done < <(cat "$base.commits" 2>/dev/null)
+  olhou=$(cat "$base.olhou" 2>/dev/null)
+  agora=$(date +%s)
+  [[ "$olhou" =~ ^[0-9]+$ ]] || olhou=$(( agora + 1 ))
+  $FX_SO_LE || printf '%s\n' "$agora" > "$base.olhou"
+  while read -r c hora; do
+    [[ -n "$c" && -z "${FX_CLASSE_DO_COMMIT[$c]}" ]] || continue
+    if ! $leu_remoto; then
+      leu_remoto=true
+      while IFS= read -r r; do [[ -n "$r" ]] && remoto[$r]=1; done < <(fx_git rev-list --remotes ${FX_PARTIDA:+"^$FX_PARTIDA"})
+    fi
+    classe=trabalho
+    [[ -n "${remoto[$c]}" ]] && (( hora < olhou )) && classe=de-fora
+    FX_CLASSE_DO_COMMIT[$c]="$classe"
+    $FX_SO_LE || printf '%s %s\n' "$c" "$classe" >> "$base.commits"
+  done < <(fx_git log --format='%H %ct' "$(fx_faixa)")
+}
+
+# Commits da faixa da classe $1, um por linha, do mais novo ao mais velho.
+fx_commits_da_classe() {
+  local c
+  fx_classificar_commits
+  while IFS= read -r c; do
+    [[ -n "$c" && "${FX_CLASSE_DO_COMMIT[$c]}" == "$1" ]] && printf '%s\n' "$c"
+  done < <(fx_git rev-list "$(fx_faixa)")
+}
+
+# Commits feitos no trabalho desde o ponto de partida (os que chegaram do
+# remoto não contam).
+fx_commits_do_trabalho() { fx_commits_da_classe trabalho; }
+
+# Versão de base de cada arquivo que um commit de fora mudou, em
+# FX_BASE_DE ("<arquivo>" -> commit): a do commit de fora mais novo que
+# mexeu nele (numa mesclagem, comparada a cada lado).
+fx_bases_de_fora() {
+  local tok c="" f
+  local -A de_fora=()
+  declare -gA FX_BASE_DE=()
+  while IFS= read -r c; do [[ -n "$c" ]] && de_fora[$c]=1; done < <(fx_commits_da_classe de-fora)
+  (( ${#de_fora[@]} )) || return 0
+  while IFS= read -r -d '' tok; do
+    if [[ "$tok" == $'\x01'* ]]; then c="${tok#$'\x01'}"; continue; fi
+    f="${tok#$'\n'}"
+    [[ -n "$f" && -n "${de_fora[$c]}" && -z "${FX_BASE_DE[$f]}" ]] && FX_BASE_DE[$f]="$c"
+  done < <(fx_git log --topo-order -m --name-only -z --format='%x01%H' "$(fx_faixa)")
+}
+
+# Arquivos que o trabalho mudou (em commit ou não, novos e apagados): os
+# diferentes do ponto de partida; o que um commit de fora mudou se compara
+# com a versão desse commit.
 fx_mudados() {
-  {
-    if [[ -n "$FX_PARTIDA" ]]; then fx_git diff --name-only "$FX_PARTIDA" --
-    else fx_git ls-files; fi
-    fx_git ls-files --others --exclude-standard
-  } | sort -u | fx_fora_do_estado
+  local f i
+  local -a fs=() existem=() base=() agora=()
+  local -A mudado=() conteudo=()
+  while IFS= read -r f; do [[ -n "$f" ]] && mudado[$f]=1; done < <(
+    if [[ -n "$FX_PARTIDA" ]]; then fx_git_caminhos diff --name-only "$FX_PARTIDA" --
+    else fx_git_caminhos ls-files; fi
+    fx_git_caminhos ls-files --others --exclude-standard)
+  fx_bases_de_fora
+  if (( ${#FX_BASE_DE[@]} )); then
+    fs=("${!FX_BASE_DE[@]}")
+    mapfile -t base < <(for f in "${fs[@]}"; do printf '%s:%s\n' "${FX_BASE_DE[$f]}" "$f"; done | fx_git cat-file --batch-check='%(objectname)')
+    for f in "${fs[@]}"; do [[ -f "$FX_ARVORE/$f" ]] && existem+=("$f"); done
+    if (( ${#existem[@]} )); then
+      mapfile -t agora < <(printf '%s\n' "${existem[@]}" | fx_git hash-object --stdin-paths)
+      for i in "${!existem[@]}"; do conteudo[${existem[i]}]="${agora[i]}"; done
+    fi
+    for i in "${!fs[@]}"; do
+      f="${fs[i]}"
+      [[ "${base[i]}" =~ ^[0-9a-f]+$ ]] || base[i]=""
+      if [[ "${conteudo[$f]}" == "${base[i]}" ]]; then unset 'mudado[$f]'; else mudado[$f]=1; fi
+    done
+  fi
+  (( ${#mudado[@]} )) && printf '%s\n' "${!mudado[@]}" | sort | fx_fora_do_estado
+  return 0
 }
 
 # Arquivos da pasta de trabalho (no controle de versão ou novos, fora dos
 # ignorados pelo git).
-fx_arquivos() { fx_git ls-files -co --exclude-standard | sort -u | fx_fora_do_estado; }
+fx_arquivos() { fx_git_caminhos ls-files -co --exclude-standard | sort -u | fx_fora_do_estado; }
 
 # Arquivos lidos por inteiro nesta sessão, depois do último resumo da
 # conversa.
@@ -704,12 +873,13 @@ fx_esquecer_leituras() { : > "$FX_SDIR/lidos"; }
 # Guarda um comando rodado ($1 = o comando, $2 = o código de saída).
 fx_guardar_comando() { printf '%s\t%s\t%s\n' "$(fx_agora)" "$2" "$(printf '%s' "$1" | base64 | tr -d '\n')" >> "$FX_BDIR/comandos"; }
 
-# Comandos rodados pela ação de terminal: "<hora ns><TAB><código de
-# saída><TAB><comando>", um por linha (o comando sem quebra de linha).
+# Comandos rodados pela ação de terminal, do mais velho ao mais novo:
+# "<hora ns><TAB><código de saída><TAB><comando>", cada um terminado em
+# NUL (o comando como rodou, com as quebras de linha dele).
 fx_comandos() {
   local ts cod b64
   while IFS=$'\t' read -r ts cod b64; do
-    printf '%s\t%s\t%s\n' "$ts" "$cod" "$(printf '%s' "$b64" | base64 -d 2>/dev/null | tr '\n' ' ')"
+    printf '%s\t%s\t%s\0' "$ts" "$cod" "$(printf '%s' "$b64" | base64 -d 2>/dev/null)"
   done < <(cat "$FX_BDIR/comandos" 2>/dev/null)
 }
 
@@ -730,20 +900,26 @@ fx_primeiro_que_bate() {
 
 # Resultado das condições da caixa $1: FX_FALTA (o que falta, vazio se
 # nada), FX_PROVA_NOVA, e FX_FALTA_SO_PESSOA (só falta a confirmação).
+# Com $2 = depois, só as verificações que continuam conferidas depois de
+# a caixa passar (FX_CONFERE_DEPOIS_<nome>=sim).
 fx_conferir_caixa() {
-  local i="$1" item saida desde
+  local i="$1" item saida desde fn depois
   FX_FALTA=""; FX_PROVA_NOVA=""; FX_FALTA_SO_PESSOA=false
   desde=$(fx_desde "${FX_IDS[i]}")
   fx_dividir "${FX_CUMPRIDA[i]}" ','
   for item in "${FX_PARTES[@]}"; do
     fx_item "$item"
-    saida=$("${FX_PREFIXO[verificacoes]}$(fx_funcao "$FX_ITEM_NOME")" "$FX_ITEM_ALVO" "${desde:-0}")
+    fn=$(fx_funcao "$FX_ITEM_NOME")
+    depois="FX_CONFERE_DEPOIS_$fn"
+    [[ "$2" == depois && "${!depois}" != sim ]] && continue
+    saida=$("${FX_PREFIXO[verificacoes]}$fn" "$FX_ITEM_ALVO" "${desde:-0}")
     if [[ "${saida%%$'\t'*}" == sim ]]; then
       FX_PROVA_NOVA+="${FX_PROVA_NOVA:+; }${saida#*$'\t'}"
     else
       FX_FALTA+="${FX_FALTA:+; }${saida#*$'\t'}"
     fi
   done
+  [[ "$2" == depois ]] && return 0
   if [[ -n "${FX_PERGUNTA[i]}" ]]; then
     if fx_confirmada "${FX_IDS[i]}"; then
       FX_PROVA_NOVA+="${FX_PROVA_NOVA:+; }confirmada pela pessoa"
@@ -755,10 +931,16 @@ fx_conferir_caixa() {
   return 0
 }
 
-# Passa as caixas atuais que estão cumpridas, e as que ficam atuais
-# depois delas, até nenhuma passar.
+# Reabre cada caixa cumprida em que uma verificação conferida depois de
+# ela passar deixou de valer; passa as caixas atuais que estão cumpridas,
+# e as que ficam atuais depois delas, até nenhuma passar.
 fx_avancar() {
   local i passou=true
+  for i in "${!FX_IDS[@]}"; do
+    [[ "${FX_EST[i]}" == cumprida ]] || continue
+    fx_conferir_caixa "$i" depois
+    [[ -n "$FX_FALTA" ]] && fx_reabrir "$i" "deixou de valer: $FX_FALTA"
+  done
   while $passou; do
     passou=false
     fx_atuais
@@ -854,24 +1036,34 @@ fx_elemento_texto() {
   esac
 }
 
-# Elementos da ação que vai rodar, um por linha "<tipo><TAB><valor>".
+# Elementos da ação que vai rodar, cada um "<tipo><TAB><valor>" terminado
+# em NUL.
 fx_elementos() {
   local pedaco alvo
   case "$FX_TIPO" in
-    ler) printf 'ler\t%s\n' "$(fx_caminho_do_arquivo)" ;;
+    ler) printf 'ler\t%s\0' "$(fx_caminho_do_arquivo)" ;;
     buscar|listar)
       alvo=$(fx_entrada busca-pasta)
-      printf 'procurar\t%s\n' "$(fx_caminho "${alvo:-$FX_PASTA}")" ;;
-    escrever|editar) printf 'escrever\t%s\n' "$(fx_caminho_do_arquivo)" ;;
+      printf 'procurar\t%s\0' "$(fx_caminho "${alvo:-$FX_PASTA}")" ;;
+    escrever|editar) printf 'escrever\t%s\0' "$(fx_caminho_do_arquivo)" ;;
     terminal)
-      if ! fx_pedacos "$FX_COMANDO"; then printf 'nao-reconhecido\t%s\n' "$(fx_linha "$FX_COMANDO")"; return 0; fi
+      if ! fx_pedacos "$FX_COMANDO"; then printf 'nao-reconhecido\t%s\0' "$(fx_linha "$FX_COMANDO")"; return 0; fi
       for pedaco in "${FX_PEDACOS[@]}"; do
-        if ! fx_palavras "$pedaco"; then printf 'nao-reconhecido\t%s\n' "$(fx_linha "$pedaco")"; continue; fi
-        [[ ${#FX_PALAVRAS[@]} -gt 0 ]] && printf 'comando\t%s\n' "$(IFS="$FX_US"; printf '%s' "${FX_PALAVRAS[*]}")"
-        for alvo in "${FX_REDIR[@]}"; do printf 'escrever\t%s\n' "$(fx_caminho "$alvo")"; done
+        if ! fx_palavras "$pedaco"; then printf 'nao-reconhecido\t%s\0' "$(fx_linha "$pedaco")"; continue; fi
+        [[ ${#FX_PALAVRAS[@]} -gt 0 ]] && printf 'comando\t%s\0' "$(IFS="$FX_US"; printf '%s' "${FX_PALAVRAS[*]}")"
+        for alvo in "${FX_REDIR[@]}"; do printf 'escrever\t%s\0' "$(fx_caminho "$alvo")"; done
       done ;;
-    *) printf 'acao\t%s\n' "$FX_ACAO_NOME" ;;
+    *) printf 'acao\t%s\0' "$FX_ACAO_NOME" ;;
   esac
+}
+
+# Texto de cada elemento da ação que vai rodar, separados por "; ".
+fx_elementos_texto() {
+  local tipo valor out=""
+  while IFS=$'\t' read -r -d '' tipo valor; do
+    [[ -n "$tipo" ]] && out+="${out:+; }$(fx_elemento_texto "$tipo" "$valor")"
+  done < <(fx_elementos)
+  printf '%s' "$out"
 }
 
 # 0 = o comando só roda consultas da própria peça: em cada pedaço, o
@@ -989,32 +1181,63 @@ fx_olha_agora() {
   [[ "${!no_fim}" != sim || "$2" == fim ]]
 }
 
+# Guarda o retrato da ação $1 ($2, o que ela vê) e o lugar dele ($3; sem
+# $3, o lugar de agora).
+fx_guardar_retrato() {
+  printf '%s\n' "$2" | grep -v '^$' > "$FX_BDIR/retrato.$1"
+  printf '%s\n' "${3:-$FX_LUGAR}" > "$FX_BDIR/lugar.$1"
+}
+
 # Guarda o que cada ação vê agora como a última conferência ($1 = fim
-# inclui as que só olham no fim; sem $1, todas).
+# inclui as que só olham no fim; sem $1, todas). Ação que não consegue
+# olhar agora fica com a conferência de antes.
 fx_gravar_retratos() {
-  local nome fn
+  local nome fn novo
   while IFS= read -r nome; do
     fn=$(fx_funcao "$nome")
     fx_olha_agora "$fn" "${1:-fim}" || continue
-    "${FX_PREFIXO[acoes]}${fn}_retrato" > "$FX_BDIR/retrato.$nome"
+    novo=$("${FX_PREFIXO[acoes]}${fn}_retrato") && fx_guardar_retrato "$nome" "$novo"
   done < <(fx_unidades acoes)
 }
 
-# Mudanças desde a última conferência, uma por linha "<tipo><TAB><valor>",
-# pelo que cada ação vê; guarda o que elas veem agora. $1 = fim no fim da
-# resposta.
+# Retrato da ação (função $2) no lugar $1, se a pasta dele ainda existe na
+# mesma branch (1 = não existe mais). Roda num subshell.
+fx_retrato_no_lugar() {
+  fx_lugar "${1%%$'\t'*}"
+  [[ "$FX_LUGAR" == "$1" ]] || return 1
+  "$2"
+}
+
+# Mudanças entre o retrato guardado no arquivo $1 e o de agora ($2): cada
+# chave nova, que sumiu ou com outra marca, como elemento do tipo $3.
+fx_comparar_retratos() {
+  awk -F'\t' -v e="$3" 'FILENAME == ARGV[1] { v[$1] = $2; next } { if (!($1 in v) || v[$1] != $2) print e "\t" $1; delete v[$1] } END { for (k in v) print e "\t" k }' \
+    "$1" <(printf '%s\n' "$2" | grep -v '^$') | tr '\n' '\0'
+}
+
+# Mudanças desde a última conferência, pelo que cada ação vê, como
+# elementos; guarda o que elas veem agora. $1 = fim no fim da resposta. A
+# última conferência de um lugar de antes (outra pasta ou outra branch) é
+# comparada com ele mesmo, se a pasta dele ainda existe na mesma branch; o
+# lugar de agora começa a comparação do zero.
 fx_mudancas() {
-  local nome fn efeito novo
+  local nome fn efeito novo lugar
   while IFS= read -r nome; do
     fn=$(fx_funcao "$nome")
     fx_olha_agora "$fn" "$1" || continue
     efeito="FX_EFEITO_$fn"
-    novo=$("${FX_PREFIXO[acoes]}${fn}_retrato")
-    if [[ -f "$FX_BDIR/retrato.$nome" ]]; then
-      awk -F'\t' -v e="${!efeito}" 'NR == FNR { v[$1] = $2; next } { if (!($1 in v) || v[$1] != $2) print e "\t" $1; delete v[$1] } END { for (k in v) print e "\t" k }' \
-        "$FX_BDIR/retrato.$nome" <(printf '%s\n' "$novo" | grep -v '^$')
+    lugar=$(cat "$FX_BDIR/lugar.$nome" 2>/dev/null)
+    if [[ "$lugar" != "$FX_LUGAR" ]]; then
+      if [[ -f "$FX_BDIR/retrato.$nome" && -n "$lugar" ]] && novo=$(fx_retrato_no_lugar "$lugar" "${FX_PREFIXO[acoes]}${fn}_retrato"); then
+        fx_comparar_retratos "$FX_BDIR/retrato.$nome" "$novo" "${!efeito}"
+        fx_guardar_retrato "$nome" "$novo" "$lugar"
+      fi
+      novo=$("${FX_PREFIXO[acoes]}${fn}_retrato") && fx_guardar_retrato "$nome" "$novo"
+      continue
     fi
-    printf '%s\n' "$novo" | grep -v '^$' > "$FX_BDIR/retrato.$nome"
+    novo=$("${FX_PREFIXO[acoes]}${fn}_retrato") || continue
+    [[ -f "$FX_BDIR/retrato.$nome" ]] && fx_comparar_retratos "$FX_BDIR/retrato.$nome" "$novo" "${!efeito}"
+    fx_guardar_retrato "$nome" "$novo"
   done < <(fx_unidades acoes)
 }
 
@@ -1025,7 +1248,7 @@ fx_conferir_efeito() {
   local tipo valor texto="" reabrir="" o liberada=false
   fx_e_a_acao em-uso && liberada=true
   : > "$FX_SDIR/em-uso"
-  while IFS=$'\t' read -r tipo valor; do
+  while IFS=$'\t' read -r -d '' tipo valor; do
     [[ -z "$tipo" ]] && continue
     $liberada && continue
     fx_classificar "$tipo" "$valor"
@@ -1053,7 +1276,7 @@ fx_linhas_da_resposta() {
   local vista caixa evento detalhe
   local -A ultimo_evento=() ja_fora=()
   local -a ordem=() fora=()
-  vista=$(cat "$FX_SDIR/vista" 2>/dev/null)
+  vista=$(cat "$FX_SADIR/vista" 2>/dev/null)
   while IFS=$'\t' read -r evento caixa detalhe; do
     if [[ "$caixa" == "$FX_FORA" ]]; then
       [[ -z "${ja_fora[$detalhe]+x}" ]] && { ja_fora[$detalhe]=1; fora+=("$detalhe"); }
@@ -1076,29 +1299,46 @@ fx_linhas_da_resposta() {
   for detalhe in "${fora[@]}"; do printf '%s%s: %s (barrou)\n' "$FX_LINHA" "$FX_FORA" "$detalhe"; done
 }
 
+# Número de linhas do arquivo $1 (0 se ele ainda não existe).
+fx_contar_linhas() {
+  if [[ -f "$1" ]]; then wc -l < "$1" | tr -d ' '; else printf '0'; fi
+}
+
 # Linhas que ainda faltam mostrar, com a resposta $1: as que já apareceram
 # numa resposta desta vez (mesmo barrada) contam como mostradas. Sem
 # nenhuma faltando, a resposta é aceita.
 fx_linhas_que_faltam() {
-  local linha faltam=""
+  local linha faltam="" mostradas="$FX_SADIR/mostradas"
   while IFS= read -r linha; do
     [[ -z "$linha" ]] && continue
-    [[ "$1" == *"$linha"* ]] && ! grep -qxF -- "$linha" "$FX_SDIR/mostradas" 2>/dev/null && printf '%s\n' "$linha" >> "$FX_SDIR/mostradas"
-    grep -qxF -- "$linha" "$FX_SDIR/mostradas" 2>/dev/null || faltam+="$linha"$'\n'
+    [[ "$1" == *"$linha"* ]] && ! grep -qxF -- "$linha" "$mostradas" 2>/dev/null && printf '%s\n' "$linha" >> "$mostradas"
+    grep -qxF -- "$linha" "$mostradas" 2>/dev/null || faltam+="$linha"$'\n'
   done < <(fx_linhas_da_resposta)
   if [[ -z "$faltam" ]]; then
-    wc -l < "$FX_BDIR/historico" 2>/dev/null | tr -d ' ' > "$FX_SDIR/vista"
-    : > "$FX_SDIR/mostradas"
+    fx_contar_linhas "$FX_BDIR/historico" > "$FX_SADIR/vista"
+    : > "$mostradas"
   fi
   printf '%s' "$faltam"
 }
 
-# Texto depois da frase $1 na mensagem $2 (a primeira vez que aparece),
-# aparado. 1 = a frase não está na mensagem.
-fx_frase() {
-  [[ "$2" == *"$1"* ]] || return 1
-  local resto="${2#*"$1"}"
-  fx_aparar "${resto%%$'\n'*}"
+# Frases da pessoa na mensagem $1, na ordem em que aparecem. A frase vale
+# no começo de uma linha (espaços antes não contam): "<frase><TAB><o texto
+# depois dela, na linha>". Frase em outro lugar da linha: "meio<TAB><frase>".
+fx_frases_da_mensagem() {
+  local linha resto f
+  while IFS= read -r linha || [[ -n "$linha" ]]; do
+    resto=$(fx_aparar "${linha%$'\r'}")
+    for f in "${FX_FRASES[@]}"; do
+      if [[ "$resto" == "$f"* ]]; then
+        resto="${resto#"$f"}"
+        printf '%s\t%s\n' "$f" "$(fx_aparar "$resto")"
+        break
+      fi
+    done
+    for f in "${FX_FRASES[@]}"; do
+      [[ "$resto" == *"$f"* ]] && printf 'meio\t%s\n' "$f"
+    done
+  done <<< "$1"
 }
 
 # 0 = o motivo tem conteúdo de verdade (não é vazio, reticências nem o

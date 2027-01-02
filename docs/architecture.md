@@ -4,7 +4,7 @@
 |---|---|
 | Módulo | Conformidade |
 | Documento | Architecture |
-| Versão | 0.22.0 |
+| Versão | 0.23.0 |
 | Data | 01-01-2027 |
 | Licença | Todos os direitos reservados — ver [LICENSE](../LICENSE) |
 
@@ -197,16 +197,19 @@ checklist, do lado de fora (ver
     `linha-de-status`; consultas `estado` e `vocabulario`.
   - `nucleo.sh` -- leitura do bloco (campos com aspas e listas separadas
     por vírgula), da entrada (`campo:`, `acao:`) e do formato de aviso
-    (`saida:`); os fatos que oferece às unidades (arquivos mudados desde a
-    partida, arquivos da pasta de trabalho, leituras, comandos rodados);
-    divisão do comando em pedaços, conservadora (o que ela
-    não divide com certeza fica sem reconhecimento); caminho com `*` e
-    `**`; forma de comando; estado por branch; de quais caixas cada uma
-    depende (`depois=`), caixas atuais, o que as caixas já alcançadas
-    permitem, a caixa a que cada coisa conta, passagem, reabertura,
-    recomeço; espera pela pessoa e liberação
-    (`AUTORIZO-FLUXO`); conferência depois da ação, comparando o que cada
-    ação observa com a última conferência; linhas da resposta; avisos.
+    (`saida:`); os fatos que oferece às unidades (arquivos mudados pelo
+    trabalho, arquivos da pasta de trabalho, commits do trabalho, leituras,
+    comandos rodados), com a classe de cada commit (do trabalho ou de fora);
+    divisão do comando em pedaços e palavras como o shell lê, conservadora
+    (o que ela não divide com certeza fica sem reconhecimento), com os
+    elementos terminados em NUL; caminho com `*` e `**`; forma de comando;
+    o lugar (pasta de trabalho e branch) e o andamento que a sessão segue;
+    de quais caixas cada uma depende (`depois=`), caixas atuais, o que as
+    caixas já alcançadas permitem, a caixa a que cada coisa conta,
+    passagem, reconferência das cumpridas, reabertura, recomeço; espera
+    pela pessoa e liberação (`AUTORIZO-FLUXO`); conferência depois da ação,
+    comparando o que cada ação observa com a última conferência do mesmo
+    lugar; frases da pessoa, linha a linha; linhas da resposta; avisos.
   - `acoes/<nome>.sh` e `verificacoes/<nome>.sh` -- o vocabulário, uma
     unidade por arquivo, carregada pela lista da pasta; o comentário do
     topo diz o que ela é e o alvo que pede (fonte de `vocabulario`).
@@ -218,26 +221,33 @@ checklist, do lado de fora (ver
     `FX_EFEITO_<nome>` (o tipo de cada mudança), `fx_acao_<nome>_retrato`
     (linhas `<chave><TAB><marca>` do que ela vê agora),
     `FX_RETRATO_NO_FIM_<nome>=sim` (só olha no fim da resposta) e
-    `fx_acao_<nome>_texto`. Contrato de uma verificação:
+    `fx_acao_<nome>_texto`; o retrato sai com 1 quando não consegue olhar
+    agora; `FX_ACAO_SEM_ALVO_<nome>=sim` na ação que não leva alvo. Contrato de uma verificação:
     `fx_verificacao_<nome> <alvo> <desde>` (`desde` é o momento em que a
     caixa ficou atual), que responde por `fx_sim <prova>` ou
-    `fx_nao <o que falta>`. Unidade nova é só um arquivo a mais numa
-    dessas pastas.
+    `fx_nao <o que falta>`, e `FX_CONFERE_DEPOIS_<nome>=sim` na que continua
+    conferida depois de a caixa passar, e `FX_VERIFICACAO_SEM_ALVO_<nome>=sim`
+    na que não leva alvo (caixa que declara alvo pra unidade assim é erro de
+    configuração). Unidade nova é só um arquivo a mais numa dessas pastas.
 
-  Estado, na pasta de `estado:`: por branch (`<estado>/branches/<branch>/`),
-  `partida` (o commit em que o fluxograma viu a branch), `caixas` (os ids
-  declarados, com as caixas de que cada uma depende, e, por caixa, o estado
-  -- aberta, cumprida, pulada --, a hora e a prova), `desde` (a hora em
-  que cada caixa atual ficou atual), `confirmadas`,
-  `historico` (uma linha por passagem, reabertura, recomeço, pulo,
-  confirmação, bloqueio e liberação), `comandos` (cada comando rodado, com
-  a hora e o código de saída), `retrato.<ação>` (o que cada ação viu na
-  última conferência); por sessão (`<estado>/sessoes/<sessao>/`), `lidos`,
-  `espera`, `pendente` (a última ação barrada que a frase pode liberar),
-  `liberada`, `em-uso` (a ação liberada, até a conferência depois dela),
-  `avisada` (a última caixa avisada à IA), `mostradas` (as linhas que uma
-  resposta barrada desta vez já mostrou) e `vista` (quanto do histórico a
-  última resposta aceita já mostrou).
+  Estado, na pasta de `estado:`: por andamento, que é o da branch
+  (`<estado>/branches/<branch>/`), `partida` (o commit em que o fluxograma
+  viu a branch), `caixas` (os ids declarados, com as caixas de que cada uma
+  depende, e, por caixa, o estado -- aberta, cumprida, pulada --, a hora e
+  a prova), `desde` (a hora em que cada caixa atual ou resolvida ficou
+  atual), `confirmadas`, `historico` (uma linha por passagem, reabertura,
+  recomeço, pulo, confirmação, bloqueio e liberação), `comandos` (cada
+  comando rodado, com a hora e o código de saída), `retrato.<ação>` e
+  `lugar.<ação>` (o que cada ação viu na última conferência, e onde), e,
+  por lugar, `lugar-<lugar>.commits` (a classe de cada commit que a peça
+  já viu ali) e `lugar-<lugar>.olhou` (a última vez que olhou o lugar); por
+  sessão (`<estado>/sessoes/<sessao>/`), `andamento` (a branch do
+  andamento que ela segue), `lidos`, `espera`, `pendente` (a última ação
+  barrada que a frase pode liberar), `liberada`, `em-uso` (a ação
+  liberada, até a conferência depois dela), `avisada` (a última caixa
+  avisada à IA) e, por andamento (`andamentos/<branch>/`), `mostradas` (as
+  linhas que uma resposta barrada desta vez já mostrou) e `vista` (quanto
+  do histórico a última resposta aceita já mostrou).
 - `ganchos/lib/common.sh` -- funções compartilhadas (leitura da
   entrada pelo mapa do projeto, `entrada <dado>`, e saída de aviso no
   formato declarado, `saida_aviso`/`saida_perguntar`; pasta de estado
@@ -404,3 +414,4 @@ checklist, do lado de fora (ver
 | 0.20.0 | 28-12-2026 | `commit-msg` pela biblioteca, sem leitor próprio (`padrao_checar_linhas`); `pre-commit` barra commit direto em branch protegida (`commit_direto_em_branch_protegida`, liberação presa ao commit da IA por `commit_direto_liberar`/`commit_direto_liberado`); remoto sem nome fixo e ponta da branch de integração (`remoto_da_branch`, `ponta_da_branch`); pasta de tarefa pelo lugar do arquivo, pelo redirecionamento (seção 2t) e pelo efeito (retrato, seção 4 de `depois-da-acao.sh`); juiz do commit pelo vigia do git (`juiz:`, `juiz_chamada`, consulta `chamada-do-juiz`) e assistente do módulo pela variável `CONFORMIDADE_ASSISTENTE`. | Resolução de [decisions/0076](<../decisions/0076-vigia-da-mensagem-de-commit-usa-a-biblioteca.md>) a [decisions/0080](<../decisions/0080-vigia-do-git-julga-o-commit-pelo-comando-do-juiz.md>) |
 | 0.21.0 | 31-12-2026 | Pedaço git lido como o git lê (apelido, abreviação, branch nomeada, alvos do merge); caminho pela raiz da pasta de trabalho; conteúdo do commit conferido pelo vigia do git; o que muda de verdade conferido desde a última conferência, depois de cada ação e no fim de cada resposta; remoção de pasta de tarefa pelo git; revisão de PR presa à branch; vigias do git barram sem a biblioteca. | Resolução de [decisions/0081](<../decisions/0081-comando-do-git-e-do-gh-lido-como-eles-leem.md>) a [decisions/0090](<../decisions/0090-o-que-muda-de-verdade-conferido-pelo-efeito.md>) |
 | 0.22.0 | 01-01-2027 | Peça 17, fluxograma caixa a caixa, na pasta `fluxograma/` (`fluxograma.sh`, `nucleo.sh`, `acoes/`, `verificacoes/`), ligada pelo projeto à ferramenta de IA; peças sem contagem fixa. | Resolução de [decisions/0091](<../decisions/0091-fluxograma-conduz-a-ia-caixa-a-caixa.md>) |
+| 0.23.0 | 01-01-2027 | Peça 17: andamento que a sessão segue e lugar de onde saem os fatos; classe de cada commit (do trabalho ou de fora) e arquivos mudados pelo trabalho; elementos terminados em NUL e comando lido como o shell lê; reconferência das caixas cumpridas (`FX_CONFERE_DEPOIS_<nome>`); unidade que não leva alvo (`FX_ACAO_SEM_ALVO_<nome>`, `FX_VERIFICACAO_SEM_ALVO_<nome>`); retrato que não consegue olhar; frases linha a linha; estado por lugar e por andamento da sessão. | Resolução de [decisions/0092](<../decisions/0092-fluxograma-segue-a-tarefa-e-julga-so-o-trabalho-dela.md>) |

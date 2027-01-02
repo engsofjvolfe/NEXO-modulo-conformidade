@@ -4,7 +4,7 @@
 |---|---|
 | Módulo | Conformidade |
 | Documento | Concept |
-| Versão | 0.17.0 |
+| Versão | 0.18.0 |
 | Data | 01-01-2027 |
 | Licença | Todos os direitos reservados — ver [LICENSE](../LICENSE) |
 
@@ -97,6 +97,9 @@ com a condição dela cumprida; pular uma caixa é da pessoa; voltar atrás
 reabre a caixa e as seguintes; e o resultado de cada portão aparece na
 resposta da IA, onde a pessoa lê (ver
 [decisions/0091](<../decisions/0091-fluxograma-conduz-a-ia-caixa-a-caixa.md>)).
+O fluxograma segue a tarefa até a última caixa, mesmo fora da pasta dela,
+e julga só o trabalho dela: o que chega de outras pessoas pelo remoto não
+conta (ver [decisions/0092](<../decisions/0092-fluxograma-segue-a-tarefa-e-julga-so-o-trabalho-dela.md>)).
 A peça tem o próprio script, que o projeto liga à ferramenta de IA, e o
 próprio bloco no arquivo de regras.
 
@@ -267,7 +270,9 @@ recebeu, o que fica fora da pasta de tarefa, PR aberto
 O que a garantia não evita é que a coisa aconteça: ela é vista depois, e só
 a pessoa decide se desfaz ou mantém. O mesmo vale pro que um comando
 declarado numa caixa do fluxograma (peça 17) escreve sozinho: não aparece no
-texto dele, só no que muda no projeto, depois.
+texto dele, só no que muda no projeto, depois -- e, se o mesmo comando muda
+a IA de pasta, o que ele escreve na pasta nova fica fora da comparação, que
+ali começa do zero ([decisions/0092](<../decisions/0092-fluxograma-segue-a-tarefa-e-julga-so-o-trabalho-dela.md>)).
 
 ## Controle de versão
 
@@ -290,3 +295,4 @@ texto dele, só no que muda no projeto, depois.
 | 0.15.0 | 28-12-2026 | Escopo: o vigia do git cobre o commit direto em branch protegida e julga o commit pelo comando do juiz que o projeto declara; Limites reconhecidos: o único assistente chamado por script é o juiz do commit, pelo vigia do git. | Resolução de [decisions/0077](<../decisions/0077-commit-direto-barrado-tambem-pelo-vigia-do-git.md>) e [decisions/0080](<../decisions/0080-vigia-do-git-julga-o-commit-pelo-comando-do-juiz.md>) |
 | 0.16.0 | 31-12-2026 | Limites reconhecidos: dois pontos novos -- saber se uma mensagem é mesmo da pessoa, e saber o que um comando de terminal faz pelo texto dele; a garantia vem dos vigias do git e do que mudou de verdade desde a última conferência. | Resolução de [decisions/0081](<../decisions/0081-comando-do-git-e-do-gh-lido-como-eles-leem.md>) a [decisions/0090](<../decisions/0090-o-que-muda-de-verdade-conferido-pelo-efeito.md>) |
 | 0.17.0 | 01-01-2027 | Escopo: peça nova -- o fluxograma do projeto conduz a IA caixa a caixa, barrando antes o que as caixas alcançadas não declaram, com pulo só pela pessoa, reabertura ao voltar atrás e o resultado de cada portão na resposta; peças sem contagem fixa; Limites reconhecidos: o que um comando declarado numa caixa escreve sozinho, visto pelo efeito depois. | Resolução de [decisions/0091](<../decisions/0091-fluxograma-conduz-a-ia-caixa-a-caixa.md>) |
+| 0.18.0 | 01-01-2027 | Escopo: o fluxograma segue a tarefa até a última caixa, mesmo fora da pasta dela, e o que chega pelo remoto não é trabalho da tarefa; Limites reconhecidos: o que um comando escreve na pasta para onde muda a IA fica fora da comparação. | Resolução de [decisions/0092](<../decisions/0092-fluxograma-segue-a-tarefa-e-julga-so-o-trabalho-dela.md>) |
